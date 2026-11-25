@@ -8,6 +8,7 @@ pub mod message;
 pub mod page;
 pub mod publisher;
 pub mod selector;
+pub mod service;
 pub mod signing;
 pub mod store;
 pub mod terms;

@@ -1,6 +1,6 @@
 # Public Feeds plan
 
-Roadmap milestone 16. Steps 1 to 7 are implemented (pinned contracts and vectors, terms, canonical messages, signing, the durable feed and local publication, selectors and page selection); the rest follow in order.
+Roadmap milestone 16. Steps 1 to 9 are implemented (pinned contracts and vectors, terms, canonical messages, signing, the durable feed and local publication, selectors, page selection, the paid read service and the local check); the rest follow in order.
 
 Use the pinned [Public Feeds specification](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/public-feeds/README.md), [PF acceptance cases](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/public-feeds/acceptanceTests/README.md), and [Hosted Publications proposal](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/hosted-publications/README.md). Verify the proposal status against [CR2SE #14](https://github.com/beothorn/CR2SE/issues/14).
 
@@ -13,8 +13,8 @@ Use the pinned [Public Feeds specification](https://github.com/beothorn/CR2SE/bl
 - [x] **5.** Persist locally authorized publications atomically.
 - [x] **6.** Validate read selectors and exclusive cursors.
 - [x] **7.** Select byte-bounded pages from one consistent snapshot.
-- [ ] **8.** Serve paid reads through Services and Ledger.
-- [ ] **9.** Verify paid results against the original read request.
+- [x] **8.** Serve paid reads through Services and Ledger.
+- [x] **9.** Verify paid results against the original read request.
 - [ ] **10.** Fetch publisher-served pages over authenticated Peer Protocol.
 - [ ] **11.** Recover paid reads across coordination failures.
 - [ ] **12.** Build hosted feed posts from canonical message bytes.
