@@ -13,6 +13,7 @@ pub(super) enum Topic {
     Storage,
     Messaging,
     Pages,
+    Feeds,
     Node,
     NodeCtl,
     Policy,
@@ -91,6 +92,13 @@ pub(super) const TOPICS: &[HelpTopic] = &[
         label: "help pages",
         summary: "Exercise hosted pages: a publisher that never accepts connections and two hosts.",
         details: "Usage: talksphere help pages\n\nRun cargo run --locked --example pages -- run on Linux. Creates four authenticated loopback nodes with private temporary protected identities and independent native stores: two hosts, a publisher that only dials out (like a phone that cannot accept connections) and a reader. The publisher signs one public page snapshot and stores the same signed publications at both hosts at their exact quoted prices. While the publisher is offline the reader lists, fetches and verifies the page, then again from one host alone. The publisher then stores a newer page encrypted to the reader's published key at one host; the reader opens it, a reader without the key learns nothing and across both hosts the reader takes the best-known (never proven latest) version. The publisher renews a placement, runs one paid byte check and removes the old page, which releases credits exactly once. One placement is one copy at one host; redundancy is the publisher's choice. The publisher-served cr2se.page service and the hosted publication service are exercised through their Services providers and Peer Protocol requester plans; nothing is advertised by default serve or node-init. RUST_LOG controls stderr logging. Detailed example help is cargo run --locked --example pages -- help run. Help exits with status 0, example failures use status 1 and invalid syntax uses status 2. See docs/pages/EXERCISE.md.\n",
+    },
+    HelpTopic {
+        topic: Topic::Feeds,
+        names: &["feeds", "public-feeds"],
+        label: "help feeds",
+        summary: "Exercise public feeds: a direct paid feed and a hosted feed from a publisher that never accepts connections.",
+        details: "Usage: talksphere help feeds\n\nRun cargo run --locked --example feeds -- run on Linux. Creates five authenticated loopback nodes with private temporary protected identities and independent native stores: two hosts, a direct publisher that serves its own signed feed for a fixed price per page with every other optional family absent, a publisher that only dials out (like a phone that cannot accept connections) and a reader. The direct publisher signs three messages locally (one with an attachment); the reader pays the fixed read price for two pages and an empty page, checks each result locally and sees exact balances. The hosted publisher signs six posts, public or restricted, and stores overlapping parts at the two hosts at their exact quoted prices; the reader pages each host with the exclusive cursor, fetches within finite budgets, authenticates and opens the posts itself, never sees a post restricted to someone else and opens only public posts without its key. The reader merges both delivery modes into one newest-first view where repeated sightings are one post. Publication is a local administrative action: nothing a message, attachment or host returns can publish, sign or spend, and every read has an explicit fixed price ceiling. Message text, media types and file names are untrusted data. This is a finite loopback demonstration, not a production deployment; nothing is advertised by default serve or node-init. RUST_LOG controls stderr logging. Detailed example help is cargo run --locked --example feeds -- help run. Help exits with status 0, example failures use status 1 and invalid syntax uses status 2. See docs/feeds/EXERCISE.md.\n",
     },
     HelpTopic {
         topic: Topic::PeerProtocol,

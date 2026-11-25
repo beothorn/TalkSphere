@@ -203,3 +203,20 @@ fn pages_help_describes_the_hosted_exercise() {
     assert!(details.contains("docs/pages/EXERCISE.md"));
     assert_eq!(successful_stdout(&["help", "hosted-publications"]), details);
 }
+
+// The feeds topic advertises the explicit Linux exercise and exposes detailed help without acquiring state, under both of its names.
+#[test]
+fn feeds_help_describes_both_delivery_modes() {
+    assert!(successful_stdout(&["--help"]).contains("help feeds"));
+    let details = successful_stdout(&["help", "feeds"]);
+    assert!(details.contains("cargo run --locked --example feeds -- run"));
+    assert!(details.contains("cargo run --locked --example feeds -- help run"));
+    assert!(details.contains("two hosts"));
+    assert!(details.contains("direct publisher"));
+    assert!(details.contains("only dials out"));
+    assert!(details.contains("restricted"));
+    assert!(details.contains("untrusted"));
+    assert!(details.contains("RUST_LOG"));
+    assert!(details.contains("docs/feeds/EXERCISE.md"));
+    assert_eq!(successful_stdout(&["help", "public-feeds"]), details);
+}

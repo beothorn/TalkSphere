@@ -299,6 +299,20 @@ cargo test --locked --example pages
 
 See the [hosted pages exercise guide](docs/pages/EXERCISE.md).
 
+## Public feeds exercise
+
+Run the bounded Linux exercise over authenticated loopback with five nodes (two hosts, a direct publisher that serves its own feed, a publisher that only dials out and a reader): paid fixed-price pages read and checked
+locally, signed posts stored at two hosts and read with the publisher offline, a restricted post that only its audience can open, finite read budgets and one merged newest-first view of both delivery modes.
+
+```sh
+cargo run --locked -- help feeds
+cargo run --locked --example feeds -- run
+cargo test --locked --example feeds
+cargo test --locked --lib modules::public_feeds
+```
+
+See the [public feeds exercise guide](docs/feeds/EXERCISE.md) and the [module guide](src/modules/public_feeds/README.md).
+
 ## Local Services exercise
 
 Run `cargo run --locked --example services` for an explicitly installed custom text

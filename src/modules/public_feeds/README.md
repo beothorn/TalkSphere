@@ -4,7 +4,7 @@ CR2SE [Public Feeds](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17b
 [Hosted Publications](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/hosted-publications/README.md) proposal ([beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14)).
 Planned in [milestone 16](../../../plans/16_Public_feeds/PLAN.md). Pinned contracts and decisions are in [REQUIREMENTS.md](REQUIREMENTS.md).
 
-**Status:** in progress: canonical messages, signing, the durable feed, local publication, selectors, page selection and the publisher-served service with its local check are done (plan steps 1-9); the Peer Protocol exercise, hosted posts and merging follow.
+**Status:** in progress: canonical messages, signing, the durable feed, local publication, selectors, page selection and the publisher-served service with its local check are done (plan steps 1-9), the Peer Protocol exchange, SV-09 recovery, hosted posts and their multi-host reader, merging, an authenticated exercise (`cargo run --locked --example feeds -- run`, see the [exercise guide](../../../docs/feeds/EXERCISE.md)) and the `talksphere help feeds` topic (steps 10-16). Acceptance evidence and the client journey handoff follow.
 
 **Why.** An ad-free social network needs a public substrate that costs something to read and cannot be forged: a publisher signs every message, a reader pays a small fixed price per page and verifies everything locally. A publisher that
 cannot accept connections (a phone) has its posts hosted by other nodes; a reader merges both delivery modes into one view without trusting any host.
