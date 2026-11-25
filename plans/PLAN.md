@@ -132,7 +132,7 @@ pages and feeds through TalkSphere servers over CR2SE only.
   only dials out and two hosts. The hosted proposal is not yet accepted upstream; see the
   [Hosted Publications acceptance](../src/modules/hosted_publications/ACCEPTANCE.md),
   [Static Pages acceptance](../src/modules/pages/ACCEPTANCE.md) and [handoff](../src/modules/hosted_publications/HANDOFF.md).
-- [ ] **16. Public Feeds module.** Implement hosted feeds and the existing
+- [ ] **16. [Public Feeds module](16_Public_feeds/PLAN.md).** Implement hosted feeds and the existing
   publisher-served feeds as accepted in milestone 14, with signed posts,
   attachments, cursors and local merging. The hosted engine, envelope, version
   selection and Peer Protocol intents already exist (milestone 15); HP-09 and

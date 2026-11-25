@@ -19,6 +19,8 @@ Confirmed reports:
 - [0008: Storage timestamps precede durable acceptance](0008-storage-acceptance-time-before-durability.md) — resolved upstream as [#11](https://github.com/beothorn/CR2SE/issues/11).
 
 - [0009: Unavailable authorized Storage byte has no distinct wire report](0009-storage-byte-unavailable-report.md) — resolved upstream as [#12](https://github.com/beothorn/CR2SE/issues/12).
+- [0010 — Feed read output omits the selector](0010-feed-read-selector.md) — resolved upstream ([#15](https://github.com/beothorn/CR2SE/issues/15)).
+- [0011 — Feed merge uses inconsistent identity keys](0011-feed-merge-identity.md) — resolved upstream ([#16](https://github.com/beothorn/CR2SE/issues/16)).
 
 Use filenames such as `0001-short-description.md`, choosing the next unused
 number, and copy [TEMPLATE.md](TEMPLATE.md). Link the exact upstream revision
