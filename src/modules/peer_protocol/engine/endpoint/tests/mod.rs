@@ -136,6 +136,7 @@ fn call(
     completed.try_recv().unwrap()
 }
 
+mod feeds;
 mod hosted_publications;
 mod incoming;
 mod invitations;
