@@ -1,15 +1,15 @@
 # Public Feeds plan
 
-Roadmap milestone 16. All steps await review and implementation.
+Roadmap milestone 16. Steps 1 to 4 are implemented (pinned contracts and vectors, terms, canonical messages, signing); the rest follow in order.
 
 Use the pinned [Public Feeds specification](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/public-feeds/README.md), [PF acceptance cases](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/public-feeds/acceptanceTests/README.md), and [Hosted Publications proposal](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/hosted-publications/README.md). Verify the proposal status against [CR2SE #14](https://github.com/beothorn/CR2SE/issues/14).
 
 ## Checklist
 
-- [ ] **1.** Pin the feed contracts and independent test vectors.
-- [ ] **2.** Validate feed offerings and their advertised limits.
-- [ ] **3.** Encode and decode canonical messages and attachments.
-- [ ] **4.** Sign publisher messages and verify their provenance.
+- [x] **1.** Pin the feed contracts and independent test vectors.
+- [x] **2.** Validate feed offerings and their advertised limits.
+- [x] **3.** Encode and decode canonical messages and attachments.
+- [x] **4.** Sign publisher messages and verify their provenance.
 - [ ] **5.** Persist locally authorized publications atomically.
 - [ ] **6.** Validate read selectors and exclusive cursors.
 - [ ] **7.** Select byte-bounded pages from one consistent snapshot.

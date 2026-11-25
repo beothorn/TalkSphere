@@ -17,3 +17,5 @@ pub mod pages;
 pub mod peer_protocol;
 
 pub mod storage;
+
+pub mod public_feeds;

@@ -1,0 +1,22 @@
+{
+  "id": "open-social-feed",
+  "service": "cr2se.open-social-messaging",
+  "serviceVersion": 1,
+  "description": "Return bounded pages of this identity's signed public messages.",
+  "creditIssuer": "PUBLISHER_ID",
+  "pricing": {
+    "model": "cr2se.open-social-messaging.v1",
+    "readPrice": 3
+  },
+  "info": {
+    "maximumResults": 10,
+    "maximumAttachmentsPerMessage": 4,
+    "maximumBodyBytes": 1024,
+    "maximumAttachmentBytes": 4096,
+    "maximumMessageBytes": 8192,
+    "maximumResponseBytes": 16384
+  },
+  "preconditions": [
+    "cr2se.identity"
+  ]
+}
