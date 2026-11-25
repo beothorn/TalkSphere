@@ -21,7 +21,7 @@ If upstream changes the proposal before accepting it, recheck every step.
 | HP-06 | get bounds and price | `provider` (get), `pricing` | Messaging `pricing::usage` | 6, 10 |
 | HP-07 | envelope vector, opening failures | `envelope` | Cryptography X25519, HKDF, XChaCha20 | 5 |
 | HP-08 | hosted page assembly | `pages::hosted` | Static Pages paths and media types | 13, 14 |
-| HP-09 | hosted feed post | milestone 16 (`public_feeds`) | none | out of scope |
+| HP-09 | hosted feed post | `public_feeds::hosted` (milestone 16) | none | done in milestone 16 |
 | HP-10 | versions and equivocation | `pages::latest` | none | 15 |
 | HP-11 | renew | `provider` | Messaging renew rules | 11 |
 | HP-12 | remove, release credits, replay | `provider` | Ledger `issue_release`, Messaging participant | 11, 12 |

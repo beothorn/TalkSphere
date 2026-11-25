@@ -310,3 +310,8 @@ exclusion regex; the instrumented run exited 0.
 Static Pages and Hosted Publications completion (milestone 15) measured **38864/41741 production lines (93.11%)** for the repository, **3448/3632 (94.93%)** inside
 `src/modules/hosted_publications` and **1043/1112 (93.79%)** inside `src/modules/pages`, with the Messaging exclusion regex (`/tests/`, `/tests.rs`, `/test_support/`,
 `_tests.rs`, `/crash.rs`); the instrumented run exited 0 and all required checks pass.
+
+Public Feeds completion (milestone 16) measured **1829/1899 production lines (96.31%)** inside `src/modules/public_feeds` and **39621/43654 (90.76%)** for the library, using the
+library unit tests only (1286 pass) instrumented directly with the installed `llvm-tools` (`RUSTFLAGS="-C instrument-coverage"`, `llvm-profdata merge`, `llvm-cov export --format=lcov`) because
+`cargo-llvm-cov` was not installed, the Messaging exclusion regex and the inline-test-module filter above. Integration and process suites were not instrumented, so the repository figure is a
+library-only measurement and not comparable to earlier whole-suite numbers.

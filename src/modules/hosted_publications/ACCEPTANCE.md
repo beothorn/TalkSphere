@@ -1,6 +1,6 @@
 # Hosted Publications acceptance evidence
 
-Status: complete for the planned module scope (plan steps 1-24 of [milestone 15](../../../plans/15_Static_pages/PLAN.md)) except **HP-09**, which belongs to the Public Feeds module
+Status: complete for the planned module scope (plan steps 1-24 of [milestone 15](../../../plans/15_Static_pages/PLAN.md)) with **HP-09** completed by the Public Feeds module
 (milestone 16). Implemented and tested: signing and the independent vectors, verification, the restricted envelope, terms and exact prices, the durable store and lifecycle, every operation, the Services
 codec, definition, provider adapter and requester client, crash recovery across Services, Ledger and hosted files, the Peer Protocol requester intents, the best-known version and equivocation rules and an
 authenticated four-node exercise with a publisher that only dials out. Nothing is advertised on a Board by default.
@@ -19,7 +19,7 @@ The behavior follows the CR2SE Hosted Publications proposal ([CR2SE 53f1245](htt
 | HP-06 | `provider::tests::get_returns_the_exact_signed_publication`, `get_failures_are_bounded_and_concealed`; `service::coordinator_tests::the_client_prices_exactly_and_refuses_bad_factors`. | |
 | HP-07 | `envelope::tests::the_vector_envelope_is_reproduced_and_opens` (the 295-byte V3 envelope), `damaged_or_altered_envelopes_fail_without_plaintext`, `every_audience_member_opens_and_strangers_do_not`. | |
 | HP-08 | `modules::pages::hosted::tests::*` and `manifest::tests::the_vector_manifest_is_reproduced` (V2). | |
-| HP-09 | Not in this milestone: feed-post content checks belong to Public Feeds. The V3 restricted feed-post envelope and signature are reproduced. | Milestone 16. |
+| HP-09 | The V3 restricted feed-post envelope and signature are reproduced here; the feed-post content checks (message ID = publication ID, publisher, time) are in [Public Feeds](../public_feeds/ACCEPTANCE.md) (`hosted::tests::*`, `hosted_reader::tests::*`). | |
 | HP-10 | `latest::tests::*`: the greatest verified sequence, equivocation reported and never chosen, best-known and never proven latest; `provider::tests::quotas_and_tables_are_finite` and the store rule reject a second page at one sequence per host. | |
 | HP-11 | `provider::publisher::tests::renewal_extends_from_the_exact_expectation`, `renewal_commits_are_idempotent`, `lifecycle::tests::*`. | |
 | HP-12 | `provider::publisher::tests::removal_releases_credits_once_and_replays`, `quotes_are_bounded_and_commits_repair_crashes`; `recovery::tests::a_crashed_removal_completes_once`; `service::crash_tests` (credits issued once with a lost Ledger acknowledgement); the endpoint test's retry over a new stream. | |

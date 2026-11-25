@@ -28,6 +28,7 @@ wire vectors, real-node/process exchanges, third-party settlement and protected
 issuer restart, with clear standard-family and timeout limits. A runnable custom
 two-node example uses real module owners with explicitly volatile service resources.
 Paid Storage is complete, and the minimum useful node composes it with every required module: `node-init`, `serve --node-root` and `node-ctl` run a paid Storage node on Linux. Plain `serve --identity-store` still installs no application protocol.
+The [Public Feeds module](src/modules/public_feeds/README.md) adds signed public messages with attachments, fixed-price paid pages, hosted feed posts and local merging; it is exercised by `cargo run --locked --example feeds -- run` and not yet installed by `serve`.
 This is the minimum profile only, not the full-feature PoC. See the
 [roadmap](plans/PLAN.md), [Peer Protocol plan](plans/8_Peer_Protocol_module/PLAN.md) and [module guide](src/modules/peer_protocol/README.md), [Services plan](plans/7_Services_module/PLAN.md),
 [Ledger plan](plans/6_Ledger_module/PLAN.md),

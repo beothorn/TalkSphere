@@ -132,11 +132,14 @@ pages and feeds through TalkSphere servers over CR2SE only.
   only dials out and two hosts. The hosted proposal is not yet accepted upstream; see the
   [Hosted Publications acceptance](../src/modules/hosted_publications/ACCEPTANCE.md),
   [Static Pages acceptance](../src/modules/pages/ACCEPTANCE.md) and [handoff](../src/modules/hosted_publications/HANDOFF.md).
-- [ ] **16. [Public Feeds module](16_Public_feeds/PLAN.md).** Implement hosted feeds and the existing
+- [x] **16. [Public Feeds module](16_Public_feeds/PLAN.md).** Implement hosted feeds and the existing
   publisher-served feeds as accepted in milestone 14, with signed posts,
-  attachments, cursors and local merging. The hosted engine, envelope, version
-  selection and Peer Protocol intents already exist (milestone 15); HP-09 and
-  the feed-post checks remain. Not started.
+  attachments, cursors and local merging. Completed in 17 steps: canonical messages and attachments with independent
+  vectors, signing and provenance, the durable feed and local publication, selectors and cursors, byte-bounded pages,
+  the publisher-served `cr2se.open-social-messaging` service with its local check, Peer Protocol exchange and SV-09
+  recovery, hosted feed posts (HP-09) with a multi-host reader, merging, and an authenticated exercise of both delivery
+  modes. The hosted proposal is still not accepted upstream; see the
+  [Public Feeds acceptance](../src/modules/public_feeds/ACCEPTANCE.md) and [handoff](../src/modules/public_feeds/HANDOFF.md).
 - [ ] **17. [Full client journey](14_Client_journey/PLAN.md).** Over CR2SE only, two servers and several
   outbound-only clients: clients earn credits by providing Storage, exchange
   encrypted messages, publish and read profile pages and feeds, and each server

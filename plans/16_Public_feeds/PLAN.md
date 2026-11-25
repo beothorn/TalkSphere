@@ -1,6 +1,6 @@
 # Public Feeds plan
 
-Roadmap milestone 16. Steps 1 to 16 are implemented (pinned contracts and vectors, terms, canonical messages, signing, the durable feed and local publication, selectors, page selection, the paid read service, the local check, the real-endpoint exchange and SV-09 recovery); the rest follow in order.
+Roadmap milestone 16. All 17 steps are implemented (pinned contracts and vectors, terms, canonical messages, signing, the durable feed and local publication, selectors, page selection, the paid read service, the local check, the real-endpoint exchange and SV-09 recovery); the rest follow in order.
 
 Use the pinned [Public Feeds specification](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/public-feeds/README.md), [PF acceptance cases](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/public-feeds/acceptanceTests/README.md), and [Hosted Publications proposal](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/hosted-publications/README.md). Verify the proposal status against [CR2SE #14](https://github.com/beothorn/CR2SE/issues/14).
 
@@ -22,7 +22,7 @@ Use the pinned [Public Feeds specification](https://github.com/beothorn/CR2SE/bl
 - [x] **14.** Merge verified posts from subscribed publishers.
 - [x] **15.** Demonstrate both feed delivery modes over authenticated connections.
 - [x] **16.** Document the feed exercise and expose discoverable help.
-- [ ] **17.** Publish acceptance evidence and the client journey handoff.
+- [x] **17.** Publish acceptance evidence and the client journey handoff.
 
 ## Details
 

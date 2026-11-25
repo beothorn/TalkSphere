@@ -36,7 +36,6 @@ build `ServiceProvider` and `Client` (with `StorePlacements(store)` as the place
 
 ## Still missing
 
-- **Milestone 16 (Public Feeds):** the feed-post content checks (HP-09), feed merging and the publisher-served `cr2se.open-social-messaging`.
 - **Node composition and the client journey (plan 14):** installing the hosted publication and Page families in `serve`, publishing their offerings after recovery, and publisher and reader commands over a node.
 - **Upstream:** acceptance of the proposal, and the three open questions in [REQUIREMENTS.md](REQUIREMENTS.md): HP-05's equal-sequence seed, the sizing of restricted manifest entries, and the Peer Protocol `contentSize` pricing input
   (a local CR2SE commit, not pushed).
