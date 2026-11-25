@@ -572,6 +572,27 @@ fn an_interrupted_delivery_costs_nothing_and_a_retry_sees_new_content() {
     let interrupted = call_interrupted(&reader.endpoint, &publisher, 5, plan, 2);
     assert!(!matches!(interrupted, Some(Ok(requests::Reply::Work(_)))));
     assert_eq!(owned(&reader), 100, "an interrupted read is never charged");
+    // The reader never learned an outcome, so its operation stays undecided (neither committed nor aborted) instead of being guessed, and nothing retries it.
+    let key = services::contract::OperationKey {
+        requester: reader.world.local,
+        connection: [29; 32],
+        stream: 5,
+    };
+    let observe = reader
+        .world
+        .services
+        .grant(
+            reader.world.local,
+            services::authority::Action::Observe,
+            16_777_216,
+        )
+        .unwrap();
+    let status = reader
+        .world
+        .runtime
+        .status(&peer::test_support::world::service_context(&observe), key)
+        .unwrap();
+    assert_eq!(status, Some(services::runtime::Phase::Executing));
     // The feed changes before the reader decides to retry; the retry is a new invocation with its own quote and charge.
     world
         .family

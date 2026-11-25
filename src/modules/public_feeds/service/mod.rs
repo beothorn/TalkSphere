@@ -6,10 +6,13 @@ pub mod check;
 pub mod client;
 pub mod codec;
 pub mod provider;
+pub mod recovery;
 pub mod standard;
 pub mod wire;
 
 #[cfg(test)]
 mod coordinator_tests;
+#[cfg(test)]
+mod crash_tests;
 #[cfg(test)]
 mod tests;
