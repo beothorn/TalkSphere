@@ -10,6 +10,7 @@
 | [Publisher](publisher.md) | Local publication, import and withdrawal |
 | [Selector](selector.md) | Read selectors, exclusive cursors and limits |
 | [Page](page.md) | Byte-bounded page selection from one snapshot |
+| [Hosted](hosted.md) | Building and opening hosted feed posts (HP-09) |
 | [Service](service/mod.md) | The publisher-served `cr2se.open-social-messaging` service |
 
 See the [module README](README.md) for purpose, status and relationships, [REQUIREMENTS.md](REQUIREMENTS.md) for the pinned contracts and [fixtures](fixtures/README.md) for the independent vectors.

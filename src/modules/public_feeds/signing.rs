@@ -131,9 +131,13 @@ pub(crate) mod tests {
         }
         // A real Ed25519 signature.
         fn sign(&self, message: &[u8]) -> Result<Signature, MessagingError> {
-            signature::sign(&self.secret, message, 256)
-                .map(Signature)
-                .map_err(|_| MessagingError::Invalid)
+            signature::sign(
+                &self.secret,
+                message,
+                crate::modules::hosted_publications::signing::MAXIMUM_SIGNING_BYTES,
+            )
+            .map(Signature)
+            .map_err(|_| MessagingError::Invalid)
         }
     }
 

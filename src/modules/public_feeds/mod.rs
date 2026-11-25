@@ -4,6 +4,7 @@
 //! through the shared ports, and Hosted Publications for hosted feed posts. Messaging, Discovery, File Sharing and paid Storage are never required.
 //! See [the module guide](mod.md).
 pub mod error;
+pub mod hosted;
 pub mod message;
 pub mod page;
 pub mod publisher;
