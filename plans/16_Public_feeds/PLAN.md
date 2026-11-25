@@ -1,6 +1,6 @@
 # Public Feeds plan
 
-Roadmap milestone 16. All 17 steps are implemented (pinned contracts and vectors, terms, canonical messages, signing, the durable feed and local publication, selectors, page selection, the paid read service, the local check, the real-endpoint exchange and SV-09 recovery); the rest follow in order.
+Roadmap milestone 16. All 17 steps are implemented; see the [acceptance evidence](../../src/modules/public_feeds/ACCEPTANCE.md).
 
 Use the pinned [Public Feeds specification](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/public-feeds/README.md), [PF acceptance cases](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/public-feeds/acceptanceTests/README.md), and [Hosted Publications proposal](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/hosted-publications/README.md). Verify the proposal status against [CR2SE #14](https://github.com/beothorn/CR2SE/issues/14).
 

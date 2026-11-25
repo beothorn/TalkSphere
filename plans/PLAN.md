@@ -144,7 +144,7 @@ pages and feeds through TalkSphere servers over CR2SE only.
   outbound-only clients: clients earn credits by providing Storage, exchange
   encrypted messages, publish and read profile pages and feeds, and each server
   saves its hosted data at client replicas and retrieves it after loss.
-  Planned in 17 steps; not started.
+  Planned in 28 steps (revised after feeds); not started.
 
 ## Optional CR2SE modules and full-feature PoC
 

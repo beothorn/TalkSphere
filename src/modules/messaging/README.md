@@ -11,7 +11,7 @@ Ledger release issuance ([service](service/mod.md)), crash recovery across indep
 Protocol requester intents ([wire](wire.md)), the recipient's authenticate/deduplicate/decrypt step, Identity-backed payload
 decryption ([identity](identity.md)) and an authenticated four-node exercise with replicas ([guide](../../../docs/messaging/EXERCISE.md)).
 Nothing is advertised on a Board by default: a node installs the handler and publishes the offering only through its composition
-(client journey, plan 14 step 2).
+(client journey, plan 14 step 5).
 See [ACCEPTANCE.md](ACCEPTANCE.md) for the interim evidence per case and [REQUIREMENTS.md](REQUIREMENTS.md) for the reconciliation.
 
 Build and test from the repository root with `cargo test --locked --lib modules::messaging` (and `modules::ledger` for the release
