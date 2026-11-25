@@ -6,5 +6,9 @@
 | [Terms](terms.md) | The fixed read price and the six limits of an offering |
 | [Message](message.md) | Attachments, message content and canonical bytes |
 | [Signing](signing.md) | Signing a message and verifying provenance |
+| [Store](store.md) | The publisher's durable, atomic feed |
+| [Publisher](publisher.md) | Local publication, import and withdrawal |
+| [Selector](selector.md) | Read selectors, exclusive cursors and limits |
+| [Page](page.md) | Byte-bounded page selection from one snapshot |
 
 See the [module README](README.md) for purpose, status and relationships, [REQUIREMENTS.md](REQUIREMENTS.md) for the pinned contracts and [fixtures](fixtures/README.md) for the independent vectors.

@@ -5,7 +5,11 @@
 //! See [the module guide](mod.md).
 pub mod error;
 pub mod message;
+pub mod page;
+pub mod publisher;
+pub mod selector;
 pub mod signing;
+pub mod store;
 pub mod terms;
 
 pub use error::Error;
