@@ -77,6 +77,32 @@ impl Attachment {
     }
 }
 
+impl Attachment {
+    /// A file name that is safe to show: the suggested name without control characters, bidirectional overrides and path separators, at most 128 bytes, or `attachment` when
+    /// nothing usable remains (an absent, empty, `.` or `..` name). It is a display suggestion and must still never be joined to a filesystem path as is.
+    pub fn display_name(&self) -> String {
+        tracing::trace!("Sanitizing an attachment file name for display");
+        let cleaned: String = self
+            .file_name
+            .as_deref()
+            .unwrap_or("")
+            .chars()
+            .filter(|c| {
+                !c.is_control()
+                    && !matches!(c, '/' | '\\' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+            })
+            .collect();
+        let mut shown = cleaned.trim().to_string();
+        while shown.len() > 128 {
+            shown.pop();
+        }
+        if matches!(shown.as_str(), "" | "." | "..") {
+            return "attachment".to_string();
+        }
+        shown
+    }
+}
+
 /// The signed fields of one message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Content {

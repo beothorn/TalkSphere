@@ -5,6 +5,8 @@
 //! See [the module guide](mod.md).
 pub mod error;
 pub mod hosted;
+pub mod hosted_reader;
+pub mod merge;
 pub mod message;
 pub mod page;
 pub mod publisher;
