@@ -20,7 +20,7 @@ The address-record vector was recomputed independently and matches.
 ## Checklist
 
 - [x] **1.** Settle the four reported Discovery defects upstream and pin the resulting revision.
-- [ ] **2.** Validate Discovery offerings, prices and advertised limits.
+- [x] **2.** Validate Discovery offerings, prices and advertised limits.
 - [ ] **3.** Encode and validate canonical network endpoints.
 - [ ] **4.** Encode, sign and verify address, share and trust records.
 - [ ] **5.** Decide record currency, supersession and equivocation per record key.
