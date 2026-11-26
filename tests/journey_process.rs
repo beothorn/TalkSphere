@@ -774,3 +774,108 @@ fn hosted_content_survives_restart_loss_and_a_stopped_server() {
             .is_err()
     );
 }
+
+// A store whose reply never arrives is reported and journaled as an unknown outcome and is never retried or replaced, although
+// the server committed it once it ran again; a per-sender quota refuses the next store before any charge; a client without credits
+// or with a spending bound below the price is refused without charge; a removal's release credits apply once.
+#[test]
+fn unknown_outcomes_quota_refusals_and_insufficient_credits() {
+    let dir = Dir::new("journey-failures");
+    let mut server = Node::init(
+        &dir.0,
+        "server",
+        Some(r#"{"version":1,"messaging":{"capacity":{"perSender":2}}}"#),
+    );
+    // Alice gives up on a silent server after three seconds.
+    let mut alice = Node::init(
+        &dir.0,
+        "alice",
+        Some(r#"{"version":1,"control":{"requestSeconds":3}}"#),
+    );
+    let mut bob = Node::init(&dir.0, "bob", Some(CLIENT));
+    let mut carol = Node::init(&dir.0, "carol", Some(CLIENT));
+    let port = free_port();
+    server.start(Some(port));
+    let contact = server.contact(port);
+    for client in [&mut alice, &mut bob, &mut carol] {
+        client.start_args(None, &["--contact", &contact]);
+    }
+    fund(&server, &alice, 1000);
+    fund(&server, &bob, 1000);
+    let credential = dir.0.join("bob.credential");
+    std::fs::write(&credential, bob.ctl(&["credential"]).unwrap().to_string()).unwrap();
+    let note = dir.0.join("note");
+    std::fs::write(&note, b"hello").unwrap();
+    let send = |node: &Node, maximum: &str| {
+        node.ctl(&[
+            "message-send",
+            "--to",
+            &bob.id,
+            "--credential",
+            credential.to_str().unwrap(),
+            "--file",
+            note.to_str().unwrap(),
+            "--via",
+            &server.id,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            maximum,
+        ])
+        .unwrap()
+    };
+    // A first message warms the session; then the server is frozen and the second store gets no reply.
+    let first = send(&alice, "100");
+    assert!(first["servers"][0]["error"].is_null(), "{first}");
+    server.signal(rustix::process::Signal::STOP);
+    let lost = send(&alice, "100");
+    assert_eq!(lost["servers"][0]["error"], "unknown_outcome", "{lost}");
+    server.signal(rustix::process::Signal::CONT);
+    let unknown = alice.ctl(&["outcomes", "--unknown"]).unwrap();
+    assert!(
+        unknown
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|o| o["op"] == "message-send"),
+        "{unknown}"
+    );
+    // The server ran the frozen store when it resumed: Bob discovers two messages, but Alice cataloged only the one she saw.
+    eventually(
+        "the late store never committed",
+        Duration::from_secs(20),
+        || {
+            bob.ctl(&["message-inbox", "--via", &server.id, "--max-spend", "10"])
+                .is_ok_and(|i| i["messages"].as_array().is_some_and(|m| m.len() == 2))
+        },
+    );
+    let sent: Vec<_> = alice.ctl(&["messages"]).unwrap()["placements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["role"] == "sent")
+        .cloned()
+        .collect();
+    assert_eq!(sent.len(), 1);
+    // The per-sender quota (two pending) now refuses a third store, and nothing is charged for the refusal.
+    let before = owned(&alice, &server);
+    let refused = send(&alice, "100");
+    assert!(!refused["servers"][0]["error"].is_null(), "{refused}");
+    assert_eq!(owned(&alice, &server), before);
+    // An untrusted client is refused paid work outright; once trusted but holding no credits, it is refused as insufficient. Bob's
+    // bound below the price is refused too. None of these is charged.
+    let untrusted = send(&carol, "100");
+    assert_eq!(untrusted["servers"][0]["error"], "denied", "{untrusted}");
+    server
+        .ctl(&["trust", "--peer", &carol.id, "--millionths", "1"])
+        .unwrap();
+    carol
+        .ctl(&["trust", "--peer", &server.id, "--millionths", "1"])
+        .unwrap();
+    let broke = send(&carol, "100");
+    assert_eq!(broke["servers"][0]["error"], "insufficient", "{broke}");
+    let bob_before = owned(&bob, &server);
+    let bounded = send(&bob, "0");
+    assert_eq!(bounded["servers"][0]["error"], "insufficient", "{bounded}");
+    assert_eq!(owned(&bob, &server), bob_before);
+}

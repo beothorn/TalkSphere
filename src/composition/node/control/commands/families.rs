@@ -153,6 +153,26 @@ impl Handler {
         ))
     }
 
+    /// The reply entry of one server or host that failed inside a multi-target command. An unknown outcome is also journaled on
+    /// its own, so `outcomes --unknown` shows it although the command as a whole succeeded; it is never retried.
+    pub(super) fn target_failure(
+        &self,
+        request: &Request,
+        role: &str,
+        target: &Contact,
+        error: ControlError,
+    ) -> serde_json::Value {
+        tracing::trace!("Reporting one failed target of a command");
+        if error.code == Code::UnknownOutcome {
+            self.note(request, None, &Err(error.clone()));
+        }
+        serde_json::json!({
+            role: crate::modules::identity::text::format(target.expected_id),
+            "error": error.code.name(),
+            "message": error.message,
+        })
+    }
+
     /// Run one paid plan whose exact price (or ceiling) is `price`, refusing it before anything is reserved when it exceeds
     /// `limit`, and return the committed output with the price actually charged and the operation key.
     /// # Errors

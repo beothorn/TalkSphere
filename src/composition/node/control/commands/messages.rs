@@ -133,7 +133,7 @@ impl Handler {
             .iter()
             .map(|server| {
                 self.store_message(server, &input, maximum, start)
-                    .unwrap_or_else(|e| json!({"server": text::format(server.expected_id), "error": e.code.name(), "message": e.message}))
+                    .unwrap_or_else(|e| self.target_failure(request, "server", server, e))
             })
             .collect();
         Ok(json!({"messageId": hex(&id.0), "to": text::format(to), "servers": results}))

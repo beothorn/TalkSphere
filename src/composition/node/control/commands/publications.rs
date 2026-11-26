@@ -104,9 +104,8 @@ impl Handler {
         let results: Vec<Value> = hosts
             .iter()
             .map(|host| {
-                self.store_all(host, &publications, retention, maximum, start).unwrap_or_else(|e| {
-                    json!({"host": text::format(host.expected_id), "error": e.code.name(), "message": e.message})
-                })
+                self.store_all(host, &publications, retention, maximum, start)
+                    .unwrap_or_else(|e| self.target_failure(request, "host", host, e))
             })
             .collect();
         let metadata = &built.page.metadata;
@@ -322,9 +321,8 @@ impl Handler {
         let results: Vec<Value> = hosts
             .iter()
             .map(|host| {
-                self.store_all(host, std::slice::from_ref(&post), retention, maximum, start).unwrap_or_else(|e| {
-                    json!({"host": text::format(host.expected_id), "error": e.code.name(), "message": e.message})
-                })
+                self.store_all(host, std::slice::from_ref(&post), retention, maximum, start)
+                    .unwrap_or_else(|e| self.target_failure(request, "host", host, e))
             })
             .collect();
         Ok(
