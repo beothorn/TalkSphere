@@ -11,7 +11,11 @@ before any filesystem or network effect, and error messages name members, not va
 | `capacity` | `bytes`, `leases`, `operations`, `resultBytes`, `perOwner` finite provider limits | 1 MiB, 64, 32, 1 MiB, 8 |
 | `credits` | `thirdParty`, exact `fee`, total `issuance` and `internal` Ledger budgets | refused, 0, 1000000, 10000 |
 | `control` | `connections`, `lineBytes`, `requestSeconds` for local control | 4, 1 MiB, 60 |
+| `messaging`, `hostedPublications`, `pages`, `feeds` | Optional provided families, `null` or absent for none; see [family configuration](families/config.md) | absent |
 
 `perOwner` cannot exceed `operations`; the advertised object maxima cannot exceed
 16384 bytes in this finite profile; the check price must be positive. The Board and
 Storage owners validate the offering terms again when the node starts.
+
+The `families` field holds the optional family sections; a node with none behaves
+exactly as before they existed.

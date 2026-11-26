@@ -3,6 +3,7 @@
 //! Callers: `node-init`, `node-show` and the node runtime. The document is trusted
 //! operator input; validation happens before any filesystem or network effect, and
 //! the Storage offering terms are checked again by the Board and Storage owners.
+use super::families::config::{Families, Family, SectionError};
 use serde_json::{Map, Value};
 
 /// Largest object the finite profile can carry; bounded by the logical value budget.
@@ -81,6 +82,8 @@ pub struct NodeConfig {
     pub credits: Credits,
     /// Local control bounds.
     pub control: Control,
+    /// Optional families this node provides (Messaging, Hosted Publications, direct pages and feeds); none by default.
+    pub families: Families,
 }
 
 /// Storage offering terms as the standard definition fields (`pricing`, `checkPrice`, `info`).
@@ -130,6 +133,7 @@ impl Default for NodeConfig {
                 line_bytes: 1_048_576,
                 request_seconds: 60,
             },
+            families: Families::default(),
         }
     }
 }
@@ -161,7 +165,19 @@ impl NodeConfig {
                 "capacity" => parse_capacity(member, &mut config.capacity)?,
                 "credits" => parse_credits(member, &mut config.credits)?,
                 "control" => parse_control(member, &mut config.control)?,
-                _ => return Err(ConfigError::Member(name.clone())),
+                other => {
+                    let family = Family::ALL
+                        .into_iter()
+                        .find(|family| family.section() == other)
+                        .ok_or_else(|| ConfigError::Member(name.clone()))?;
+                    config
+                        .families
+                        .set(family, member)
+                        .map_err(|error| match error {
+                            SectionError::Member(name) => ConfigError::Member(name),
+                            SectionError::Value(name) => ConfigError::Value(name),
+                        })?;
+                }
             }
         }
         if !version {
@@ -221,7 +237,7 @@ impl NodeConfig {
                 "pricing": terms.pricing, "checkPrice": terms.check_price, "info": terms.info
             }),
         };
-        serde_json::json!({
+        let mut document = serde_json::json!({
             "version": 1,
             "offering": offering,
             "capacity": {
@@ -237,7 +253,11 @@ impl NodeConfig {
                 "connections": self.control.connections, "lineBytes": self.control.line_bytes,
                 "requestSeconds": self.control.request_seconds,
             },
-        })
+        });
+        for (name, section) in self.families.to_json() {
+            document[name] = section;
+        }
+        document
     }
 }
 
@@ -398,6 +418,26 @@ mod tests {
             NodeConfig::default().capacity.leases
         );
         assert_eq!(config.credits.fee, 2);
+        assert!(config.families.iter().next().is_none());
+    }
+    // Family sections install providers by name, survive a round trip, and refuse bad terms by section name.
+    #[test]
+    fn family_sections_are_parsed_and_round_trip() {
+        let config = NodeConfig::parse(
+            br#"{"version":1,"messaging":{},"feeds":{"capacity":{"messages":9}},"pages":null}"#,
+        )
+        .unwrap();
+        let installed: Vec<Family> = config.families.iter().map(|s| s.family).collect();
+        assert_eq!(installed, vec![Family::Messaging, Family::Feeds]);
+        let bytes = serde_json::to_vec(&config.to_json()).unwrap();
+        assert_eq!(NodeConfig::parse(&bytes).unwrap(), config);
+        let error = NodeConfig::parse(br#"{"version":1,"hostedPublications":{"checkPrice":0}}"#)
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "node configuration value \"hostedPublications\" is out of range"
+        );
+        assert!(NodeConfig::parse(br#"{"version":1,"messaging":{"x":1}}"#).is_err());
     }
     // Missing version, unknown or mistyped members and every zero or inconsistent limit are refused.
     #[test]

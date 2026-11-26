@@ -95,6 +95,15 @@ pub fn describe(root: &Path) -> Result<String, String> {
                 "capacity: {} bytes, {} leases, {} pending operations",
                 c.capacity.bytes, c.capacity.leases, c.capacity.operations
             ));
+            let families: Vec<&str> = c.families.iter().map(|s| s.family.section()).collect();
+            lines.push(format!(
+                "families: {}",
+                if families.is_empty() {
+                    "none".to_string()
+                } else {
+                    families.join(", ")
+                }
+            ));
         }
         None => lines.push("configuration: missing or invalid".into()),
     }
@@ -213,6 +222,7 @@ mod tests {
             "{shown}"
         );
         assert!(shown.contains("provider and requester"));
+        assert!(shown.contains("families: none"), "{shown}");
         assert!(shown.contains("control socket: absent"));
     }
     // A requester-only configuration initializes without Storage and still reads as initialized.

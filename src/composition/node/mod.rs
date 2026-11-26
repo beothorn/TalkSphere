@@ -7,6 +7,7 @@ pub mod adapters;
 pub mod catalog;
 pub mod config;
 pub mod control;
+pub mod families;
 pub mod init;
 pub mod layout;
 pub mod link;

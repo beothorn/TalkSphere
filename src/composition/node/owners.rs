@@ -101,6 +101,13 @@ pub fn open(
 ) -> Result<Owners, String> {
     tracing::trace!("Opening node owners before admitting peer work");
     config.validate().map_err(|e| e.to_string())?;
+    // A family section validates, but no family is composed yet: refuse rather than silently install nothing.
+    if let Some(section) = config.families.iter().next() {
+        return Err(format!(
+            "the {} family is configured but this node cannot provide it yet",
+            section.family.section()
+        ));
+    }
     let params = Params::load(&layout.policy()).map_err(|e| format!("peer policy: {e}"))?;
     let peer_policy = Configured::policy(params);
     let observations = Arc::new(
@@ -767,6 +774,15 @@ mod tests {
         assert!(error.contains("failed"), "{error}");
         drop(open(&layout, NodeConfig::default(), ME, true).unwrap());
         assert!(open(&layout, NodeConfig::default(), ME, true).is_err());
+    }
+    // A configured family that this node cannot compose yet stops startup by name, before any owner is created.
+    #[test]
+    fn uncomposed_families_stop_startup() {
+        let layout = root();
+        let config = NodeConfig::parse(br#"{"version":1,"feeds":{}}"#).unwrap();
+        let error = open(&layout, config, ME, true).err().unwrap();
+        assert!(error.contains("feeds"), "{error}");
+        assert!(!layout.services().exists());
     }
     // Invalid terms stop startup before any owner is created.
     #[test]
