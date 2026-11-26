@@ -1,6 +1,6 @@
 # Hosted Publications proposal record
 
-Status: pushed to CR2SE and filed as [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14); upstream acceptance pending.
+Status: pushed to CR2SE and filed as [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14); accepted upstream in [3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584) on 2026-11-26, which settled the open questions without changing wire values or vectors, and the issue is closed.
 
 Base: [CR2SE 73edf2d](https://github.com/beothorn/CR2SE/commit/73edf2d). The proposal adds three commits (titles only; their
 commits [0ddc95e](https://github.com/beothorn/CR2SE/commit/0ddc95e), [2b38974](https://github.com/beothorn/CR2SE/commit/2b38974), [53f1245](https://github.com/beothorn/CR2SE/commit/53f1245)):

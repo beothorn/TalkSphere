@@ -1,7 +1,7 @@
 # Public Feeds
 
 CR2SE [Public Feeds](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/public-feeds/README.md) (`cr2se.open-social-messaging` version 1, publisher-served) and the feed posts of the
-[Hosted Publications](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/hosted-publications/README.md) proposal ([beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14)).
+[Hosted Publications](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/hosted-publications/README.md) service, accepted upstream in 3219a71.
 Planned in [milestone 16](../../../plans/16_Public_feeds/PLAN.md). Pinned contracts and decisions are in [REQUIREMENTS.md](REQUIREMENTS.md).
 
 **Status:** in progress: canonical messages, signing, the durable feed, local publication, selectors, page selection and the publisher-served service with its local check are done (plan steps 1-9), the Peer Protocol exchange, SV-09 recovery, hosted posts and their multi-host reader, merging, an authenticated exercise (`cargo run --locked --example feeds -- run`, see the [exercise guide](../../../docs/feeds/EXERCISE.md)) and the `talksphere help feeds` topic (steps 10-16). Acceptance evidence and the client journey handoff follow.

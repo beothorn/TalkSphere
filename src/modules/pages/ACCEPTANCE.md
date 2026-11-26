@@ -3,8 +3,8 @@
 Status: complete for the planned scope of [milestone 15](../../../plans/15_Static_pages/PLAN.md): canonical paths, media types, the hosted page manifest and assembly, the publisher-served `cr2se.page` version 1 service
 (terms, typed get, local check, resource map, definition, Services provider adapter and requester client, Peer Protocol requester intent) and its interplay with Hosted Publications. Nothing is advertised on a Board by default.
 
-Behavior follows [CR2SE Static Pages at 73edf2d](https://github.com/beothorn/CR2SE/tree/73edf2dc230bccb0f27f2ea6e06e938fff738862/modules/pages) and, for hosted pages, the unaccepted Hosted Publications proposal
-([beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14)).
+Behavior follows [CR2SE Static Pages at 73edf2d](https://github.com/beothorn/CR2SE/tree/73edf2dc230bccb0f27f2ea6e06e938fff738862/modules/pages) and, for hosted pages, Hosted Publications version 1
+([accepted in CR2SE 3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584); [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14) closed).
 
 | Case | Executed evidence (`cargo test --locked --lib modules::pages` unless noted) | Remaining scope |
 | --- | --- | --- |

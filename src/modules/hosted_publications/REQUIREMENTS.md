@@ -1,13 +1,12 @@
 # Hosted Publications requirements reconciliation
 
-Baseline: [CR2SE 53f1245](https://github.com/beothorn/CR2SE/tree/53f12451859e0ad207ade9b8a23be20ceb404495), the Hosted Publications proposal
-([beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14), not yet accepted upstream) over the existing modules at
+Baseline: [CR2SE 53f1245](https://github.com/beothorn/CR2SE/tree/53f12451859e0ad207ade9b8a23be20ceb404495), Hosted Publications as proposed ([accepted in CR2SE 3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584); [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14) closed on 2026-11-26) over the existing modules at
 [73edf2d](https://github.com/beothorn/CR2SE/tree/73edf2dc230bccb0f27f2ea6e06e938fff738862). Sources:
 [specification](https://github.com/beothorn/CR2SE/blob/53f12451859e0ad207ade9b8a23be20ceb404495/modules/hosted-publications/README.md),
 [vectors](https://github.com/beothorn/CR2SE/blob/53f12451859e0ad207ade9b8a23be20ceb404495/modules/hosted-publications/vectors/README.md),
 [acceptance cases HP-01 to HP-15](https://github.com/beothorn/CR2SE/blob/53f12451859e0ad207ade9b8a23be20ceb404495/modules/hosted-publications/acceptanceTests/README.md),
 [Static Pages cases PG-01 to PG-12](https://github.com/beothorn/CR2SE/blob/73edf2dc230bccb0f27f2ea6e06e938fff738862/modules/pages/acceptanceTests/README.md).
-If upstream changes the proposal before accepting it, recheck every step.
+Acceptance changed no wire value, byte layout or vector; it settled gaps 3 to 5 below.
 
 ## Acceptance cases to owners
 
@@ -45,12 +44,12 @@ plus 104 per reader and a 16-byte tag).
 2. **HP-09 needs Public Feeds canonical message bytes**, which belong to milestone 16. Milestone 15 stores any `feed-post` content as
    opaque verified bytes; the feed-specific checks arrive with the feeds module.
 3. **HP-05 seeds two feed posts at sequence 7**, but section 7 makes a host reject a second pending publication at the same sequence, so the
-   case cannot be built through `store`, and the `(sequence, publicationId)` tie-break of list can never apply at one host. Implemented as
-   written (the store refuses the pair); the tie-break key is kept. To be confirmed upstream before filing a protocol report.
+   case cannot be built through `store`, and the `(sequence, publicationId)` tie-break of list can never apply at one host. **Resolved in 3219a71:**
+   HP-05 now seeds distinct sequences and asserts the conflict; the provider test follows it.
 4. **Restricted resources in a manifest.** Section 11 says a manifest entry holds the SHA-256 of the resource content and the assembly rule says the publication's `contentSize` and
    `contentHash` equal the entry; for a restricted resource the publication's content is the envelope, so TalkSphere sizes and hashes the stored (encrypted) bytes, which is the only reading that
-   makes both rules hold. To be clarified upstream.
-5. **The Peer Protocol quote has no pricing input for a hosted get or renew**, although their prices depend on a size the requester cannot see beforehand. A local CR2SE commit (not pushed)
+   makes both rules hold. **Resolved in 3219a71:** the specification now states this reading.
+5. **The Peer Protocol quote has no pricing input for a hosted get or renew**, although their prices depend on a size the requester cannot see beforehand. **Resolved upstream in 5432a68**, which
    adds `contentSize` to the Peer Protocol table, allows `releaseCredits` for hosted remove and states how the reader bounds and the result confirms it; TalkSphere implements that binding.
 6. **No Board change.** The audience's encryption keys are found through the existing `identityEncryption` field.
 

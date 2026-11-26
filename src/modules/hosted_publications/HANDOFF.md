@@ -1,7 +1,6 @@
 # Hosted Publications and Static Pages handoff to feeds, node composition and the client journey
 
-Upstream behavior: the CR2SE Hosted Publications proposal ([CR2SE 53f1245](https://github.com/beothorn/CR2SE/tree/53f12451859e0ad207ade9b8a23be20ceb404495), proposed in
-[beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14), **not accepted upstream**) over [CR2SE 73edf2d](https://github.com/beothorn/CR2SE/tree/73edf2dc230bccb0f27f2ea6e06e938fff738862) for Static Pages. Both modules are
+Upstream behavior: CR2SE Hosted Publications version 1 ([accepted in CR2SE 3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584); [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14) closed) over [CR2SE 73edf2d](https://github.com/beothorn/CR2SE/tree/73edf2dc230bccb0f27f2ea6e06e938fff738862) for Static Pages. Both modules are
 complete at the engine, Services and Peer Protocol levels (see their acceptance records); the pieces below are what a node must fill in and what is still missing.
 
 ## What a host node composes
@@ -37,5 +36,4 @@ build `ServiceProvider` and `Client` (with `StorePlacements(store)` as the place
 ## Still missing
 
 - **Node composition and the client journey (plan 14):** installing the hosted publication and Page families in `serve`, publishing their offerings after recovery, and publisher and reader commands over a node.
-- **Upstream:** acceptance of the proposal, and the three open questions in [REQUIREMENTS.md](REQUIREMENTS.md): HP-05's equal-sequence seed, the sizing of restricted manifest entries, and the Peer Protocol `contentSize` pricing input
-  (a local CR2SE commit, not pushed).
+- **Upstream:** nothing; the proposal is accepted and its three open questions in [REQUIREMENTS.md](REQUIREMENTS.md) are settled.

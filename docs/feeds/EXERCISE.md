@@ -40,8 +40,8 @@ interrupted delivery is a new invocation at a new price (the interrupted one is 
 `displayName` accessor and must never be joined to a path; attachments should be decoded in a restricted environment by the application. A valid signature proves who signed the exact bytes, not that they are true or safe.
 
 **Supported deployment profile.** A finite native Linux loopback profile. Offerings may advertise at most 64 results per page, 16384-byte messages and 32768-byte responses so a complete page fits one Services value, and a
-hosted post (at most 16384 content bytes, less the envelope when restricted) is one publication. Default `serve` and `node-init` do not install or publish either family; the client journey plan adds that. The hosted proposal
-([beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14)) is not accepted upstream. Offering bounds are widened or narrowed in this example relative to the acceptance fixture only where the exercise needs it.
+hosted post (at most 16384 content bytes, less the envelope when restricted) is one publication. Default `serve` and `node-init` do not install or publish either family; the client journey plan adds that. Hosted Publications is
+accepted upstream ([CR2SE 3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584)). Offering bounds are widened or narrowed in this example relative to the acceptance fixture only where the exercise needs it.
 
 **Limits.** One placement is one copy at one host: redundancy is the publisher's choice and a host can withhold or omit content but cannot forge it. A pass of the local check does not prove completeness or that `more` is true.
 Host and provider crash behavior is covered by the module tests (`public_feeds::service::crash_tests`), not by this loopback profile.

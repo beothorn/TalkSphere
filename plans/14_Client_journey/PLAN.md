@@ -39,8 +39,9 @@ First planned on 2026-11-22 in 17 steps; revised on 2026-11-25 in 28 against
 the completed modules and [CR2SE 24c1cf1](https://github.com/beothorn/CR2SE/tree/24c1cf1a427ff655f17bdb27d7f3e38d9885264a).
 It builds on [peer policy](../12_Peer_policy/PLAN.md),
 [Messaging](../11_Messaging_module/PLAN.md), [Static Pages](../15_Static_pages/PLAN.md)
-and [Public Feeds](../16_Public_feeds/PLAN.md). The Hosted Publications proposal
-([CR2SE #14](https://github.com/beothorn/CR2SE/issues/14)) was still open on that date.
+and [Public Feeds](../16_Public_feeds/PLAN.md). Hosted Publications was accepted
+upstream in [3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584) and
+[CR2SE #14](https://github.com/beothorn/CR2SE/issues/14) closed on 2026-11-26.
 
 - [PoC topology, policy and end-to-end story](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/PoC.md#topology-and-initial-policy).
 - [Redundancy](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/Redundancy.md).
@@ -87,8 +88,7 @@ all earlier steps.
 
 Map each journey goal to existing evidence from the minimum node, peer policy,
 Messaging, pages and feeds, and list what only the composed journey proves in
-`docs/client-journey/ACCEPTANCE.md`. Recheck proposal #14 and the upstream
-revision, then correct handoff notes that are out of date (the `contentSize`
+`docs/client-journey/ACCEPTANCE.md`. Pin the accepted revision 3219a71, then correct handoff notes that are out of date (the `contentSize`
 pricing change the Hosted Publications handoff calls unpushed is now upstream as
 5432a68). Documentation only.
 
@@ -127,8 +127,8 @@ requester alone. Test present, absent, crash and reopen.
 ### 6. Install the Hosted Publications family in server and client nodes
 
 Compose it the same way, following the Hosted Publications handoff, with release
-credits and the per-publisher limit. Mark the family as proposed, not accepted
-upstream, in help and documentation. Test startup, recovery, refusal limits and
+credits and the per-publisher limit. Cite the accepted revision in help and
+documentation. Test startup, recovery, refusal limits and
 withdrawal.
 
 ### 7. Install the publisher-served Page and feed families in reachable nodes

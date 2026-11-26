@@ -738,9 +738,8 @@ pub(crate) mod tests {
         let h = harness();
         let me = h.publisher.identity();
         let reader = IdentityId([8; 32]);
-        // A host refuses two active placements at one sequence (section 7), so the acceptance case's equal-sequence pair cannot be
-        // built through store; see REQUIREMENTS gap 4. Here: sequences 7, 6 and 5.
-        for (id, sequence) in [(1u8, 7u64), (2, 6), (3, 5)] {
+        // HP-05 as accepted upstream: feed posts (9,idB), (7,idA) and (5,idC); a fourth post reusing sequence 7 is a conflict.
+        for (id, sequence) in [(2u8, 9u64), (1, 7), (3, 5)] {
             h.provider
                 .store_publication(
                     me,
@@ -751,6 +750,15 @@ pub(crate) mod tests {
                 )
                 .unwrap();
         }
+        assert_eq!(
+            h.provider
+                .store_publication(
+                    me,
+                    &request(public(&h.publisher, 4, Kind::FeedPost, 7, b"hi"), 10),
+                )
+                .err(),
+            Some(Error::Conflict)
+        );
         h.provider
             .store_publication(
                 me,
@@ -764,7 +772,7 @@ pub(crate) mod tests {
         assert_eq!(price, 1);
         assert_eq!(
             first.entries.iter().map(|e| e.sequence).collect::<Vec<_>>(),
-            vec![7, 6]
+            vec![9, 7]
         );
         assert!(first.more);
         let last = first.entries.last().unwrap();

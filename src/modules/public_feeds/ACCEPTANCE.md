@@ -4,8 +4,8 @@ Status: complete for the planned scope of [milestone 16](../../../plans/16_Publi
 byte-bounded page selection, the publisher-served `cr2se.open-social-messaging` version 1 service (terms, typed `read`, the reader's local check, definition, Services provider adapter and requester client, Peer Protocol
 requester intent), SV-09 recovery, hosted feed posts (HP-09) with a multi-host reader, and merging. Nothing is advertised on a Board by default.
 
-Behavior follows [CR2SE 24c1cf1](https://github.com/beothorn/CR2SE/tree/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/public-feeds) and, for hosted posts, the unaccepted Hosted Publications proposal
-([beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14), still open when this milestone completed). The pinned contracts, owners and the finite-profile bounds are in [REQUIREMENTS.md](REQUIREMENTS.md).
+Behavior follows [CR2SE 24c1cf1](https://github.com/beothorn/CR2SE/tree/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/public-feeds) and, for hosted posts, Hosted Publications version 1
+([accepted in CR2SE 3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584); [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14) closed after this milestone; HP-09 was not changed). The pinned contracts, owners and the finite-profile bounds are in [REQUIREMENTS.md](REQUIREMENTS.md).
 All names below are unit tests under `cargo test --locked --lib modules::public_feeds` unless another command is given.
 
 | Case | Executed evidence | Remaining scope |
@@ -38,5 +38,5 @@ All names below are unit tests under `cargo test --locked --lib modules::public_
 - A pass of the local check proves only signed, hash-correct, in-bounds, correctly selected, ordered and priced messages. It proves neither that every message was returned nor that `more` is true, and nothing about truth, safety
   or authorship beyond the key. Content is untrusted: scripts, markup and instructions in a message have no authority to publish, sign, fetch or spend.
 - The finite profile bounds an offering to 64 results, 16384-byte messages and 32768-byte responses so a complete page fits one Services value (see [REQUIREMENTS.md](REQUIREMENTS.md)); a hosted post is at most one publication.
-- Hosted delivery depends on the unaccepted Hosted Publications proposal. Hosts can withhold, omit or reorder what they list, but cannot forge content; a reader reports best-known, never proven-latest, state.
+- Hosts can withhold, omit or reorder what they list, but cannot forge content; a reader reports best-known, never proven-latest, state.
 - Installing the families in the node composition, a publisher or reader command over a node, catalogs of who stores what where, and subscription management belong to the client journey plan.

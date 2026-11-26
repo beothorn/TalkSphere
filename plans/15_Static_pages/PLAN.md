@@ -4,7 +4,7 @@ Status: complete (all 24 steps).
 
 This is roadmap milestone 15 and planning folder 15. It implements the CR2SE
 [Hosted Publications](https://github.com/beothorn/CR2SE/blob/53f12451859e0ad207ade9b8a23be20ceb404495/modules/hosted-publications/README.md)
-proposal ([beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14), upstream acceptance pending) for
+proposal ([beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14), accepted in [3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584)) for
 **pages**, and the existing publisher-served
 [Static Pages](https://github.com/beothorn/CR2SE/blob/53f12451859e0ad207ade9b8a23be20ceb404495/modules/pages/README.md)
 (`cr2se.page` version 1). Hosted feeds reuse the publication engine built here
@@ -12,8 +12,8 @@ and belong to milestone 16.
 
 Baseline: CR2SE `53f1245` (Hosted Publications specification, vectors and
 acceptance cases HP-01 to HP-15) over `73edf2d` for the existing modules.
-Hosted Publications is not accepted upstream yet; if upstream changes the
-specification, recheck every step against the new revision before relying on it.
+Hosted Publications was accepted upstream later, in 3219a71, without changing
+wire values or vectors; the accepted HP-05 seed is reflected in the provider test.
 
 ## Layout decision
 

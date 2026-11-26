@@ -10,7 +10,7 @@ Baseline: [CR2SE 24c1cf1](https://github.com/beothorn/CR2SE/tree/24c1cf1a427ff65
 [Hosted Publications proposal](https://github.com/beothorn/CR2SE/blob/24c1cf1a427ff655f17bdb27d7f3e38d9885264a/modules/hosted-publications/README.md) with its case HP-09.
 
 **Proposal status.** The Hosted Publications proposal is [CR2SE #14](https://github.com/beothorn/CR2SE/issues/14): checked with `gh issue view 14` when this module started, it is **open** with no comments, so the
-hosted delivery mode remains a proposal. The earlier feed findings ([#15](https://github.com/beothorn/CR2SE/issues/15), the selector missing from the read output, and
+hosted delivery mode was then a proposal. It was [accepted in CR2SE 3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584); [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14) closed on 2026-11-26 without changing HP-09. The earlier feed findings ([#15](https://github.com/beothorn/CR2SE/issues/15), the selector missing from the read output, and
 [#16](https://github.com/beothorn/CR2SE/issues/16), the merge identity) are resolved in the pinned revision and recorded as bugs [0010](../../../CR2SE%20bugs/0010-feed-read-selector.md) and
 [0011](../../../CR2SE%20bugs/0011-feed-merge-identity.md). If upstream changes any of these before accepting the proposal, recheck every step.
 

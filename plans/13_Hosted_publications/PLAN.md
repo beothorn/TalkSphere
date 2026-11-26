@@ -1,6 +1,6 @@
 # Hosted pages and feeds specification plan
 
-Status: complete. The specification is pushed to CR2SE and proposed in [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14) (see [PROPOSAL.md](PROPOSAL.md)); upstream acceptance is pending.
+Status: complete. The specification is pushed to CR2SE and proposed in [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14) (see [PROPOSAL.md](PROPOSAL.md)); it was accepted upstream in [3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584) on 2026-11-26 and the issue closed.
 
 This is roadmap milestone 14 and planning folder 13. It is CR2SE specification
 work, not TalkSphere code. The TalkSphere Static Pages and Public Feeds modules

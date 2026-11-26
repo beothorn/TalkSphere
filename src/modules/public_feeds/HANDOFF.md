@@ -1,7 +1,7 @@
 # Public Feeds handoff to node composition and the client journey
 
-Upstream behavior: [CR2SE 24c1cf1](https://github.com/beothorn/CR2SE/tree/24c1cf1a427ff655f17bdb27d7f3e38d9885264a) Public Feeds (`cr2se.open-social-messaging` version 1) and the Hosted Publications proposal
-([beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14), **not accepted upstream**) for hosted feed posts. The module is complete at the engine, Services and Peer Protocol levels (see [ACCEPTANCE.md](ACCEPTANCE.md));
+Upstream behavior: [CR2SE 24c1cf1](https://github.com/beothorn/CR2SE/tree/24c1cf1a427ff655f17bdb27d7f3e38d9885264a) Public Feeds (`cr2se.open-social-messaging` version 1) and Hosted Publications version 1
+([accepted in CR2SE 3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584); [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14) closed) for hosted feed posts. The module is complete at the engine, Services and Peer Protocol levels (see [ACCEPTANCE.md](ACCEPTANCE.md));
 the pieces below are what a node must fill in and what is still missing.
 
 ## What a direct publisher node composes
@@ -36,5 +36,5 @@ register both with the Services registry, open the coordinator, call [`service::
 
 - **Node composition and the client journey (plan 14):** installing the feed family (and the hosted families) in `serve`, publishing their offerings after recovery, publisher and reader commands over a node, the publisher's catalog of
   hosts and placements, subscriptions and a durable merged view.
-- **Upstream:** acceptance of the Hosted Publications proposal and its open questions (see its [REQUIREMENTS.md](../hosted_publications/REQUIREMENTS.md)); this module found no new protocol defect.
+- **Upstream:** nothing; Hosted Publications is accepted and this module found no new protocol defect.
 - **Not implemented by design:** replies, reactions, edits, reshares, deletion tombstones and free broadcast: version 1 defines none.

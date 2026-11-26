@@ -121,7 +121,7 @@ pages and feeds through TalkSphere servers over CR2SE only.
   CR2SE: let any provider host publisher-signed pages and feed posts, public or
   encrypted for chosen readers, reusing Messaging placements, so publishers
   that cannot accept connections (phones) can publish. Done in 16 steps: specification pushed to CR2SE and proposed in
-  [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14); upstream acceptance pending.
+  [beothorn/CR2SE#14](https://github.com/beothorn/CR2SE/issues/14); accepted upstream in [3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584) and the issue closed.
 - [x] **15. [Static Pages module](15_Static_pages/PLAN.md).** Implement hosted pages and the existing
   publisher-served pages as accepted in milestone 14, reusing the Messaging
   placement implementation. Completed in 24 steps: the Hosted Publications service
@@ -129,7 +129,7 @@ pages and feeds through TalkSphere servers over CR2SE only.
   remove with release credits, byte checks, Services adapter and client, crash recovery, Peer Protocol intents,
   best-known version and equivocation) and the Static Pages module (canonical paths, media types, the page manifest,
   hosted page assembly and the publisher-served `cr2se.page`), with an authenticated exercise of a publisher that
-  only dials out and two hosts. The hosted proposal is not yet accepted upstream; see the
+  only dials out and two hosts. Hosted Publications is now accepted upstream; see the
   [Hosted Publications acceptance](../src/modules/hosted_publications/ACCEPTANCE.md),
   [Static Pages acceptance](../src/modules/pages/ACCEPTANCE.md) and [handoff](../src/modules/hosted_publications/HANDOFF.md).
 - [x] **16. [Public Feeds module](16_Public_feeds/PLAN.md).** Implement hosted feeds and the existing
@@ -138,7 +138,7 @@ pages and feeds through TalkSphere servers over CR2SE only.
   vectors, signing and provenance, the durable feed and local publication, selectors and cursors, byte-bounded pages,
   the publisher-served `cr2se.open-social-messaging` service with its local check, Peer Protocol exchange and SV-09
   recovery, hosted feed posts (HP-09) with a multi-host reader, merging, and an authenticated exercise of both delivery
-  modes. The hosted proposal is still not accepted upstream; see the
+  modes. Hosted Publications is now accepted upstream; see the
   [Public Feeds acceptance](../src/modules/public_feeds/ACCEPTANCE.md) and [handoff](../src/modules/public_feeds/HANDOFF.md).
 - [ ] **17. [Full client journey](14_Client_journey/PLAN.md).** Over CR2SE only, two servers and several
   outbound-only clients: clients earn credits by providing Storage, exchange
