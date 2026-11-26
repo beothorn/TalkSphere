@@ -636,3 +636,141 @@ fn the_journey_across_two_servers_and_several_clients() {
         );
     }
 }
+
+// A server that restarts keeps what it hosts; a server that loses its own copy of a hosted message and of its local sealed part
+// rebuilds the message from the copy a client holds; a stopped second server only makes its own copies unavailable. Nothing
+// committed is charged twice across the restart.
+#[test]
+fn hosted_content_survives_restart_loss_and_a_stopped_server() {
+    let dir = Dir::new("journey-repair");
+    let mut s1 = Node::init(&dir.0, "s1", Some(SERVER));
+    let mut s2 = Node::init(&dir.0, "s2", Some(SERVER));
+    s1.set_policy(SERVER_POLICY);
+    let mut alice = Node::init(&dir.0, "alice", Some(CLIENT));
+    let mut bob = Node::init(&dir.0, "bob", Some(CLIENT));
+    let (p1, p2) = (free_port(), free_port());
+    s1.start(Some(p1));
+    s2.start(Some(p2));
+    let (c1, c2) = (s1.contact(p1), s2.contact(p2));
+    let via = format!("{},{}", s1.id, s2.id);
+    for client in [&mut alice, &mut bob] {
+        client.start_args(None, &["--contact", &c1, "--contact", &c2]);
+    }
+    for server in [&s1, &s2] {
+        fund(server, &alice, 10_000);
+        fund(server, &bob, 10_000);
+    }
+    let credential = dir.0.join("bob.credential");
+    std::fs::write(&credential, bob.ctl(&["credential"]).unwrap().to_string()).unwrap();
+    let note = dir.0.join("note");
+    std::fs::write(&note, b"kept across loss").unwrap();
+    let sent = alice
+        .ctl(&[
+            "message-send",
+            "--to",
+            &bob.id,
+            "--credential",
+            credential.to_str().unwrap(),
+            "--file",
+            note.to_str().unwrap(),
+            "--via",
+            &via,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            "100",
+        ])
+        .unwrap();
+    let message = text(&sent, "messageId");
+    // s1 protects the message; Bob holds its part, and funds s1 so it can retrieve the part later.
+    let part = std::cell::RefCell::new(String::new());
+    eventually(
+        "the message was never protected",
+        Duration::from_secs(20),
+        || {
+            let protected = s1.ctl(&["replicas"]).unwrap()["protected"].clone();
+            let found = protected
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["source"] == "messaging")
+                .cloned();
+            found
+                .map(|e| *part.borrow_mut() = e["parts"][0].as_str().unwrap().to_string())
+                .is_some()
+        },
+    );
+    let part = part.into_inner();
+    bob.ctl(&["trust", "--peer", &s1.id, "--millionths", "1"])
+        .unwrap();
+    bob.ctl(&["fulfil", "--contact", &s1.id]).unwrap();
+    eventually(
+        "bob's copy was never confirmed",
+        Duration::from_secs(20),
+        || {
+            s1.ctl(&["replicas"]).unwrap()["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|i| i["id"] == part.as_str() && i["confirmed"] == 1)
+        },
+    );
+    fund(&bob, &s1, 1000);
+    let alice_before = owned(&alice, &s1);
+    // s1 restarts having lost its Messaging placements and the local sealed part: it rebuilds the message from Bob's copy.
+    s1.stop();
+    std::fs::remove_dir_all(s1.root.join("messaging").join("placements")).unwrap();
+    std::fs::remove_file(s1.root.join("replicas").join(format!("{part}.sealed"))).unwrap();
+    s1.start(Some(p1));
+    eventually("bob never reconnected", Duration::from_secs(30), || {
+        s1.ctl(&["status"]).unwrap()["connectedPeers"]
+            .as_array()
+            .is_some_and(|p| p.iter().any(|id| id == bob.id.as_str()))
+    });
+    eventually(
+        "the lost message was never restored",
+        Duration::from_secs(40),
+        || {
+            bob.ctl(&["message-inbox", "--via", &s1.id, "--max-spend", "10"])
+                .is_ok_and(|inbox| {
+                    inbox["messages"]
+                        .as_array()
+                        .is_some_and(|m| m.iter().any(|e| e["messageId"] == message.as_str()))
+                })
+        },
+    );
+    // The local sealed part was gone, so s1 paid Bob for retrieving his copy.
+    assert!(owned(&s1, &bob) < 1000);
+    // Nothing Alice committed was charged again by the restart or the restore.
+    assert_eq!(owned(&alice, &s1), alice_before);
+    // s2 stops entirely; Bob still reads the message from s1, and Alice's copy at s2 is simply unavailable.
+    s2.stop();
+    let read_file = dir.0.join("read");
+    let read = bob
+        .ctl(&[
+            "message-read",
+            "--message",
+            &message,
+            "--output",
+            read_file.to_str().unwrap(),
+            "--max-spend",
+            "100",
+        ])
+        .unwrap();
+    assert_eq!(std::fs::read(&read_file).unwrap(), b"kept across loss");
+    assert_eq!(read["server"], s1.id.as_str());
+    let s2_placement = text(&sent["servers"][1], "placementId");
+    assert!(
+        alice
+            .ctl(&[
+                "message-status",
+                "--placement",
+                &s2_placement,
+                "--provider",
+                &s2.id,
+                "--max-spend",
+                "10"
+            ])
+            .is_err()
+    );
+}

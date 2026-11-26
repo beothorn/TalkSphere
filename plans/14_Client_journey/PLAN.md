@@ -26,7 +26,7 @@ Roadmap milestone 17. Planned for review; no step is implemented.
 - [x] **20.** Add commands to follow and read feeds.
 - [x] **21.** Document every new command and option in overview and detailed help.
 - [x] **22.** Run the journey across two servers and several clients.
-- [ ] **23.** Exercise client disconnection, server restart and replica repair.
+- [x] **23.** Exercise client disconnection, server restart and replica repair.
 - [ ] **24.** Exercise unknown outcomes, quota refusals and insufficient credits.
 - [ ] **25.** Verify logs and replies exclude secrets, plaintext and content.
 - [ ] **26.** Simulate the journey at scale with the policy harness.
