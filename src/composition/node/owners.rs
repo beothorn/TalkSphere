@@ -154,6 +154,7 @@ pub fn open(
         params.credit.wanted.as_ref(),
         &catalogues,
         &config.families,
+        authority.encryption_credential().as_ref(),
     )?;
     let catalog = Arc::new(
         if create {
@@ -884,11 +885,12 @@ mod tests {
             None,
             &catalogues,
             &Default::default(),
+            None,
         )
         .unwrap();
         assert!(!stale_board(&layout, &same).unwrap());
         let withdrawn =
-            offering::prepare(ME, None, None, &catalogues, &Default::default()).unwrap();
+            offering::prepare(ME, None, None, &catalogues, &Default::default(), None).unwrap();
         assert!(stale_board(&layout, &withdrawn).unwrap());
         // An unreadable stored Board stops startup instead of being discarded.
         let board = layout.board();
@@ -1091,6 +1093,16 @@ mod tests {
         let (store, _) = again.direct.feed_store.clone().unwrap();
         assert!(store.get(&message.content.message_id).is_some());
         again.publish().unwrap();
+        // The Board carries the node's verified encryption credential, identical across the reopen.
+        let board: serde_json::Value = serde_json::from_slice(&again.prepared.board).unwrap();
+        let key = crate::modules::messaging::credential::find_recipient_key(&board, again.local)
+            .unwrap()
+            .unwrap();
+        assert_eq!(key.identity_public_key, again.authority.public_key());
+        assert_eq!(
+            board["identityEncryption"],
+            again.authority.encryption_credential().unwrap()
+        );
     }
     // A missing owner directory stops startup naming that owner instead of continuing partially.
     #[test]

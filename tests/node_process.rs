@@ -33,6 +33,8 @@ fn at_e01_minimum_useful_node_between_two_processes() {
     assert_eq!(provided.len(), 1);
     assert_eq!(provided[0]["id"], "storage-standard");
     assert_eq!(provided[0]["service"], "cr2se.storage");
+    // The provider publishes its verified encryption credential beside the offering.
+    assert_eq!(board["encryption"]["state"], "verified");
     let object = dir.0.join("object");
     std::fs::write(&object, b"abc").unwrap();
     let stored = a

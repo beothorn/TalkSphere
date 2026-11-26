@@ -16,9 +16,36 @@ use crate::{
 };
 use std::{path::Path, sync::Arc};
 
-/// Everything a family needs from the node identity: signing with the node key and agreement with its persistent X25519 key.
-pub trait NodeAuthority: Signer + PersistentAgreement + Send + Sync {}
-impl<T: Signer + PersistentAgreement + Send + Sync> NodeAuthority for T {}
+/// The node's public encryption credential, as the Board `identityEncryption` member a sender looks up.
+pub trait EncryptionCredential {
+    /// The `identityEncryption` member (identity key, persistent X25519 key and binding signature), or `None` when the
+    /// identity cannot provide one; the node then publishes no credential and only opaque messages reach it.
+    fn encryption_credential(&self) -> Option<serde_json::Value>;
+}
+
+impl<S, E> EncryptionCredential for NodeIdentity<S, E>
+where
+    S: crate::modules::identity::ports::KeyStore<
+            Record = crate::modules::identity::record::CredentialRecord,
+        >,
+    E: crate::modules::cryptography::ports::Entropy,
+{
+    // Read the public credential through the protected identity; private keys are never read.
+    fn encryption_credential(&self) -> Option<serde_json::Value> {
+        tracing::trace!("Reading the node's public encryption credential");
+        let public = self.0.public().ok()?;
+        Some(crate::modules::messaging::credential::field_value(
+            &public.identity.signing_public_key(),
+            &public.encryption_public_key,
+            &public.binding_signature,
+        ))
+    }
+}
+
+/// Everything a family needs from the node identity: signing with the node key, agreement with its persistent X25519 key and
+/// the public credential binding the two.
+pub trait NodeAuthority: Signer + PersistentAgreement + EncryptionCredential + Send + Sync {}
+impl<T: Signer + PersistentAgreement + EncryptionCredential + Send + Sync> NodeAuthority for T {}
 
 /// The authority of a node whose credentials are already loaded, sharing their protected identity and lock.
 pub fn from_credentials(credentials: &Credentials) -> Arc<dyn NodeAuthority> {
@@ -71,6 +98,13 @@ impl Signer for Unsigned {
     }
 }
 #[cfg(test)]
+impl EncryptionCredential for Unsigned {
+    // No key, so no credential.
+    fn encryption_credential(&self) -> Option<serde_json::Value> {
+        None
+    }
+}
+#[cfg(test)]
 impl PersistentAgreement for Unsigned {
     // Every agreement is refused.
     fn agree(
@@ -110,6 +144,20 @@ mod tests {
         .unwrap();
         let remote = x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from([5u8; 32]));
         assert!(authority.agree(remote.as_bytes()).is_ok());
+        // The published credential verifies for this identity and names the key agreement uses.
+        let board =
+            serde_json::json!({"identityEncryption": authority.encryption_credential().unwrap()});
+        let key = crate::modules::messaging::credential::find_recipient_key(&board, id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(key.identity_public_key, authority.public_key());
+        assert!(
+            crate::modules::messaging::credential::find_recipient_key(
+                &board,
+                crate::modules::identity::api::IdentityId([9; 32])
+            )
+            .is_err()
+        );
         assert!(load(&store).is_err());
         drop(authority);
         assert!(load(&store).is_ok());

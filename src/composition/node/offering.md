@@ -1,7 +1,8 @@
 # Node offerings
 
-`prepare(local, terms, wanted, catalogues, families)` builds every offering the node
-publishes, all issued by the local identity:
+`prepare(local, terms, wanted, catalogues, families, encryption)` builds every offering the
+node publishes, all issued by the local identity, and publishes `encryption` (the node's
+`identityEncryption` credential) beside them when given:
 
 - the provided Storage offering (`storage-standard`, `cr2se.storage` version 1) from the
   configured pricing, check price and maxima, when `terms` is present;

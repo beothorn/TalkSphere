@@ -35,7 +35,8 @@ pub struct Prepared {
 
 /// Build and validate the offerings for `local`; `terms` of `None` yields a Board without the
 /// Storage offering plus the default definition, which a requester-only node still needs for its
-/// client. Every family configured in `families` adds its offering and standard definition.
+/// client. Every family configured in `families` adds its offering and standard definition, and
+/// `encryption` (the node's `identityEncryption` member) is published beside the offerings.
 /// # Errors
 /// Terms the Board parser or a family catalogue cannot represent are refused with a message
 /// naming the failing stage or family, never the values.
@@ -45,6 +46,7 @@ pub fn prepare(
     wanted: Option<&Wanted>,
     catalogues: &Catalogues,
     families: &Families,
+    encryption: Option<&Value>,
 ) -> Result<Prepared, String> {
     let catalogue = catalogues.storage.as_ref();
     tracing::trace!("Preparing the node Storage offerings");
@@ -110,12 +112,15 @@ pub fn prepare(
             definition.document.bytes().to_vec(),
         ));
     }
-    let board = serde_json::to_vec(&json!({
+    let mut document = json!({
         "version": 1,
         "providedServices": provided_services,
         "wantedServices": wanted_offering.iter().collect::<Vec<_>>(),
-    }))
-    .map_err(|_| "offering could not be encoded")?;
+    });
+    if let Some(field) = encryption {
+        document["identityEncryption"] = field.clone();
+    }
+    let board = serde_json::to_vec(&document).map_err(|_| "offering could not be encoded")?;
     Ok(Prepared {
         board,
         definition,
@@ -200,12 +205,13 @@ mod tests {
             None,
             &catalogue(),
             &Families::default(),
+            None,
         )
         .unwrap();
         let text = String::from_utf8(provided.board).unwrap();
         assert!(text.contains("storage-standard") && text.contains(&super::text::format(me)));
         assert!(!provided.definition_bytes.is_empty());
-        let none = prepare(me, None, None, &catalogue(), &Families::default()).unwrap();
+        let none = prepare(me, None, None, &catalogue(), &Families::default(), None).unwrap();
         assert!(String::from_utf8(none.board).unwrap().contains("[]"));
         assert!(!none.definition_bytes.is_empty());
     }
@@ -226,17 +232,26 @@ mod tests {
             Some(&wanted),
             &catalogue(),
             &Families::default(),
+            None,
         )
         .unwrap();
         let text = String::from_utf8(both.board).unwrap();
         assert!(text.contains("storage-standard") && text.contains(WANTED_ID));
         assert!(both.wanted_definition_bytes.is_some_and(|b| !b.is_empty()));
-        let only = prepare(me, None, Some(&wanted), &catalogue(), &Families::default()).unwrap();
+        let only = prepare(
+            me,
+            None,
+            Some(&wanted),
+            &catalogue(),
+            &Families::default(),
+            None,
+        )
+        .unwrap();
         let board: Value = serde_json::from_slice(&only.board).unwrap();
         assert!(board["providedServices"].as_array().unwrap().is_empty());
         assert_eq!(board["wantedServices"][0]["pricing"]["minimumPrice"], 7);
         assert_eq!(board["wantedServices"][0]["info"]["maximumBytes"], 4096);
-        let none = prepare(me, None, None, &catalogue(), &Families::default()).unwrap();
+        let none = prepare(me, None, None, &catalogue(), &Families::default(), None).unwrap();
         assert!(none.wanted_definition_bytes.is_none());
     }
     // Configured families add their offerings and definitions after Storage, issued by the node, in the fixed family order.
@@ -252,6 +267,7 @@ mod tests {
             None,
             &catalogue(),
             &config.families,
+            None,
         )
         .unwrap();
         let board: Value = serde_json::from_slice(&prepared.board).unwrap();
@@ -308,7 +324,8 @@ mod tests {
                 config.offering.as_ref(),
                 Some(&wanted),
                 &catalogue(),
-                &Families::default()
+                &Families::default(),
+                None
             )
             .is_err()
         );
@@ -319,15 +336,42 @@ mod tests {
         let me = IdentityId([1; 32]);
         let mut bad = NodeConfig::default().offering.unwrap();
         bad.pricing["byteUsageFactor"]["denominator"] = 0.into();
-        assert!(prepare(me, Some(&bad), None, &catalogue(), &Families::default()).is_err());
+        assert!(
+            prepare(
+                me,
+                Some(&bad),
+                None,
+                &catalogue(),
+                &Families::default(),
+                None
+            )
+            .is_err()
+        );
         let mut bad = NodeConfig::default().offering.unwrap();
         bad.info["maximumRetentionSeconds"] = 0.into();
-        assert!(prepare(me, Some(&bad), None, &catalogue(), &Families::default()).is_err());
+        assert!(
+            prepare(
+                me,
+                Some(&bad),
+                None,
+                &catalogue(),
+                &Families::default(),
+                None
+            )
+            .is_err()
+        );
         let mut bad = NodeConfig::default().offering.unwrap();
         bad.pricing = Value::Null;
-        let error = prepare(me, Some(&bad), None, &catalogue(), &Families::default())
-            .err()
-            .unwrap();
+        let error = prepare(
+            me,
+            Some(&bad),
+            None,
+            &catalogue(),
+            &Families::default(),
+            None,
+        )
+        .err()
+        .unwrap();
         assert!(!error.contains("null"));
     }
 }

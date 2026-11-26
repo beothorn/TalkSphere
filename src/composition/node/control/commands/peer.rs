@@ -88,15 +88,33 @@ impl Handler {
             .as_array()
             .cloned()
             .unwrap_or_default();
-        if provided.iter().any(|o| o["id"] == OFFERING_ID) {
+        // Fetch and cache the definition of the first offering of each family this node can request, so later family
+        // operations select an authenticated, validated definition. Other offerings are only shown.
+        let mut fetched = Vec::new();
+        for offering in &provided {
+            let (Some(id), Some(service)) = (offering["id"].as_str(), offering["service"].as_str())
+            else {
+                continue;
+            };
+            if !REQUESTABLE.contains(&service) || fetched.iter().any(|(_, known)| known == service)
+            {
+                continue;
+            }
             let plan = Plan::Definition {
                 cache: cache.clone(),
-                offering: OFFERING_ID.into(),
+                offering: id.to_string(),
             };
             self.exchange(&contact, peer_id, plan, start, false)?;
+            fetched.push((id.to_string(), service.to_string()));
+        }
+        if !fetched.is_empty() {
             self.link.retain_cache(peer_id, cache);
         }
-        Ok(json!({"publisher": text::format(peer_id), "provided": provided}))
+        Ok(json!({
+            "publisher": text::format(peer_id),
+            "provided": provided,
+            "encryption": encryption_state(&board, peer_id),
+        }))
     }
 
     // Offer to fulfil the peer's wanted Storage terms over a fresh authenticated session: the peer, as
@@ -676,4 +694,52 @@ fn fields<const N: usize>(members: [(&str, Typed); N]) -> Typed {
             .map(|(name, value)| (name.into(), value))
             .collect(),
     )
+}
+
+/// Services this node can request, and therefore fetches definitions for, one offering each.
+const REQUESTABLE: [&str; 5] = [
+    "cr2se.storage",
+    "cr2se.messaging",
+    "cr2se.hosted-publication",
+    "cr2se.page",
+    "cr2se.open-social-messaging",
+];
+
+// Report a contact's Board `identityEncryption` credential: verified (with its X25519 key), absent or invalid. An invalid
+// credential yields no key and leaves the Board's offerings usable.
+fn encryption_state(board: &Value, publisher: crate::modules::identity::api::IdentityId) -> Value {
+    tracing::trace!("Reporting a contact's encryption credential");
+    match crate::modules::messaging::credential::find_recipient_key(board, publisher) {
+        Ok(Some(key)) => {
+            json!({"state": "verified", "x25519PublicKey": hex(&key.x25519_public_key)})
+        }
+        Ok(None) => json!({"state": "absent"}),
+        Err(_) => json!({"state": "invalid"}),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A contact's credential reads as verified with its key, absent without the member, and invalid when it does not verify
+    // for that publisher; an invalid credential never yields a key.
+    #[test]
+    fn encryption_credentials_are_reported_by_state() {
+        let root = std::env::temp_dir().join(format!("peer-encryption-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let authority = crate::composition::node::authority::fresh(&root.join("id"));
+        let field = authority.encryption_credential().unwrap();
+        let board = json!({"version": 1, "providedServices": [], "wantedServices": [], "identityEncryption": field});
+        let verified = encryption_state(&board, authority.identity());
+        assert_eq!(verified["state"], "verified");
+        assert_eq!(verified["x25519PublicKey"].as_str().unwrap().len(), 64);
+        assert_eq!(
+            encryption_state(&json!({"version": 1}), authority.identity())["state"],
+            "absent"
+        );
+        let other = encryption_state(&board, IdentityId([4; 32]));
+        assert_eq!(other, json!({"state": "invalid"}));
+    }
 }
