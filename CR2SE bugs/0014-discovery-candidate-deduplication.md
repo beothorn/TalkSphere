@@ -1,10 +1,10 @@
 # 0014: Discovery candidate pseudocode drops equivocating address records
 
-- Status: reported upstream
+- Status: resolved
 - Affected CR2SE module(s): Discovery
 - Upstream revision: [3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584)
 - Specification/contract/pseudocode/vector sections: [section 11](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/README.md#L581-L602), [section 5 equivocation](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/README.md#L304-L310), [pseudocode section 2](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/pseudocode/README.md#L68-L75), [DI-10](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/acceptanceTests/README.md)
-- Upstream issue/fix: [#19](https://github.com/beothorn/CR2SE/issues/19)
+- Upstream issue/fix: [#19](https://github.com/beothorn/CR2SE/issues/19); fixed in [a100bc5](https://github.com/beothorn/CR2SE/commit/a100bc5bb3720c0ba07fd27b585c6d7b82537eb1)
 
 ## Problem and evidence
 
@@ -60,4 +60,4 @@ documents that choice as local.
 
 ## Resolution
 
-Not yet resolved.
+Fixed upstream in [a100bc5](https://github.com/beothorn/CR2SE/commit/a100bc5bb3720c0ba07fd27b585c6d7b82537eb1): candidate groups keep tied address records together, `indexerLimit` counts entries, and a too-large closest group is a pre-acceptance result-limit rejection (DI-10). TalkSphere implements that rule; the interim local choice is no longer needed.

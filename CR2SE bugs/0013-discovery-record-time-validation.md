@@ -1,10 +1,10 @@
 # 0013: Discovery record validation pseudocode accepts issuedAt equal to expiresAt
 
-- Status: reported upstream
+- Status: resolved
 - Affected CR2SE module(s): Discovery
 - Upstream revision: [3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584)
 - Specification/contract/pseudocode/vector sections: [address validation step 4](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/README.md#L289-L297), [share validation](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/README.md#L404-L408), [pseudocode section 1](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/pseudocode/README.md#L27-L52), [DI-03](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/acceptanceTests/README.md)
-- Upstream issue/fix: [#18](https://github.com/beothorn/CR2SE/issues/18)
+- Upstream issue/fix: [#18](https://github.com/beothorn/CR2SE/issues/18); fixed in [a100bc5](https://github.com/beothorn/CR2SE/commit/a100bc5bb3720c0ba07fd27b585c6d7b82537eb1)
 
 ## Problem and evidence
 
@@ -51,4 +51,4 @@ record.
 
 ## Resolution
 
-Not yet resolved.
+Fixed upstream in [a100bc5](https://github.com/beothorn/CR2SE/commit/a100bc5bb3720c0ba07fd27b585c6d7b82537eb1): the pseudocode requires `issuedAt < expiresAt` and `expiresAt > now`, and share records name their availability byte. TalkSphere rejects the equal-time record in its record tests.

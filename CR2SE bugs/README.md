@@ -21,10 +21,10 @@ Confirmed reports:
 - [0009: Unavailable authorized Storage byte has no distinct wire report](0009-storage-byte-unavailable-report.md) — resolved upstream as [#12](https://github.com/beothorn/CR2SE/issues/12).
 - [0010 — Feed read output omits the selector](0010-feed-read-selector.md) — resolved upstream ([#15](https://github.com/beothorn/CR2SE/issues/15)).
 - [0011 — Feed merge uses inconsistent identity keys](0011-feed-merge-identity.md) — resolved upstream ([#16](https://github.com/beothorn/CR2SE/issues/16)).
-- [0012: Discovery pseudocode hashes the identity discovery key](0012-discovery-identity-key-pseudocode.md) — reported upstream as [#17](https://github.com/beothorn/CR2SE/issues/17).
-- [0013: Discovery record validation pseudocode accepts issuedAt equal to expiresAt](0013-discovery-record-time-validation.md) — reported upstream as [#18](https://github.com/beothorn/CR2SE/issues/18).
-- [0014: Discovery candidate pseudocode drops equivocating address records](0014-discovery-candidate-deduplication.md) — reported upstream as [#19](https://github.com/beothorn/CR2SE/issues/19).
-- [0015: Discovery retention check has no distinct report for an absent placement](0015-discovery-absent-placement-report.md) — reported upstream as [#20](https://github.com/beothorn/CR2SE/issues/20).
+- [0012: Discovery pseudocode hashes the identity discovery key](0012-discovery-identity-key-pseudocode.md) — resolved upstream as [#17](https://github.com/beothorn/CR2SE/issues/17).
+- [0013: Discovery record validation pseudocode accepts issuedAt equal to expiresAt](0013-discovery-record-time-validation.md) — resolved upstream as [#18](https://github.com/beothorn/CR2SE/issues/18).
+- [0014: Discovery candidate pseudocode drops equivocating address records](0014-discovery-candidate-deduplication.md) — resolved upstream as [#19](https://github.com/beothorn/CR2SE/issues/19).
+- [0015: Discovery retention check has no distinct report for an absent placement](0015-discovery-absent-placement-report.md) — resolved upstream as [#20](https://github.com/beothorn/CR2SE/issues/20).
 
 Use filenames such as `0001-short-description.md`, choosing the next unused
 number, and copy [TEMPLATE.md](TEMPLATE.md). Link the exact upstream revision

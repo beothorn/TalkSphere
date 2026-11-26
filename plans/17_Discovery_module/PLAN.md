@@ -1,23 +1,25 @@
 # Discovery plan
 
-Roadmap milestone 18. This plan is proposed for review; no step is implemented yet.
+Roadmap milestone 18. Implementation is in progress; checked steps are complete.
 
-Use the pinned [Discovery specification](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/README.md),
-[input contract](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/inputs/README.md),
-[output contract](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/outputs/README.md),
-[pseudocode](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/pseudocode/README.md)
-and [DI acceptance cases](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/acceptanceTests/README.md),
-together with the [Peer Protocol check binding](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/peer-protocol/README.md#check-binding-and-retries).
-Planning found four defects in that revision, reported as
+Use the pinned [Discovery specification](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/discovery/README.md),
+[input contract](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/discovery/inputs/README.md),
+[output contract](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/discovery/outputs/README.md),
+[pseudocode](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/discovery/pseudocode/README.md)
+and [DI acceptance cases](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/discovery/acceptanceTests/README.md),
+together with the [Peer Protocol check binding](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/peer-protocol/README.md#check-binding-and-retries).
+Planning against 3219a71 found four defects, reported as
 [0012](../../CR2SE%20bugs/0012-discovery-identity-key-pseudocode.md) ([#17](https://github.com/beothorn/CR2SE/issues/17)),
 [0013](../../CR2SE%20bugs/0013-discovery-record-time-validation.md) ([#18](https://github.com/beothorn/CR2SE/issues/18)),
 [0014](../../CR2SE%20bugs/0014-discovery-candidate-deduplication.md) ([#19](https://github.com/beothorn/CR2SE/issues/19)) and
-[0015](../../CR2SE%20bugs/0015-discovery-absent-placement-report.md) ([#20](https://github.com/beothorn/CR2SE/issues/20)).
+[0015](../../CR2SE%20bugs/0015-discovery-absent-placement-report.md) ([#20](https://github.com/beothorn/CR2SE/issues/20));
+all four are fixed upstream in [a100bc5](https://github.com/beothorn/CR2SE/commit/a100bc5) and
+[554246b](https://github.com/beothorn/CR2SE/commit/554246ba529f6f25e5a7d18350715f1d4d1ae69b), the pinned revision.
 The address-record vector was recomputed independently and matches.
 
 ## Checklist
 
-- [ ] **1.** Settle the four reported Discovery defects upstream and pin the resulting revision.
+- [x] **1.** Settle the four reported Discovery defects upstream and pin the resulting revision.
 - [ ] **2.** Validate Discovery offerings, prices and advertised limits.
 - [ ] **3.** Encode and validate canonical network endpoints.
 - [ ] **4.** Encode, sign and verify address, share and trust records.
@@ -55,13 +57,13 @@ happy paths and failure paths; integration boundaries also get cross-module test
 
 ### 1. Settle the four reported Discovery defects upstream and pin the resulting revision
 
-Reports 0012 to 0014 are mechanical pseudocode corrections that change no wire
-value. Report 0015 needs a protocol decision: a distinct failure code for a
-placement lost before `storedUntil`, or an explicit statement that version 1
-cannot report one. The CR2SE owner decides; TalkSphere then records the fix
-revision, re-pins this plan and closes the reports. If upstream leaves #20 open,
-the [0015 workaround](../../CR2SE%20bugs/0015-discovery-absent-placement-report.md)
-applies and is listed as a known limit in step 24.
+Done. Reports 0012 to 0014 were pseudocode corrections that change no wire
+value (a100bc5); section 11 now also says `indexerLimit` counts entries and
+candidate groups are returned whole. Report 0015 was settled with the
+`discovery_record_unavailable` failure, mirroring Storage's
+`storage_byte_unavailable`, so a lost placement fails its check without
+confusing it with a refused, consumed allowance (554246b). The four issues are
+closed and the reports marked resolved.
 
 ### 2. Validate Discovery offerings, prices and advertised limits
 
@@ -103,8 +105,9 @@ are never current.
 
 Use the raw identity ID as the identity key (report 0012) and the two specified
 hashed keys for shares and trust. Compare 256-bit big-endian XOR distances.
-Order candidate entries by distance, then record ID, keeping an identity's tied
-address records together (report 0014). Cover DI-10 with fixed key and distance
+Order candidate entries by distance, then record ID, returning only complete
+candidate groups within `indexerLimit` and rejecting a closest group that does
+not fit (report 0014). Cover DI-10 with fixed key and distance
 pairs.
 
 ### 7. Validate every operation's input and calculate its exact price
@@ -155,7 +158,8 @@ On the provider, accept a zero-price check only from the placement's owner,
 with the matching record ID, before `storedUntil` and with the allowance
 available; return the exact bytes, and consume the allowance only after
 complete evidence was sent. On the requester, compare bytes and record ID within
-`checkResponseSeconds`. Until #20 is settled, every refusal is `inconclusive`.
+`checkResponseSeconds`. Lost bytes produce `discovery_record_unavailable`, which
+consumes the allowance and is the only refusal the requester maps to `fail`.
 Cover DI-13.
 
 ### 13. Check lookup and listing results locally on the requester
@@ -247,5 +251,5 @@ Add the walkthrough to the operator documentation.
 ### 24. Publish acceptance evidence and the Public File Sharing handoff
 
 Map DI-01 to DI-16 to tests and commands, report measured coverage, list known
-limits (including #20 if open), and hand off the share-record codec and
+limits, and hand off the share-record codec and
 `locateShare` to milestone 19. Mark roadmap milestone 18 complete only then.

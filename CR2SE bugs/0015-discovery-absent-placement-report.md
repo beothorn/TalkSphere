@@ -1,10 +1,10 @@
 # 0015: Discovery retention check has no distinct report for an absent placement
 
-- Status: reported upstream
+- Status: resolved
 - Affected CR2SE module(s): Discovery, Peer Protocol
 - Upstream revision: [3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584)
 - Specification/contract/pseudocode/vector sections: [section 23](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/README.md#L1146-L1167), [pseudocode section 8](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/pseudocode/README.md#L206-L230), [Peer Protocol failure codes](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/peer-protocol/README.md#L266-L280), [DI-13](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/acceptanceTests/README.md)
-- Upstream issue/fix: [#20](https://github.com/beothorn/CR2SE/issues/20)
+- Upstream issue/fix: [#20](https://github.com/beothorn/CR2SE/issues/20); fixed in [554246b](https://github.com/beothorn/CR2SE/commit/554246ba529f6f25e5a7d18350715f1d4d1ae69b)
 
 ## Problem and evidence
 
@@ -60,4 +60,4 @@ detection; it does not change wire behavior.
 
 ## Resolution
 
-Not yet resolved.
+Fixed upstream in [554246b](https://github.com/beothorn/CR2SE/commit/554246ba529f6f25e5a7d18350715f1d4d1ae69b): the dedicated `discovery_record_unavailable` failure consumes the allowance and makes the requester's outcome `fail`; every other refusal stays `not_available` and `inconclusive` (DI-13). TalkSphere implements the code; the interim workaround is no longer needed.

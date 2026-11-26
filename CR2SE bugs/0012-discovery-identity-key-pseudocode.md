@@ -1,10 +1,10 @@
 # 0012: Discovery pseudocode hashes the identity discovery key
 
-- Status: reported upstream
+- Status: resolved
 - Affected CR2SE module(s): Discovery
 - Upstream revision: [3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584)
 - Specification/contract/pseudocode/vector sections: [specification section 10](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/README.md#L549-L577), [pseudocode section 2](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/pseudocode/README.md#L60-L66), [DI-10](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/acceptanceTests/README.md)
-- Upstream issue/fix: [#17](https://github.com/beothorn/CR2SE/issues/17)
+- Upstream issue/fix: [#17](https://github.com/beothorn/CR2SE/issues/17); fixed in [a100bc5](https://github.com/beothorn/CR2SE/commit/a100bc5bb3720c0ba07fd27b585c6d7b82537eb1)
 
 ## Problem and evidence
 
@@ -56,4 +56,4 @@ the raw identity ID.
 
 ## Resolution
 
-Not yet resolved.
+Fixed upstream in [a100bc5](https://github.com/beothorn/CR2SE/commit/a100bc5bb3720c0ba07fd27b585c6d7b82537eb1): the pseudocode now returns the raw identity ID as the identity key. TalkSphere pins the identity key to the raw ID in its Discovery key tests.
