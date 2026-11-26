@@ -355,3 +355,25 @@ fn discard_forgets_a_placement_everywhere() {
     assert_eq!(volatile.discard(p.record.id), Err(Error::Storage));
     assert!(volatile.record(p.record.id).is_some());
 }
+
+// A backup restores the identical placement; a damaged length, record, payload size or payload hash is refused.
+#[test]
+fn backups_round_trip_and_refuse_damage() {
+    let mut original = placement(3, 2, 100, 5);
+    original.record.metadata.payload_hash = PayloadHash(
+        crate::modules::cryptography::primitives::hash::sha256(&original.payload, 5).unwrap(),
+    );
+    let bytes = encode_backup(&original);
+    let restored = decode_backup(&bytes).unwrap();
+    assert_eq!(restored.record, original.record);
+    assert_eq!(restored.payload, original.payload);
+    let mut flipped = bytes.clone();
+    *flipped.last_mut().unwrap() ^= 1;
+    assert!(decode_backup(&flipped).is_none());
+    assert!(decode_backup(&bytes[..bytes.len() - 1]).is_none());
+    assert!(decode_backup(&bytes[..3]).is_none());
+    let mut long = bytes.clone();
+    long[3] = long[3].wrapping_add(1);
+    assert!(decode_backup(&long).is_none());
+    assert!(decode_backup(&[0, 0, 0, 2, b'{', b'}']).is_none());
+}

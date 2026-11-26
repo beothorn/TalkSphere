@@ -14,3 +14,6 @@ owner-only, the directory 0700).
 - `drop_replica(id, provider)`: forget a replica (expired or failed a check) so the item needs another copy; `update_replica(id, provider, change)`: change its expiry or last check (the holder and lease never change).
 - `sealed(id)`, `get(id)`, `list()`: reads; a missing or wrong-sized sealed file is `Corrupt`, never returned.
 - A corrupt, duplicated, oversized (over 4 MiB) or unknown-member book file is refused and left untouched.
+
+`remove(id)` forgets an item and its sealed bytes durably (removing an absent item does nothing); its copies at holders
+are no longer checked or renewed and lapse at their expiry.

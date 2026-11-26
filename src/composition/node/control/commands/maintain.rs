@@ -21,6 +21,7 @@ impl Handler {
     /// Perform whatever replica maintenance is due now, once.
     pub fn maintain_once(&self, attempts: &mut Attempts) {
         tracing::trace!("Running one replica maintenance pass");
+        self.protect_hosted();
         let items = self.owners.replicas.list();
         if items.is_empty() {
             return;
@@ -58,6 +59,45 @@ impl Handler {
                     self.check_replica(item, provider, lease, sealed_size, attempts);
                 }
             }
+        }
+    }
+
+    // Protect the placements this node hosts for others as replica items, when wanted terms let clients hold them.
+    fn protect_hosted(&self) {
+        tracing::trace!("Protecting hosted placements as replica items");
+        let Some(work) = self.owners.wanted.as_ref() else {
+            return;
+        };
+        let owners = &self.owners;
+        if owners.messaging.store.is_none() && owners.hosted.store.is_none() {
+            return;
+        }
+        let Ok(sealer) =
+            crate::composition::node::replicas::sealer::Sealer::open_or_create(&owners.replica_key)
+        else {
+            tracing::warn!(
+                "The replica data key is unavailable, so hosted placements stay unprotected this pass"
+            );
+            return;
+        };
+        let stores = crate::composition::node::replicas::protect::Stores {
+            messaging: owners.messaging.store.as_deref(),
+            hosted: owners.hosted.store.as_deref(),
+        };
+        let synced = crate::composition::node::replicas::protect::sync(
+            &owners.protected,
+            &owners.replicas,
+            &sealer,
+            &stores,
+            work.terms().maximum_object_bytes,
+            now(),
+        );
+        if synced.protected > 0 || synced.released > 0 {
+            tracing::debug!(
+                protected = synced.protected,
+                released = synced.released,
+                "Updated the protection of hosted placements"
+            );
         }
     }
 

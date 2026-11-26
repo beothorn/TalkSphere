@@ -15,3 +15,10 @@ placement, or more records than the bound is `Storage`; nothing is repaired, and
 - `get`, `record`, `records`, `has_room`, `active_publication(publisher, publication, now)`, `active_of_kind(publisher, kind, now)` (newest first by
   sequence then publication ID, both descending), `active_count(publisher, now)`, `release_content` and `discard` (content first, then record).
 - `conflicts(metadata, now)`: whether storing this metadata would break the host rules, so the participant can refuse before preparing.
+
+## Backup encoding
+
+`encode_backup(placement)` gives the bytes a node keeps elsewhere to restore one placement after losing its own copy:
+a 4-byte big-endian length, the record in the store's own record form, then the exact content bytes. It is local to
+TalkSphere, not a wire format. `decode_backup(bytes)` accepts only that form and refuses a record that does not parse
+strictly or content whose size or SHA-256 differ from the record's.

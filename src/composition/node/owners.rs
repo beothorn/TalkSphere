@@ -88,6 +88,8 @@ pub struct Owners {
     pub observations: Arc<FileObservations>,
     /// Hosted items and the replicas protecting them.
     pub replicas: Arc<Book>,
+    /// Hosted placements protected as replica items, and the parts holding each backup.
+    pub protected: Arc<super::replicas::protect::Index>,
     /// Path of the owner-only key that seals hosted items.
     pub replica_key: std::path::PathBuf,
     /// Wanted Storage work source, present when policy publishes wanted terms.
@@ -342,6 +344,10 @@ pub fn open(
         Book::open(&layout.replicas())
             .map_err(|e| format!("opening the replica book failed: {e:?}"))?,
     );
+    let protected = Arc::new(
+        super::replicas::protect::Index::open(&layout.replicas())
+            .map_err(|e| format!("opening the protected placement index failed: {e:?}"))?,
+    );
     let work = params.credit.wanted.map(|terms| {
         Arc::new(wanted::Work::new(
             terms,
@@ -396,6 +402,7 @@ pub fn open(
         params,
         observations,
         replicas,
+        protected,
         replica_key: layout.replica_key(),
         wanted: work,
         wanted_completions: Mutex::new(work_receiver(completions, params.credit.wanted.is_some())),

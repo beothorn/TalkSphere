@@ -155,6 +155,25 @@ impl Book {
         Ok(())
     }
 
+    /// Remove an item and its sealed bytes; its copies at holders are no longer checked or renewed and lapse at their expiry.
+    /// Removing an absent item does nothing.
+    /// # Errors
+    /// `Write` when the book cannot be persisted; the item is then kept.
+    pub fn remove(&self, id: [u8; 16]) -> Result<(), BookError> {
+        tracing::trace!("Removing an item from the replica book");
+        let mut state = self.lock();
+        let Some(position) = state.items.iter().position(|i| i.id == id) else {
+            return Ok(());
+        };
+        let mut next = state.items.clone();
+        next.remove(position);
+        self.persist(&next)?;
+        state.items = next;
+        state.reserved.retain(|(item, _)| *item != id);
+        self.remove_sealed(&id);
+        Ok(())
+    }
+
     /// The sealed bytes of an item.
     /// # Errors
     /// `Unknown` for an absent item, `Corrupt` when the file is unreadable or the wrong size.
@@ -772,6 +791,25 @@ mod tests {
     }
 
     // Files are owner-only.
+    // Removing an item forgets it and its sealed bytes durably; removing an absent item is harmless.
+    #[test]
+    fn items_can_be_removed_durably() {
+        let path = dir();
+        let book = Book::open(&path).unwrap();
+        book.add(item(1, 0), b"abcde").unwrap();
+        book.add(item(2, 0), b"fghij").unwrap();
+        book.remove([1; 16]).unwrap();
+        book.remove([9; 16]).unwrap();
+        assert!(book.get([1; 16]).is_none());
+        assert_eq!(book.sealed([1; 16]), Err(BookError::Unknown));
+        drop(book);
+        let reopened = Book::open(&path).unwrap();
+        assert_eq!(
+            reopened.list().iter().map(|i| i.id).collect::<Vec<_>>(),
+            vec![[2; 16]]
+        );
+        assert_eq!(reopened.sealed([2; 16]).unwrap(), b"fghij");
+    }
     #[test]
     fn files_are_private() {
         use std::os::unix::fs::PermissionsExt;

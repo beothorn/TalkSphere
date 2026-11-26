@@ -12,3 +12,10 @@ with, per placement, `<id>.payload` and `<id>.json` (0600), each written to a pr
 
 Incomplete uploads create no obligation: a store request holds its payload in memory under a bounded reservation (step 16) and a placement is written only at commit, so there is no durable `receiving` state to recover.
 - `discard(id)`: forgets a placement and its payload (payload first, so a crash leaves a valid record without payload); unknown placements are a no-op; `Storage` when the record cannot be removed.
+
+## Backup encoding
+
+`encode_backup(placement)` gives the bytes a node keeps elsewhere to restore one placement after losing its own copy:
+a 4-byte big-endian length, the record in the store's own record form, then the exact payload bytes. It is local to
+TalkSphere, not a wire format. `decode_backup(bytes)` accepts only that form and refuses a record that does not parse
+strictly or payload whose size or SHA-256 differ from the record's.

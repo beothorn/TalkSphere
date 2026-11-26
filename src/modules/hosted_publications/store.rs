@@ -373,6 +373,36 @@ fn discard_content(backing: &mut Backing, id: PlacementId) {
     }
 }
 
+/// The bytes a node keeps elsewhere to restore one placement after losing its own copy: a 4-byte big-endian length, the
+/// record in the store's own record form, then the exact content bytes. The encoding is local to TalkSphere, never a wire
+/// format; [`decode_backup`] accepts only what this produces.
+pub fn encode_backup(placement: &Placement) -> Vec<u8> {
+    tracing::trace!("Encoding a hosted publication placement backup");
+    let record = record_json(&placement.record).to_string().into_bytes();
+    let mut bytes = Vec::with_capacity(4 + record.len() + placement.content.len());
+    bytes.extend_from_slice(&(record.len() as u32).to_be_bytes());
+    bytes.extend_from_slice(&record);
+    bytes.extend_from_slice(&placement.content);
+    bytes
+}
+
+/// Decode a backup made by [`encode_backup`]; `None` for anything else, including a record that does not parse strictly or
+/// content bytes whose size or SHA-256 differ from the record's.
+pub fn decode_backup(bytes: &[u8]) -> Option<Placement> {
+    tracing::trace!("Decoding a hosted publication placement backup");
+    let length = usize::try_from(u32::from_be_bytes(bytes.get(..4)?.try_into().ok()?)).ok()?;
+    let record_bytes = bytes.get(4..4usize.checked_add(length)?)?;
+    let record = parse_record(&serde_json::from_slice(record_bytes).ok()?)?;
+    let content = bytes.get(4 + length..)?.to_vec();
+    let metadata = &record.metadata;
+    let hash =
+        crate::modules::cryptography::primitives::hash::sha256(&content, content.len()).ok()?;
+    if content.len() as u64 != metadata.content_size || hash != metadata.content_hash.0 {
+        return None;
+    }
+    Some(Placement { record, content })
+}
+
 // JSON form of a record.
 fn record_json(r: &Record) -> Value {
     let m = &r.metadata;

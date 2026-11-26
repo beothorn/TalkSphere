@@ -348,6 +348,11 @@ impl Handler {
                     })).collect::<Vec<_>>(),
                 })
             }).collect::<Vec<_>>(),
+            "protected": self.owners.protected.entries().iter().map(|e| json!({
+                "source": e.source.name(), "placementId": hex(&e.placement),
+                "parts": e.parts.iter().map(|p| hex(p)).collect::<Vec<_>>(),
+                "backupBytes": e.size, "expiresAt": e.expires_at,
+            })).collect::<Vec<_>>(),
         })
     }
 

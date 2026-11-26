@@ -372,3 +372,20 @@ fn corrupt_native_stores_are_refused() {
     };
     assert_eq!(Store::open(&dir, small).err(), Some(Error::Storage));
 }
+
+// A backup restores the identical placement; damaged content or a truncated record is refused.
+#[test]
+fn backups_round_trip_and_refuse_damage() {
+    let mut original = placement(3, 1, Kind::FeedPost, 4, 100, 4);
+    original.record.metadata.content_hash = ContentHash(
+        crate::modules::cryptography::primitives::hash::sha256(&original.content, 4).unwrap(),
+    );
+    let bytes = encode_backup(&original);
+    let restored = decode_backup(&bytes).unwrap();
+    assert_eq!(restored.record, original.record);
+    assert_eq!(restored.content, original.content);
+    let mut flipped = bytes.clone();
+    *flipped.last_mut().unwrap() ^= 1;
+    assert!(decode_backup(&flipped).is_none());
+    assert!(decode_backup(&bytes[..10]).is_none());
+}
