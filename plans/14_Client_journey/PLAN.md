@@ -12,7 +12,7 @@ Roadmap milestone 17. Planned for review; no step is implemented.
 - [x] **6.** Install the Hosted Publications family in server and client nodes.
 - [x] **7.** Install the publisher-served Page and feed families in reachable nodes.
 - [x] **8.** Publish each node's identity encryption credential on its Board.
-- [ ] **9.** Let outbound-only clients earn server credits across every installed family.
+- [x] **9.** Let outbound-only clients earn server credits across every installed family.
 - [x] **10.** Extract redundancy rules from Storage-specific replica records.
 - [x] **11.** Protect server-hosted content as sealed replica items.
 - [x] **12.** Recover hosted content from client replicas after local loss.

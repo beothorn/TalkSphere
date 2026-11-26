@@ -7,8 +7,9 @@ use support::{Dir, Node, balance, free_port, fund, number, text};
 
 // A server node configuration that provides Messaging and hosted publications beside the default Storage offering.
 const SERVER: &str = r#"{"version":1,"messaging":{},"hostedPublications":{}}"#;
-// A client node configuration: it provides nothing and only buys.
-const CLIENT: &str = r#"{"version":1,"offering":null}"#;
+// A client node configuration: it never accepts connections (it is started without a listener contact for others) and
+// provides only the Storage the servers want, over the connections it opens itself.
+const CLIENT: &str = r#"{"version":1}"#;
 
 // Poll until `check` holds or fail with `message`.
 fn eventually(message: &str, timeout: Duration, mut check: impl FnMut() -> bool) {
@@ -255,4 +256,82 @@ fn pages_and_feeds_reach_readers_from_two_servers() {
     // The merged view survives without contacting anyone.
     let shown = reader.ctl(&["feed-show"]).unwrap();
     assert_eq!(shown["posts"].as_array().unwrap().len(), 2);
+}
+
+// Clients with no granted credits earn the server's credits by holding its wanted objects over their own connections, then spend
+// them on Messaging at that server; the server then protects the stored message as a replica item at a contributing client.
+#[test]
+fn earned_credits_buy_messaging_and_hosted_content_is_protected() {
+    let dir = Dir::new("journey-earn");
+    let mut server = Node::init(&dir.0, "server", Some(SERVER));
+    server.set_policy(
+        r#"{"version":1,"quota":{"requestsPerMinute":600},
+            "credit":{"wanted":{"creditsPerObject":50,"maximumObjectBytes":4096,"retentionSeconds":600}},
+            "redundancy":{"target":1,"checkSeconds":30,"renewBeforeSeconds":60,"maxSpend":1000,"retrySeconds":1},
+            "trust":{"contribution":200000,"ceiling":600000}}"#,
+    );
+    let mut alice = Node::init(&dir.0, "alice", Some(CLIENT));
+    let mut bob = Node::init(&dir.0, "bob", Some(CLIENT));
+    let port = free_port();
+    server.start(Some(port));
+    let contact = server.contact(port);
+    for client in [&mut alice, &mut bob] {
+        client.start_args(None, &["--contact", &contact]);
+        client
+            .ctl(&["trust", "--peer", &server.id, "--millionths", "1"])
+            .unwrap();
+    }
+    eventually(
+        "the clients never connected",
+        Duration::from_secs(20),
+        || number(&server.ctl(&["status"]).unwrap(), "connections") == 2,
+    );
+    // Each client earns exactly the published credits by holding one queued object; nothing was granted.
+    for (client, name) in [(&alice, "a"), (&bob, "b")] {
+        let object = dir.0.join(name);
+        std::fs::write(&object, b"server data to hold").unwrap();
+        server
+            .ctl(&["wanted-add", "--file", object.to_str().unwrap()])
+            .unwrap();
+        client.ctl(&["fulfil", "--contact", &server.id]).unwrap();
+        assert_eq!(number(&balance(client, &server), "owned"), 50);
+    }
+    // Alice spends earned credits on Messaging at that server.
+    let credential = dir.0.join("bob.credential");
+    std::fs::write(&credential, bob.ctl(&["credential"]).unwrap().to_string()).unwrap();
+    let note = dir.0.join("note");
+    std::fs::write(&note, b"paid with earned credits").unwrap();
+    let sent = alice
+        .ctl(&[
+            "message-send",
+            "--to",
+            &bob.id,
+            "--credential",
+            credential.to_str().unwrap(),
+            "--file",
+            note.to_str().unwrap(),
+            "--via",
+            &server.id,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            "50",
+        ])
+        .unwrap();
+    let price = number(&sent["servers"][0], "price");
+    assert!(price > 0 && price <= 50, "{sent}");
+    assert_eq!(number(&balance(&alice, &server), "owned"), 50 - price);
+    // The server protects the pending message as a sealed replica item.
+    eventually(
+        "the message was never protected",
+        Duration::from_secs(20),
+        || {
+            server.ctl(&["replicas"]).unwrap()["protected"]
+                .as_array()
+                .is_some_and(|p| p.iter().any(|e| e["source"] == "messaging"))
+        },
+    );
+    // A contributing client receives that item and earns again.
+    bob.ctl(&["fulfil", "--contact", &server.id]).unwrap();
+    assert_eq!(number(&balance(&bob, &server), "owned"), 100);
 }
