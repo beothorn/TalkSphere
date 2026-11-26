@@ -9,6 +9,7 @@ use super::{
     adapters::{NativeClock, SystemCrypto},
     catalog::FileCatalog,
     config::NodeConfig,
+    families::standards::Catalogues,
     layout::Layout,
     observation_store::FileObservations,
     offering::{self, Prepared},
@@ -130,16 +131,15 @@ pub fn open(
         deadline,
         cancelled: false,
     };
-    let catalogue = Arc::new(
-        storage::standard::Catalogue::new(Default::default())
-            .map_err(stage("Storage catalogue"))?,
-    );
+    let catalogues = Catalogues::new()?;
+    let catalogue = catalogues.storage.clone();
+    // The registry recognizes every family's pinned definition; it still installs only the families registered below.
     let registry = Arc::new(
         services::registry::Registry::new(
             local,
             services.clone(),
             Default::default(),
-            catalogue.clone(),
+            Arc::new(catalogues.recognized()),
         )
         .map_err(stage("Services registry"))?,
     );
@@ -148,7 +148,8 @@ pub fn open(
         local,
         config.offering.as_ref(),
         params.credit.wanted.as_ref(),
-        &catalogue,
+        &catalogues,
+        &config.families,
     )?;
     let catalog = Arc::new(
         if create {
@@ -251,9 +252,10 @@ pub fn open(
         .map_err(stage("Storage recovery"))?;
     }
     // The Board holds only derived publication state that every start republishes from the
-    // configuration. A withdrawn offering would make the old snapshot unsupported without a
-    // provider handler, so drop it and let the empty Board replace it. Storage is untouched.
-    if storage.is_none() && !create && layout.board().exists() {
+    // configuration. A withdrawn offering (Storage, wanted Storage or any family) would make the old
+    // snapshot unsupported without its provider handler, so drop it and let the new Board replace it.
+    // Provider stores are untouched.
+    if !create && layout.board().exists() && stale_board(layout, &prepared)? {
         tracing::debug!("Discarding the stale Board publication of a withdrawn offering");
         std::fs::remove_dir_all(layout.board()).map_err(stage("Board withdrawal"))?;
     }
@@ -344,6 +346,28 @@ pub fn open(
         board_authority,
         prepared,
     })
+}
+
+// Whether the stored Board names an offering the prepared Board no longer publishes. A stored record
+// that cannot be read stops startup instead of being discarded, because it may be corruption to inspect.
+fn stale_board(layout: &Layout, prepared: &Prepared) -> Result<bool, String> {
+    tracing::trace!("Comparing the stored Board with the configured offerings");
+    use board::persistence::Persistence as _;
+    let limits = Default::default();
+    let Some(record) = board::linux::FileStore::open(&layout.board(), limits)
+        .and_then(|mut store| store.load())
+        .map_err(stage("Board inspection"))?
+    else {
+        return Ok(false);
+    };
+    let stored =
+        board::offering::Board::parse(&record.board, limits).map_err(stage("Board inspection"))?;
+    let current = board::offering::Board::parse(&prepared.board, limits)
+        .map_err(stage("Board preparation"))?;
+    Ok(stored
+        .offerings
+        .keys()
+        .any(|id| !current.offerings.contains_key(id)))
 }
 
 // Keep the completion receiver only when wanted work exists; otherwise nothing will ever arrive.
@@ -511,6 +535,9 @@ impl Owners {
         let mut definitions = definitions;
         if let Some(bytes) = &self.prepared.wanted_definition_bytes {
             definitions.insert(offering::WANTED_ID.to_string(), bytes.clone());
+        }
+        for (id, bytes) in &self.prepared.family_definitions {
+            definitions.insert(id.clone(), bytes.clone());
         }
         let candidate = board::prepared::Prepared::new(
             self.local,
@@ -774,6 +801,36 @@ mod tests {
         assert!(error.contains("failed"), "{error}");
         drop(open(&layout, NodeConfig::default(), ME, true).unwrap());
         assert!(open(&layout, NodeConfig::default(), ME, true).is_err());
+    }
+    // A stored Board is stale exactly when it names an offering the configuration no longer publishes.
+    #[test]
+    fn a_stored_board_is_stale_only_when_an_offering_is_withdrawn() {
+        let layout = root();
+        let owners = open(&layout, NodeConfig::default(), ME, true).unwrap();
+        owners.publish().unwrap();
+        drop(owners);
+        let catalogues = Catalogues::new().unwrap();
+        let same = offering::prepare(
+            ME,
+            NodeConfig::default().offering.as_ref(),
+            None,
+            &catalogues,
+            &Default::default(),
+        )
+        .unwrap();
+        assert!(!stale_board(&layout, &same).unwrap());
+        let withdrawn =
+            offering::prepare(ME, None, None, &catalogues, &Default::default()).unwrap();
+        assert!(stale_board(&layout, &withdrawn).unwrap());
+        // An unreadable stored Board stops startup instead of being discarded.
+        let board = layout.board();
+        for entry in std::fs::read_dir(&board).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_file() {
+                std::fs::write(&path, b"corrupt").unwrap();
+            }
+        }
+        assert!(stale_board(&layout, &same).is_err());
     }
     // A configured family that this node cannot compose yet stops startup by name, before any owner is created.
     #[test]

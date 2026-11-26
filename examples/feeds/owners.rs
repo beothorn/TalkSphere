@@ -9,7 +9,10 @@ use std::{
     time::{Duration, Instant},
 };
 use talksphere::{
-    composition::messaging::{NodeIdentity, SystemClock, SystemRandom},
+    composition::{
+        messaging::{NodeIdentity, SystemClock, SystemRandom},
+        node::families::standards::Recognized,
+    },
     modules::{
         board,
         hosted_publications::{
@@ -106,23 +109,6 @@ impl Placements for Known {
             .get(&id)
             .copied()
             .ok_or(services::Error::Denied)
-    }
-}
-
-// A catalogue that recognizes every family a node registers: the first pinned catalogue that accepts the definition wins.
-struct Recognized(Vec<Arc<dyn services::registry::Standards>>);
-impl services::registry::Standards for Recognized {
-    // Each family's catalogue refuses every other family's definition, so at most one accepts.
-    fn validate(&self, definition: &board::definition::Definition) -> Result<(), services::Error> {
-        tracing::trace!("Recognizing a definition against the installed catalogues");
-        let mut last = services::Error::Unsupported;
-        for catalogue in &self.0 {
-            match catalogue.validate(definition) {
-                Ok(()) => return Ok(()),
-                Err(error) => last = error,
-            }
-        }
-        Err(last)
     }
 }
 

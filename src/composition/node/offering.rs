@@ -3,12 +3,14 @@
 //! Callers: owner opening. The terms come only from operator configuration; the Board
 //! parser and the Storage standards catalogue validate them, so unrepresentable prices or
 //! maxima are refused before anything is published.
-use super::config::Terms;
+use super::{
+    config::Terms,
+    families::{config::Families, standards::Catalogues},
+};
 use crate::composition::policy::Wanted;
 use crate::modules::{
     board::{definition::Definition, offering::Board},
     identity::{api::IdentityId, text},
-    storage::standard::Catalogue,
 };
 use serde_json::{Value, json};
 
@@ -27,19 +29,24 @@ pub struct Prepared {
     pub definition_bytes: Vec<u8>,
     /// Bytes of the wanted offering's definition when one is published.
     pub wanted_definition_bytes: Option<Vec<u8>>,
+    /// Offering identifier and definition bytes of every configured optional family, in publication order.
+    pub family_definitions: Vec<(String, Vec<u8>)>,
 }
 
-/// Build and validate the offering for `local`; `terms` of `None` yields an empty Board
-/// plus the default definition, which a requester-only node still needs for its client.
+/// Build and validate the offerings for `local`; `terms` of `None` yields a Board without the
+/// Storage offering plus the default definition, which a requester-only node still needs for its
+/// client. Every family configured in `families` adds its offering and standard definition.
 /// # Errors
-/// Terms the Board parser or the Storage catalogue cannot represent are refused with a
-/// message naming the failing stage, never the values.
+/// Terms the Board parser or a family catalogue cannot represent are refused with a message
+/// naming the failing stage or family, never the values.
 pub fn prepare(
     local: IdentityId,
     terms: Option<&Terms>,
     wanted: Option<&Wanted>,
-    catalogue: &Catalogue,
+    catalogues: &Catalogues,
+    families: &Families,
 ) -> Result<Prepared, String> {
+    let catalogue = catalogues.storage.as_ref();
     tracing::trace!("Preparing the node Storage offerings");
     let base = terms.map_or_else(
         || {
@@ -89,9 +96,23 @@ pub fn prepare(
             )
         }
     };
+    let mut provided_services = if terms.is_some() {
+        vec![provided]
+    } else {
+        vec![]
+    };
+    let mut family_definitions = Vec::new();
+    for section in families.iter() {
+        let definition = catalogues.definition(section, local)?;
+        provided_services.push(section.offering_value(local));
+        family_definitions.push((
+            section.family.offering_id().to_string(),
+            definition.document.bytes().to_vec(),
+        ));
+    }
     let board = serde_json::to_vec(&json!({
         "version": 1,
-        "providedServices": if terms.is_some() { vec![provided] } else { vec![] },
+        "providedServices": provided_services,
         "wantedServices": wanted_offering.iter().collect::<Vec<_>>(),
     }))
     .map_err(|_| "offering could not be encoded")?;
@@ -100,6 +121,7 @@ pub fn prepare(
         definition,
         definition_bytes,
         wanted_definition_bytes,
+        family_definitions,
     })
 }
 
@@ -163,19 +185,27 @@ fn offering(local: IdentityId, terms: &Terms) -> Value {
 mod tests {
     use super::*;
     use crate::composition::node::config::NodeConfig;
-    fn catalogue() -> Catalogue {
-        Catalogue::new(Default::default()).unwrap()
+    // Every pinned catalogue, as owner opening loads them.
+    fn catalogue() -> Catalogues {
+        Catalogues::new().unwrap()
     }
     // Default terms yield a one-offering Board and a definition; a requester-only node publishes none.
     #[test]
     fn default_terms_publish_one_offering_and_requester_only_publishes_none() {
         let config = NodeConfig::default();
         let me = IdentityId([1; 32]);
-        let provided = prepare(me, config.offering.as_ref(), None, &catalogue()).unwrap();
+        let provided = prepare(
+            me,
+            config.offering.as_ref(),
+            None,
+            &catalogue(),
+            &Families::default(),
+        )
+        .unwrap();
         let text = String::from_utf8(provided.board).unwrap();
         assert!(text.contains("storage-standard") && text.contains(&super::text::format(me)));
         assert!(!provided.definition_bytes.is_empty());
-        let none = prepare(me, None, None, &catalogue()).unwrap();
+        let none = prepare(me, None, None, &catalogue(), &Families::default()).unwrap();
         assert!(String::from_utf8(none.board).unwrap().contains("[]"));
         assert!(!none.definition_bytes.is_empty());
     }
@@ -190,17 +220,77 @@ mod tests {
             retention_seconds: 3600,
         };
         let config = NodeConfig::default();
-        let both = prepare(me, config.offering.as_ref(), Some(&wanted), &catalogue()).unwrap();
+        let both = prepare(
+            me,
+            config.offering.as_ref(),
+            Some(&wanted),
+            &catalogue(),
+            &Families::default(),
+        )
+        .unwrap();
         let text = String::from_utf8(both.board).unwrap();
         assert!(text.contains("storage-standard") && text.contains(WANTED_ID));
         assert!(both.wanted_definition_bytes.is_some_and(|b| !b.is_empty()));
-        let only = prepare(me, None, Some(&wanted), &catalogue()).unwrap();
+        let only = prepare(me, None, Some(&wanted), &catalogue(), &Families::default()).unwrap();
         let board: Value = serde_json::from_slice(&only.board).unwrap();
         assert!(board["providedServices"].as_array().unwrap().is_empty());
         assert_eq!(board["wantedServices"][0]["pricing"]["minimumPrice"], 7);
         assert_eq!(board["wantedServices"][0]["info"]["maximumBytes"], 4096);
-        let none = prepare(me, None, None, &catalogue()).unwrap();
+        let none = prepare(me, None, None, &catalogue(), &Families::default()).unwrap();
         assert!(none.wanted_definition_bytes.is_none());
+    }
+    // Configured families add their offerings and definitions after Storage, issued by the node, in the fixed family order.
+    #[test]
+    fn configured_families_publish_their_offerings_and_definitions() {
+        use crate::composition::node::families::config::Family;
+        let me = IdentityId([1; 32]);
+        let config =
+            NodeConfig::parse(br#"{"version":1,"feeds":{},"messaging":{},"pages":{}}"#).unwrap();
+        let prepared = prepare(
+            me,
+            config.offering.as_ref(),
+            None,
+            &catalogue(),
+            &config.families,
+        )
+        .unwrap();
+        let board: Value = serde_json::from_slice(&prepared.board).unwrap();
+        let ids: Vec<&str> = board["providedServices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| o["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            ids,
+            vec![
+                OFFERING_ID,
+                "messaging-standard",
+                "page",
+                "open-social-feed"
+            ]
+        );
+        for offering in board["providedServices"].as_array().unwrap() {
+            assert_eq!(offering["creditIssuer"], super::text::format(me));
+        }
+        let defined: Vec<&str> = prepared
+            .family_definitions
+            .iter()
+            .map(|(id, _)| id.as_str())
+            .collect();
+        assert_eq!(
+            defined,
+            vec!["messaging-standard", "page", "open-social-feed"]
+        );
+        assert!(
+            prepared
+                .family_definitions
+                .iter()
+                .all(|(_, bytes)| !bytes.is_empty())
+        );
+        // The Board parser accepts the whole document, so every family offering is well formed together.
+        crate::modules::board::offering::Board::parse(&prepared.board, Default::default()).unwrap();
+        assert_eq!(Family::ALL.len(), 4);
     }
     // Wanted terms the Storage family cannot honor are refused before anything is published.
     #[test]
@@ -212,7 +302,16 @@ mod tests {
             maximum_object_bytes: 4096,
             retention_seconds: 0,
         };
-        assert!(prepare(me, config.offering.as_ref(), Some(&wanted), &catalogue()).is_err());
+        assert!(
+            prepare(
+                me,
+                config.offering.as_ref(),
+                Some(&wanted),
+                &catalogue(),
+                &Families::default()
+            )
+            .is_err()
+        );
     }
     // Unrepresentable prices and maxima are refused before publication, without echoing values.
     #[test]
@@ -220,13 +319,15 @@ mod tests {
         let me = IdentityId([1; 32]);
         let mut bad = NodeConfig::default().offering.unwrap();
         bad.pricing["byteUsageFactor"]["denominator"] = 0.into();
-        assert!(prepare(me, Some(&bad), None, &catalogue()).is_err());
+        assert!(prepare(me, Some(&bad), None, &catalogue(), &Families::default()).is_err());
         let mut bad = NodeConfig::default().offering.unwrap();
         bad.info["maximumRetentionSeconds"] = 0.into();
-        assert!(prepare(me, Some(&bad), None, &catalogue()).is_err());
+        assert!(prepare(me, Some(&bad), None, &catalogue(), &Families::default()).is_err());
         let mut bad = NodeConfig::default().offering.unwrap();
         bad.pricing = Value::Null;
-        let error = prepare(me, Some(&bad), None, &catalogue()).err().unwrap();
+        let error = prepare(me, Some(&bad), None, &catalogue(), &Families::default())
+            .err()
+            .unwrap();
         assert!(!error.contains("null"));
     }
 }

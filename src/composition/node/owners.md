@@ -11,11 +11,15 @@ share the exclusive stores.
 
 A provider handler is installed only when an offering is configured. A requester-only
 node still installs the Storage requester client so it can buy from others. The Board
-holds only derived publication state, so a withdrawn offering discards the stale snapshot
-on reopen; the `storage/` directory is never touched, and its leases are not served until an
-offering is configured again.
+holds only derived publication state, so on reopen a stored snapshot naming any offering the
+configuration no longer publishes (Storage, wanted Storage or an optional family) is discarded;
+an unreadable snapshot stops startup instead. Provider stores such as `storage/` are never
+touched, and their contents are not served until the offering is configured again. The Services
+registry recognizes every family's pinned definition through one composite catalogue, but only
+the families actually registered can be selected; a configured family section that cannot be
+composed yet stops startup by name.
 
-`Owners::publish` publishes the configured Board and definition (or an empty Board) after
+`Owners::publish` publishes the configured Board and every definition (or an empty Board) after
 `open` succeeded; it may be repeated and replaces the previous publication.
 
 The result exposes the local identity, validated policy, Peer Protocol endpoint, Services
