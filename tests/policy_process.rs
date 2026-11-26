@@ -868,14 +868,22 @@ fn a_server_keeps_a_replica_set_at_outbound_clients_and_repairs_it() {
         Duration::from_secs(10),
         || state(&server)["state"] == "target satisfied",
     );
-    let holders: Vec<String> = state(&server)["replicas"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|r| r["provider"].as_str().unwrap().to_string())
-        .collect();
-    assert!(holders.contains(&clients[1].id) && holders.contains(&clients[2].id));
-    assert!(!holders.contains(&clients[0].id));
+    let holders = |server: &Node| -> Vec<String> {
+        state(server)["replicas"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["provider"].as_str().unwrap().to_string())
+            .collect()
+    };
+    assert!(holders(&server).contains(&clients[1].id) && holders(&server).contains(&clients[2].id));
+    // The lost copy stops counting when it expires; the maintenance pass that follows drops its expired entry, so wait for it
+    // rather than racing that pass.
+    eventually(
+        "the expired copy was never dropped",
+        Duration::from_secs(10),
+        || !holders(&server).contains(&clients[0].id),
+    );
     // Policy explains the history behind its decisions.
     let explained = server
         .ctl(&["policy-explain", "--peer", &clients[1].id])
