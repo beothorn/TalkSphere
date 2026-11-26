@@ -18,12 +18,12 @@ Roadmap milestone 17. Planned for review; no step is implemented.
 - [x] **12.** Recover hosted content from client replicas after local loss.
 - [x] **13.** Exclude failed holders and expose the credit float that maintenance needs.
 - [x] **14.** Add durable client catalogs for messages, publications and subscriptions.
-- [ ] **15.** Add commands to send messages to several servers.
-- [ ] **16.** Add commands to receive and manage messages.
-- [ ] **17.** Add commands to publish and update hosted pages.
-- [ ] **18.** Add commands to read pages from several servers.
-- [ ] **19.** Add commands to post to feeds.
-- [ ] **20.** Add commands to follow and read feeds.
+- [x] **15.** Add commands to send messages to several servers.
+- [x] **16.** Add commands to receive and manage messages.
+- [x] **17.** Add commands to publish and update hosted pages.
+- [x] **18.** Add commands to read pages from several servers.
+- [x] **19.** Add commands to post to feeds.
+- [x] **20.** Add commands to follow and read feeds.
 - [ ] **21.** Document every new command and option in overview and detailed help.
 - [ ] **22.** Run the journey across two servers and several clients.
 - [ ] **23.** Exercise client disconnection, server restart and replica repair.

@@ -48,7 +48,74 @@ const ACTIONS: &[(&str, &[&str], &[&str])] = &[
         ],
     ),
     ("remove", &["--lease", "--max-spend"], &["--provider"]),
+    ("credential", &[], &[]),
+    ("messages", &[], &[]),
+    (
+        "message-send",
+        &[
+            "--to",
+            "--credential",
+            "--file",
+            "--via",
+            "--retention-seconds",
+            "--max-spend",
+        ],
+        &[],
+    ),
+    ("message-inbox", &["--via", "--max-spend"], &[]),
+    (
+        "message-read",
+        &["--message", "--output", "--max-spend"],
+        &[],
+    ),
+    (
+        "message-status",
+        &["--placement", "--provider", "--max-spend"],
+        &[],
+    ),
+    (
+        "message-renew",
+        &["--placement", "--provider", "--seconds", "--max-spend"],
+        &[],
+    ),
+    (
+        "message-remove",
+        &["--placement", "--provider", "--max-spend"],
+        &["--minimum-release"],
+    ),
+    (
+        "page-publish",
+        &["--dir", "--via", "--retention-seconds", "--max-spend"],
+        &["--sequence", "--readers"],
+    ),
+    (
+        "page-get",
+        &["--publisher", "--via", "--output", "--max-spend"],
+        &[],
+    ),
+    (
+        "feed-post",
+        &["--body"],
+        &[
+            "--own-feed",
+            "--via",
+            "--retention-seconds",
+            "--max-spend",
+            "--sequence",
+            "--readers",
+        ],
+    ),
+    ("feed-follow", &["--publisher"], &["--direct", "--hosts"]),
+    ("feed-unfollow", &["--publisher"], &[]),
+    ("feed-read", &["--max-spend"], &[]),
+    ("feed-show", &[], &[]),
 ];
+
+/// Options that are switches and take no value.
+const SWITCHES: &[&str] = &["--unknown", "--own-feed"];
+/// Most files one page may carry, and the largest one, matching the node's page bounds.
+const MAXIMUM_SITE_FILES: usize = 32;
+const MAXIMUM_SITE_FILE_BYTES: u64 = 16384;
 
 /// A validated but not yet executed control command.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,8 +145,8 @@ pub(super) fn parse(words: &[String]) -> Result<Ctl, String> {
         if !allowed {
             return Err(format!("option {name:?} is not valid for {action}"));
         }
-        // --unknown is a switch; every other option needs a nonempty value.
-        let value = if name == "--unknown" {
+        // Switches take no value; every other option needs a nonempty value.
+        let value = if SWITCHES.contains(&name.as_str()) {
             "yes".to_string()
         } else {
             words
@@ -94,6 +161,17 @@ pub(super) fn parse(words: &[String]) -> Result<Ctl, String> {
     }
     if let Some(missing) = required.iter().find(|name| !options.contains_key(**name)) {
         return Err(format!("{action} requires {missing}"));
+    }
+    if action == "feed-post" {
+        let hosted = ["--via", "--retention-seconds", "--max-spend"];
+        let own = options.contains_key("--own-feed");
+        if own == hosted.iter().any(|name| options.contains_key(*name))
+            || (!own && !hosted.iter().all(|name| options.contains_key(*name)))
+        {
+            return Err(
+                "feed-post needs either --own-feed or all of --via, --retention-seconds and --max-spend".into(),
+            );
+        }
     }
     if action == "check"
         && options.contains_key("--expected-file") == options.contains_key("--expected-byte")
@@ -118,6 +196,8 @@ pub(super) fn parse(words: &[String]) -> Result<Ctl, String> {
                 | "--length"
                 | "--seconds"
                 | "--expected-expiry"
+                | "--minimum-release"
+                | "--sequence"
         );
         if numeric && value.parse::<u64>().is_err() {
             return Err(format!("{name} must be an unsigned integer"));
@@ -144,7 +224,11 @@ pub(super) fn execute(ctl: &Ctl) -> Result<String, String> {
         Reply::Error { code, message } => Err(format!("{code}: {message}")),
         Reply::Ok(mut result) => {
             if let Some(path) = ctl.options.get("--output") {
-                write_output(path, &mut result)?;
+                if ctl.action == "page-get" {
+                    write_site(path, &mut result)?;
+                } else {
+                    write_output(path, &mut result)?;
+                }
             }
             Ok(serde_json::to_string_pretty(&result)
                 .map_err(|_| "reply could not be rendered".to_string())?
@@ -172,6 +256,13 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         ("--contact", "contact"),
         ("--lease", "lease"),
         ("--provider", "provider"),
+        ("--to", "to"),
+        ("--via", "via"),
+        ("--message", "message"),
+        ("--placement", "placement"),
+        ("--publisher", "publisher"),
+        ("--hosts", "hosts"),
+        ("--direct", "direct"),
     ] {
         if let Some(v) = o.get(flag) {
             set(key, json!(v));
@@ -186,6 +277,8 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         ("--length", "length"),
         ("--seconds", "seconds"),
         ("--expected-expiry", "expectedExpiresAt"),
+        ("--minimum-release", "minimumRelease"),
+        ("--sequence", "sequence"),
     ] {
         if let Some(v) = number(flag) {
             set(key, json!(v));
@@ -194,12 +287,48 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
     if o.contains_key("--unknown") {
         set("unknownOnly", json!(true));
     }
+    if o.contains_key("--own-feed") {
+        set("direct", json!(true));
+    }
+    if let Some(body) = o.get("--body") {
+        set(
+            "body",
+            json!(crate::composition::node::control::protocol::hex(
+                body.as_bytes()
+            )),
+        );
+    }
+    if let Some(dir) = o.get("--dir") {
+        set("resources", read_site(std::path::Path::new(dir))?);
+    }
+    if let Some(files) = o.get("--readers") {
+        let mut credentials = Vec::new();
+        for path in files.split(',') {
+            let bytes = std::fs::read(path)
+                .map_err(|_| "a reader credential file is unreadable".to_string())?;
+            credentials.push(json!(crate::composition::node::control::protocol::hex(
+                &bytes
+            )));
+        }
+        set("readers", Value::Array(credentials));
+    }
     if let Some(path) = o.get("--file") {
         let data =
             std::fs::read(path).map_err(|_| "the file to store is unreadable".to_string())?;
         set(
             "data",
             json!(crate::composition::node::control::protocol::hex(&data)),
+        );
+    }
+    // A recipient credential shared out of band (the recipient's node-ctl credential output) is read locally.
+    if let Some(path) = o.get("--credential") {
+        let credential =
+            std::fs::read(path).map_err(|_| "the credential file is unreadable".to_string())?;
+        set(
+            "credential",
+            json!(crate::composition::node::control::protocol::hex(
+                &credential
+            )),
         );
     }
     if ctl.action == "check" {
@@ -271,6 +400,117 @@ fn write_output(path: &str, result: &mut Value) -> Result<(), String> {
     Ok(())
 }
 
+// Read a site directory into `{canonicalPath: hex}`: `index.html` is `/`, `a/b.css` is `/a/b.css`. Only regular files are read
+// (symbolic links are refused), at most 32 of at most 16384 bytes each, at most four directory levels deep.
+fn read_site(root: &std::path::Path) -> Result<Value, String> {
+    tracing::trace!("Reading a site directory");
+    let mut resources = serde_json::Map::new();
+    let mut pending = vec![(root.to_path_buf(), String::new(), 0usize)];
+    while let Some((dir, prefix, depth)) = pending.pop() {
+        let entries =
+            std::fs::read_dir(&dir).map_err(|_| "the site directory is unreadable".to_string())?;
+        for entry in entries {
+            let entry = entry.map_err(|_| "the site directory is unreadable".to_string())?;
+            let name = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| "a site file name is not UTF-8".to_string())?;
+            let kind = entry
+                .file_type()
+                .map_err(|_| "the site directory is unreadable".to_string())?;
+            let path = format!("{prefix}/{name}");
+            if kind.is_dir() && depth < 4 {
+                pending.push((entry.path(), path, depth + 1));
+                continue;
+            }
+            if !kind.is_file() {
+                return Err(
+                    "the site may hold only regular files and directories, no links".into(),
+                );
+            }
+            if entry.metadata().map_or(u64::MAX, |m| m.len()) > MAXIMUM_SITE_FILE_BYTES {
+                return Err("a site file is larger than 16384 bytes".into());
+            }
+            let bytes =
+                std::fs::read(entry.path()).map_err(|_| "a site file is unreadable".to_string())?;
+            let canonical = if path == "/index.html" {
+                "/".to_string()
+            } else {
+                path
+            };
+            resources.insert(
+                canonical,
+                json!(crate::composition::node::control::protocol::hex(&bytes)),
+            );
+            if resources.len() > MAXIMUM_SITE_FILES {
+                return Err("the site has more than 32 files".into());
+            }
+        }
+    }
+    if !resources.contains_key("/") {
+        return Err("the site needs an index.html".into());
+    }
+    Ok(Value::Object(resources))
+}
+
+// Write a fetched page's resources under a new owner-only directory and replace them by a count in the printed reply.
+// The node returns canonical paths only; each component is checked again here so nothing is written outside `root`.
+#[cfg(target_os = "linux")]
+fn write_site(root: &str, result: &mut Value) -> Result<(), String> {
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+    tracing::trace!("Writing a fetched page");
+    let resources = result["resources"]
+        .as_object()
+        .cloned()
+        .ok_or("the reply carried no page")?;
+    let root = std::path::PathBuf::from(root);
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&root)
+        .map_err(|_| "the output directory could not be created; it must not exist".to_string())?;
+    for (path, data) in &resources {
+        let relative = if path == "/" {
+            "index.html"
+        } else {
+            path.trim_start_matches('/')
+        };
+        let parts: Vec<&str> = relative.split('/').collect();
+        if parts
+            .iter()
+            .any(|p| p.is_empty() || *p == "." || *p == "..")
+        {
+            return Err("the page named an unsafe path".into());
+        }
+        let bytes = data
+            .as_str()
+            .and_then(crate::composition::node::control::protocol::unhex)
+            .ok_or("the reply data was malformed")?;
+        let mut file_path = root.clone();
+        for part in &parts[..parts.len() - 1] {
+            file_path.push(part);
+            std::fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(&file_path)
+                .map_err(|_| "a page directory could not be created".to_string())?;
+        }
+        file_path.push(parts[parts.len() - 1]);
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&file_path)
+            .map_err(|_| "a page file could not be created".to_string())?;
+        std::io::Write::write_all(&mut file, &bytes)
+            .map_err(|_| "a page file could not be written".to_string())?;
+    }
+    result["resources"] = json!(format!(
+        "{} files written to the output directory",
+        resources.len()
+    ));
+    Ok(())
+}
+
 // A random request identifier; resending a grant needs an explicit --request-id instead.
 fn random_id() -> u64 {
     tracing::trace!("Choosing a request identifier");
@@ -310,6 +550,66 @@ mod tests {
         assert!(parse(&words("--node-root r wanted-add")).is_err());
         assert!(parse(&words("--node-root r wanted-add --file f --max-spend 1")).is_err());
         assert!(parse(&words("--node-root r outcomes --unknown")).is_ok());
+        // Message actions take their contacts, files and spending bounds; reading needs an output file.
+        assert!(parse(&words("--node-root r credential")).is_ok());
+        assert!(parse(&words("--node-root r messages")).is_ok());
+        assert!(parse(&words("--node-root r message-send --to a --credential c --file f --via s --retention-seconds 9 --max-spend 5")).is_ok());
+        assert!(parse(&words("--node-root r message-send --to a --file f --via s --retention-seconds 9 --max-spend 5")).is_err());
+        assert!(
+            parse(&words(
+                "--node-root r message-inbox --via s,t --max-spend 3"
+            ))
+            .is_ok()
+        );
+        assert!(
+            parse(&words(
+                "--node-root r message-read --message m --max-spend 3"
+            ))
+            .is_err()
+        );
+        assert!(parse(&words("--node-root r message-remove --placement p --provider q --max-spend 3 --minimum-release x")).is_err());
+        assert!(parse(&words("--node-root r message-remove --placement p --provider q --max-spend 3 --minimum-release 2")).is_ok());
+        // Page and feed actions; a post goes to the own feed or to hosts with their bounds, never both or half.
+        assert!(
+            parse(&words(
+                "--node-root r page-publish --dir d --via s --retention-seconds 9 --max-spend 5"
+            ))
+            .is_ok()
+        );
+        assert!(
+            parse(&words(
+                "--node-root r page-get --publisher p --via s --output o --max-spend 5"
+            ))
+            .is_ok()
+        );
+        assert!(parse(&words("--node-root r feed-post --body hi --own-feed")).is_ok());
+        assert!(
+            parse(&words(
+                "--node-root r feed-post --body hi --via s --retention-seconds 9 --max-spend 5"
+            ))
+            .is_ok()
+        );
+        assert!(parse(&words("--node-root r feed-post --body hi")).is_err());
+        assert!(
+            parse(&words(
+                "--node-root r feed-post --body hi --own-feed --via s"
+            ))
+            .is_err()
+        );
+        assert!(
+            parse(&words(
+                "--node-root r feed-post --body hi --via s --max-spend 5"
+            ))
+            .is_err()
+        );
+        assert!(
+            parse(&words(
+                "--node-root r feed-follow --publisher p --hosts a,b"
+            ))
+            .is_ok()
+        );
+        assert!(parse(&words("--node-root r feed-read --max-spend 4")).is_ok());
+        assert!(parse(&words("--node-root r feed-show")).is_ok());
         for bad in [
             "",
             "--node-root",

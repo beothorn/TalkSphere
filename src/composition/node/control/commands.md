@@ -32,3 +32,35 @@ each item's `failedHolders`, a `holders` float (per holder: `copies`, `ownedCred
 minimum price plus one check per interval until expiry, and `underfunded`), and the `protected` hosted placements (source, placement,
 part item IDs, backup size, expiry). The node never acquires holder credits by itself.
 `policy-show` returns the validated peer policy parameters and node-wide counters; `policy-explain --peer ID` returns the local observations about a peer and what admission, quota, trust and bootstrap would decide for it now. Only configuration and local observations appear, never peer-supplied text.
+
+## Messages
+
+- `credential` returns this node's ID and `identityEncryption` credential, to share with senders out of band.
+- `message-send {to, credential, data, via, retentionSeconds, maximum}` verifies the recipient's credential for `to`, encrypts
+  `data` once, signs, and stores the identical message at each server in `via` (comma-separated contacts), each bounded by
+  `maximum`. Each server is reported separately; a stored placement is cataloged before the reply.
+- `message-inbox {via, maximum}` runs a paid discovery at each server and records each placement with the size the server
+  committed to. `message-read {message, maximum}` recovers one discovered copy, verifies the sender and the server's receipt
+  (the server's key comes from its verified Board credential), decrypts, and returns the plaintext as `data` only for a message
+  not read before; the control client writes it to a new owner-only file. A read message is never paid for again. Reading costs
+  a second discovery to obtain the payload hash the recovery request signs.
+- `message-status`, `message-renew {seconds}` and `message-remove {minimumRelease}` act on a sent placement named by
+  `placement` and `provider`, updating the catalog from the validated result. `messages` lists the catalog without contacting
+  anyone.
+
+## Pages and feeds
+
+- `page-publish {resources, via, retentionSeconds, maximum, sequence?, readers?}` builds one signed page snapshot from
+  `{canonicalPath: hex}` resources (media types from extensions, `/` is HTML), restricted to verified reader credentials when
+  given, and stores every resource and then the manifest at each host within `maximum` per host. `page-get {publisher, via,
+  maximum}` lists and fetches each host's newest page, keeps the greatest verified sequence (reporting equivocation), and
+  assembles it from any host, reporting missing and rejected resources. The control client writes the resources under a new
+  owner-only directory, checking every path component again.
+- `feed-post {body, direct | via, retentionSeconds, maximum, sequence?, readers?}` signs one post into this node's own direct feed,
+  or stores it as a hosted publication at each host. `feed-follow {publisher, direct?, hosts?}` and `feed-unfollow {publisher}`
+  keep the subscription catalog. `feed-read {maximum}` reads each followed direct feed and each host independently (a failing
+  source does not hide the others), records verified posts and cursors, and returns the merged view; `feed-show` returns the
+  view from the catalog only. Post text and attachment names are untrusted and returned inert.
+
+Family offerings are selected by the identifiers TalkSphere nodes publish (`messaging-standard`,
+`hosted-publication-standard`, `page`, `open-social-feed`).

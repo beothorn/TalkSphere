@@ -121,6 +121,25 @@ impl Family {
         }
     }
 
+    // Profile prices replacing the fixture's deliberately steep acceptance factors: one credit per 256 bytes moved and per 256
+    // byte-hours held, so a full 16384-byte item kept for an hour costs about 128 credits rather than hundreds of millions.
+    fn profile_pricing(self) -> Value {
+        tracing::trace!("Reading a family's profile pricing");
+        let per_byte = json!({"numerator": 1, "denominator": 256});
+        let per_byte_second = json!({"numerator": 1, "denominator": 921_600});
+        match self {
+            Self::Messaging => json!({
+                "payloadByteUsageFactor": per_byte, "payloadByteStorageDurationFactor": per_byte_second,
+                "recoveryByteUsageFactor": per_byte, "renewalByteStorageDurationFactor": per_byte_second,
+            }),
+            Self::Hosted => json!({
+                "contentByteUsageFactor": per_byte, "contentByteStorageDurationFactor": per_byte_second,
+                "readByteUsageFactor": per_byte, "renewalByteStorageDurationFactor": per_byte_second,
+            }),
+            Self::Pages | Self::Feeds => json!({}),
+        }
+    }
+
     // Default finite capacity of a provider of this family.
     fn default_capacity(self) -> Vec<(&'static str, u64)> {
         tracing::trace!("Reading a family's default capacity");
@@ -178,6 +197,11 @@ impl Section {
             (terms.get_mut("info"), family.profile_info())
         {
             info.extend(profile);
+        }
+        if let (Some(Value::Object(pricing)), Value::Object(profile)) =
+            (terms.get_mut("pricing"), family.profile_pricing())
+        {
+            pricing.extend(profile);
         }
         Self {
             family,
@@ -400,6 +424,23 @@ mod tests {
         let hosted = Section::defaults(Family::Hosted);
         assert_eq!(hosted.capacity("perPublisher"), Some(128));
         assert_eq!(hosted.capacity("perSender"), None);
+        // Profile prices: a full item held for an hour costs about 128 credits at the default terms.
+        let messaging = messaging::terms::Terms::parse(
+            &Section::defaults(Family::Messaging)
+                .offering(IdentityId([7; 32]))
+                .unwrap(),
+            IdentityId([7; 32]),
+        )
+        .unwrap();
+        let price = messaging::pricing::store(
+            16384,
+            3600,
+            messaging.payload_usage,
+            messaging.payload_storage,
+            messaging.minimum_price,
+        )
+        .unwrap();
+        assert!((100..=200).contains(&price), "{price}");
     }
 
     // A null section installs nothing, and a section round-trips through its operator document.

@@ -482,7 +482,7 @@ impl Handler {
     }
 
     // A new empty direct-publisher cache over the installed requester contracts.
-    fn fresh_cache(&self) -> Result<Arc<PeerCache>, ControlError> {
+    pub(super) fn fresh_cache(&self) -> Result<Arc<PeerCache>, ControlError> {
         tracing::trace!("Creating a metadata cache");
         PeerCache::new(self.owners.registry.clone(), Default::default())
             .map(Arc::new)
@@ -490,7 +490,7 @@ impl Handler {
     }
 
     // Open one prepared plan on the peer's session and wait for its normally ended outcome.
-    fn exchange(
+    pub(super) fn exchange(
         &self,
         contact: &Contact,
         peer_id: IdentityId,
@@ -599,7 +599,7 @@ impl Handler {
     }
 
     // Read the committed original invocation and output through a fresh Observe grant.
-    fn completed(
+    pub(super) fn completed(
         &self,
         key: OperationKey,
         start: Instant,
@@ -614,7 +614,7 @@ impl Handler {
     }
 
     // A scoped Observe grant for reading retained results.
-    fn observe_grant(&self) -> Result<services::authority::Grant, ControlError> {
+    pub(super) fn observe_grant(&self) -> Result<services::authority::Grant, ControlError> {
         tracing::trace!("Issuing a Services observation grant");
         self.owners
             .services
@@ -627,7 +627,7 @@ impl Handler {
     }
 
     // Services context bounded by the request deadline.
-    fn context<'a>(
+    pub(super) fn context<'a>(
         &self,
         grant: &'a services::authority::Grant,
         start: Instant,
@@ -643,7 +643,7 @@ impl Handler {
 }
 
 // Parse a contact; the address is optional because a peer with a live connection needs none.
-fn parse_contact(text_value: &str) -> Result<Contact, ControlError> {
+pub(super) fn parse_contact(text_value: &str) -> Result<Contact, ControlError> {
     tracing::trace!("Parsing a peer contact");
     let contact = contact::parse(text_value, CONTACT_BYTES).map_err(|_| {
         ControlError::new(

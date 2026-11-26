@@ -40,8 +40,11 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+mod families;
 mod maintain;
+mod messages;
 mod peer;
+mod publications;
 
 /// Most grant replies remembered for resent request identifiers.
 const REMEMBERED_GRANTS: usize = 256;
@@ -513,6 +516,12 @@ impl Execute for Handler {
             "fetch" | "fulfil" | "store" | "retrieve" | "renew" | "check" | "remove" => {
                 self.peer_operation(request)
             }
+            "credential" | "messages" | "message-send" | "message-inbox" | "message-read"
+            | "message-status" | "message-renew" | "message-remove" => {
+                self.message_operation(request)
+            }
+            "page-publish" | "page-get" | "feed-post" | "feed-follow" | "feed-unfollow"
+            | "feed-read" | "feed-show" => self.publication_operation(request),
             _ => Err(ControlError::new(
                 Code::Unsupported,
                 "unsupported operation",
