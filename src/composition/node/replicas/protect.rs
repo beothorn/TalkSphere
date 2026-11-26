@@ -7,7 +7,10 @@
 //! is added to the book, so a crash leaves at worst an entry whose missing parts the next pass adds again; a part is never in
 //! the book without an entry. A placement that ends (removed, expired, recovered or gone) loses its entry and its parts; its
 //! copies at clients then lapse at their own expiry. A renewed placement is protected again under new parts before the old
-//! parts are removed. Dependencies: the replica book and sealer, and the family stores' public backup encodings.
+//! parts are removed. A placement whose record the store no longer has at all, while its entry is unexpired, was **lost**, not
+//! ended: its entry is kept and [`restore`] rebuilds it from the local sealed parts or, when those are missing or damaged,
+//! from a holder's copy, before the store accepts any newer state for it. Dependencies: the replica book and sealer, and the
+//! family stores' public backup encodings.
 use super::{
     book::{Book, BookError, Item},
     sealer::{OVERHEAD, Sealer},
@@ -291,6 +294,20 @@ pub struct Stores<'a> {
 }
 
 impl Stores<'_> {
+    // Whether the store holds any record of the placement, in any state.
+    fn has_record(&self, source: Source, placement: [u8; 32]) -> bool {
+        tracing::trace!("Checking whether a store knows a placement");
+        match source {
+            Source::Messaging => self
+                .messaging
+                .is_some_and(|s| s.record(messaging::ids::PlacementId(placement)).is_some()),
+            Source::Hosted => self.hosted.is_some_and(|s| {
+                s.record(hosted_publications::ids::PlacementId(placement))
+                    .is_some()
+            }),
+        }
+    }
+
     // The backup bytes of one placement, or `None` when the store no longer holds its content.
     fn backup(&self, source: Source, placement: [u8; 32]) -> Option<Vec<u8>> {
         tracing::trace!("Reading the backup of a hosted placement");
@@ -333,14 +350,17 @@ pub fn sync(
         let still = active
             .iter()
             .any(|a| a.source == entry.source && a.placement == entry.placement);
-        if !still {
+        // A placement the store has no record of while its entry is unexpired was lost, not ended: keep it for restore.
+        let lost = !stores.has_record(entry.source, entry.placement) && entry.expires_at > now;
+        if !still && !lost {
             if release(index, book, &entry).is_ok() {
                 synced.released += 1;
             }
             continue;
         }
         // Parts a crash left out of the book are added again from the current placement, when it is unchanged.
-        if entry.parts.iter().any(|id| book.get(*id).is_none())
+        if still
+            && entry.parts.iter().any(|id| book.get(*id).is_none())
             && complete(book, sealer, stores, &entry, part_bytes, now).is_err()
         {
             synced.deferred += 1;
@@ -473,6 +493,106 @@ fn release(index: &Index, book: &Book, entry: &Entry) -> Result<(), ()> {
         let _ = book.remove(*id);
     }
     Ok(())
+}
+
+/// What one restore pass did.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Restored {
+    /// Placements put back into their store.
+    pub restored: usize,
+    /// Lost placements that could not be rebuilt this pass (a part unavailable or damaged); retried next pass.
+    pub unavailable: usize,
+}
+
+/// Rebuild every lost placement (an unexpired entry whose store has no record of it) at Unix time `now`. Each part comes
+/// from the local sealed bytes when they open and match the part's hash, and otherwise from `fetch(item)`, which returns a
+/// holder's sealed copy (a paid retrieval). The reassembled backup must match the entry's size and SHA-256 and decode under
+/// the store's own rules; the placement is inserted only while its store still has no record of it, so newer local state
+/// is never replaced, and an expired placement is never brought back. Nothing is charged or released by the restore itself.
+pub fn restore(
+    index: &Index,
+    book: &Book,
+    sealer: &Sealer,
+    stores: &Stores<'_>,
+    fetch: &dyn Fn(&Item) -> Option<Vec<u8>>,
+    now: u64,
+) -> Restored {
+    tracing::trace!("Restoring lost hosted placements from their protection");
+    let mut result = Restored::default();
+    for entry in index.entries() {
+        if entry.expires_at <= now || stores.has_record(entry.source, entry.placement) {
+            continue;
+        }
+        let rebuilt = reassemble(book, sealer, &entry, fetch)
+            .and_then(|backup| insert(stores, &entry, &backup, now));
+        match rebuilt {
+            Some(()) => result.restored += 1,
+            None => result.unavailable += 1,
+        }
+    }
+    if result.restored > 0 {
+        tracing::info!(
+            restored = result.restored,
+            "Restored lost hosted placements from their replicas"
+        );
+    }
+    if result.unavailable > 0 {
+        tracing::warn!(
+            unavailable = result.unavailable,
+            "Some lost hosted placements could not be rebuilt yet; the next maintenance pass retries them"
+        );
+    }
+    result
+}
+
+// Reassemble an entry's backup from its parts and check it against the entry.
+fn reassemble(
+    book: &Book,
+    sealer: &Sealer,
+    entry: &Entry,
+    fetch: &dyn Fn(&Item) -> Option<Vec<u8>>,
+) -> Option<Vec<u8>> {
+    tracing::trace!("Reassembling a protected backup");
+    let mut backup = Vec::with_capacity(usize::try_from(entry.size).ok()?);
+    for id in &entry.parts {
+        let item = book.get(*id)?;
+        let open = |sealed: Vec<u8>| -> Option<Vec<u8>> {
+            let part = sealer.open(&sealed, id).ok()?;
+            let matches = part.len() as u64 == item.size
+                && sha256(&part, part.len()).ok()? == item.plaintext_hash;
+            matches.then(|| part.to_vec())
+        };
+        let part = book
+            .sealed(*id)
+            .ok()
+            .and_then(open)
+            .or_else(|| fetch(&item).and_then(open))?;
+        backup.extend_from_slice(&part);
+    }
+    let matches =
+        backup.len() as u64 == entry.size && sha256(&backup, backup.len()).ok()? == entry.hash;
+    matches.then_some(backup)
+}
+
+// Decode and insert a reassembled backup into its store, refusing expired or mismatched placements.
+fn insert(stores: &Stores<'_>, entry: &Entry, backup: &[u8], now: u64) -> Option<()> {
+    tracing::trace!("Putting a restored placement back into its store");
+    match entry.source {
+        Source::Messaging => {
+            let placement = messaging::store::decode_backup(backup)?;
+            let usable =
+                placement.record.id.0 == entry.placement && placement.record.expires_at > now;
+            usable.then_some(())?;
+            stores.messaging?.insert(&placement).ok()
+        }
+        Source::Hosted => {
+            let placement = hosted_publications::store::decode_backup(backup)?;
+            let usable =
+                placement.record.id.0 == entry.placement && placement.record.expires_at > now;
+            usable.then_some(())?;
+            stores.hosted?.insert(&placement, now).ok()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -644,6 +764,74 @@ mod tests {
         // Past its expiry the placement is no longer active: its entry and parts go.
         assert_eq!(w.sync(1024, 2000).released, 1);
         assert!(w.index.entries().is_empty() && w.book.list().is_empty());
+    }
+
+    // A lost placement keeps its protection and is restored exactly from local sealed parts, or from a holder's copy when a
+    // local part is damaged; a tampered copy, an expired entry and an existing record are never restored.
+    #[test]
+    fn lost_placements_are_restored_from_their_parts() {
+        let w = world();
+        let original = message(6, 3000, 1000);
+        w.store.insert(&original).unwrap();
+        w.sync(1024, 100);
+        let entry = w.index.entries().remove(0);
+        let empty = || {
+            Store::volatile(Limits {
+                placements: 8,
+                payload_bytes: 100_000,
+            })
+        };
+        // The server loses its store: a fresh one has no record, and the pass keeps the entry instead of releasing it.
+        let lost = World {
+            store: empty(),
+            ..w
+        };
+        assert_eq!(lost.sync(1024, 200).released, 0);
+        let restore_into = |store: &Store, fetch: &dyn Fn(&Item) -> Option<Vec<u8>>, now| {
+            let stores = Stores {
+                messaging: Some(store),
+                hosted: None,
+            };
+            restore(&lost.index, &lost.book, &lost.sealer, &stores, fetch, now)
+        };
+        let nothing = |_: &Item| None;
+        assert_eq!(
+            restore_into(&lost.store, &nothing, 200),
+            Restored {
+                restored: 1,
+                unavailable: 0
+            }
+        );
+        let back = lost.store.get(PlacementId([6; 32])).unwrap().unwrap();
+        assert_eq!(back.record, original.record);
+        assert_eq!(back.payload, original.payload);
+        // An existing record is never replaced, so a second pass restores nothing.
+        assert_eq!(
+            restore_into(&lost.store, &nothing, 201),
+            Restored::default()
+        );
+
+        // Damage one local part: a tampered holder copy is refused, the genuine holder copy restores it.
+        let damaged = entry.parts[0];
+        let good = lost.book.sealed(damaged).unwrap();
+        let item = lost.book.get(damaged).unwrap();
+        lost.book.remove(damaged).unwrap();
+        let mut corrupt = good.clone();
+        corrupt[OVERHEAD] ^= 1;
+        lost.book.add(item, &corrupt).unwrap();
+        let tampered = |_: &Item| Some(corrupt.clone());
+        assert_eq!(restore_into(&empty(), &tampered, 202).unavailable, 1);
+        let holder = |item: &Item| (item.id == damaged).then(|| good.clone());
+        let fresh = empty();
+        assert_eq!(restore_into(&fresh, &holder, 203).restored, 1);
+        assert_eq!(
+            fresh.get(PlacementId([6; 32])).unwrap().unwrap().payload,
+            original.payload
+        );
+        // Past the placement's expiry nothing is brought back.
+        let late = empty();
+        assert_eq!(restore_into(&late, &holder, 1000), Restored::default());
+        assert!(late.records().is_empty());
     }
 
     // A damaged index file is refused rather than silently emptied.

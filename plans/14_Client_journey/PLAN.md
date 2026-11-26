@@ -15,7 +15,7 @@ Roadmap milestone 17. Planned for review; no step is implemented.
 - [ ] **9.** Let outbound-only clients earn server credits across every installed family.
 - [x] **10.** Extract redundancy rules from Storage-specific replica records.
 - [x] **11.** Protect server-hosted content as sealed replica items.
-- [ ] **12.** Recover hosted content from client replicas after local loss.
+- [x] **12.** Recover hosted content from client replicas after local loss.
 - [ ] **13.** Exclude failed holders and expose the credit float that maintenance needs.
 - [ ] **14.** Add durable client catalogs for messages, publications and subscriptions.
 - [ ] **15.** Add commands to send messages to several servers.

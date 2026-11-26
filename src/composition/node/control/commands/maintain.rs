@@ -84,6 +84,17 @@ impl Handler {
             messaging: owners.messaging.store.as_deref(),
             hosted: owners.hosted.store.as_deref(),
         };
+        // Lost placements are rebuilt before the pass decides what ended, from local parts or a holder's paid copy.
+        let fetch =
+            |item: &crate::composition::node::replicas::book::Item| self.retrieve_part(item);
+        crate::composition::node::replicas::protect::restore(
+            &owners.protected,
+            &owners.replicas,
+            &sealer,
+            &stores,
+            &fetch,
+            now(),
+        );
         let synced = crate::composition::node::replicas::protect::sync(
             &owners.protected,
             &owners.replicas,
@@ -99,6 +110,36 @@ impl Handler {
                 "Updated the protection of hosted placements"
             );
         }
+    }
+
+    // A holder's sealed copy of one item, by paid retrieval over the holder's live connection; the first holder that answers
+    // with exactly the item's sealed size wins. Each retrieval is bounded by the policy's spending ceiling.
+    fn retrieve_part(
+        &self,
+        item: &crate::composition::node::replicas::book::Item,
+    ) -> Option<Vec<u8>> {
+        tracing::trace!("Retrieving a replica part from a holder");
+        let now = now();
+        for replica in item.replicas.iter().filter(|r| r.expires_at > now) {
+            let request = request(
+                "retrieve",
+                [
+                    ("lease", json!(hex(&replica.lease))),
+                    (
+                        "provider",
+                        json!(crate::modules::identity::text::format(replica.provider)),
+                    ),
+                    ("maximum", json!(self.owners.policy.redundancy.max_spend())),
+                ],
+            );
+            let data = self.peer_operation(&request).ok().and_then(|v| {
+                crate::composition::node::control::protocol::unhex(v["data"].as_str()?)
+            });
+            if let Some(bytes) = data.filter(|b| b.len() as u64 == item.sealed_size) {
+                return Some(bytes);
+            }
+        }
+        None
     }
 
     // Extend a replica's retention by the wanted retention and record the new expiry.

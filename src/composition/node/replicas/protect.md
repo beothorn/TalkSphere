@@ -31,3 +31,28 @@ content survives the loss of the server's own copy.
 The maintenance loop runs `sync` before each replica pass on a node with wanted Storage
 terms and a Messaging or hosted store. `node-ctl replicas` lists the protected
 placements after the hosted items.
+
+## Restore after local loss
+
+A placement whose store has **no record at all** while its entry is unexpired was lost
+(for example the family directory was deleted), not ended, so `sync` keeps its entry.
+
+`restore(index, book, sealer, stores, fetch, now)` rebuilds each lost placement and
+reports how many were restored and how many are still unavailable:
+
+- each part comes from its local sealed bytes when they open with the node data key and
+  match the part's size and SHA-256; otherwise from `fetch(item)`, which the node fills
+  with a paid retrieval from each unexpired holder in turn, bounded by the redundancy
+  spending ceiling;
+- the reassembled backup must match the entry's size and SHA-256 and decode under the
+  family store's rules, and the placement must be unexpired and still absent from its
+  store, so newer local state is never replaced and nothing expired comes back;
+- the restore charges and releases nothing itself (only the retrievals are paid).
+
+The maintenance pass runs `restore` before `sync`.
+
+**What must survive.** Recovery needs the replicas directory (the book, `protected.json`)
+and the data key `replica.key`. A server that loses its whole node root cannot rebuild
+hosted content from clients alone; back these up with the node identity. A placement
+removed after the last pass but before a loss can come back once, because its removal
+record was lost with the store; it still expires on schedule.
