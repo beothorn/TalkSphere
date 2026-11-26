@@ -8,7 +8,7 @@ Roadmap milestone 17. Planned for review; no step is implemented.
 - [x] **2.** Add bounded node configuration for each optional service family.
 - [x] **3.** Compose several families in one node registry and Board.
 - [x] **4.** Give owners the node's protected identity as signer and agreement holder.
-- [ ] **5.** Install the Messaging family in server and client nodes.
+- [x] **5.** Install the Messaging family in server and client nodes.
 - [ ] **6.** Install the Hosted Publications family in server and client nodes.
 - [ ] **7.** Install the publisher-served Page and feed families in reachable nodes.
 - [ ] **8.** Publish each node's identity encryption credential on its Board.

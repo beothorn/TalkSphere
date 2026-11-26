@@ -10,7 +10,7 @@ use super::{
     authority::NodeAuthority,
     catalog::FileCatalog,
     config::NodeConfig,
-    families::standards::Catalogues,
+    families::{self, config::Family, standards::Catalogues},
     layout::Layout,
     observation_store::FileObservations,
     offering::{self, Prepared},
@@ -38,6 +38,8 @@ pub const BUDGET: Budget = Budget {
     nodes: 4096,
     bytes: 65536,
 };
+/// Optional families this node can compose as providers.
+const COMPOSED: &[Family] = &[Family::Messaging];
 /// Upper bound for each owner call made during startup.
 const STARTUP_DEADLINE: Duration = Duration::from_secs(30);
 /// Authority lifetime budget for local grants, in bytes of control traffic.
@@ -72,6 +74,8 @@ pub struct Owners {
     pub ledger_authority: Arc<ledger::authority::Authority>,
     /// Requester lease catalog.
     pub catalog: Arc<FileCatalog>,
+    /// Messaging, with its provider when configured.
+    pub messaging: families::messaging::Installed,
     /// Whether a provider handler is installed (an offering is configured).
     pub provider: bool,
     /// Validated peer policy parameters read from `policy.json` (defaults when absent).
@@ -107,8 +111,13 @@ pub fn open(
     tracing::trace!("Opening node owners before admitting peer work");
     let local = authority.identity();
     config.validate().map_err(|e| e.to_string())?;
-    // A family section validates, but no family is composed yet: refuse rather than silently install nothing.
-    if let Some(section) = config.families.iter().next() {
+    // A family section validates, but only composed families can be provided: refuse the others rather than silently
+    // install nothing.
+    if let Some(section) = config
+        .families
+        .iter()
+        .find(|section| !COMPOSED.contains(&section.family))
+    {
         return Err(format!(
             "the {} family is configured but this node cannot provide it yet",
             section.family.section()
@@ -214,6 +223,23 @@ pub fn open(
         .map_err(stage("Storage registration"))?;
     let (ledger_authority, account, read, ledger_coordinate) =
         open_ledger(layout, &config, local, create, deadline)?;
+    let messaging = families::messaging::install(
+        config.families.get(Family::Messaging),
+        families::messaging::Inputs {
+            dir: &layout.family(Family::Messaging),
+            authority: authority.clone(),
+            account: account.clone(),
+            policy: &peer_policy,
+            catalogue: &catalogues.messaging,
+            requester: Arc::new(families::messaging::NoPlacements),
+            budget: BUDGET,
+        },
+        ledger_authority
+            .grant(local, ledger::authority::Action::Coordinate, GRANT_BYTES)
+            .map_err(stage("Ledger grant"))?,
+        &registry,
+        &sc,
+    )?;
     let policy = ledger::terms::Policy {
         requester_credits: true,
         third_party: config.credits.third_party,
@@ -256,6 +282,14 @@ pub fn open(
         )
         .map_err(stage("Storage recovery"))?;
     }
+    // Families resume unfinished provider work after the coordinator opened and before anything is published.
+    messaging.resume(
+        &runtime,
+        &services::contract::Context {
+            grant: &coordinate,
+            ..sc
+        },
+    )?;
     // The Board holds only derived publication state that every start republishes from the
     // configuration. A withdrawn offering (Storage, wanted Storage or any family) would make the old
     // snapshot unsupported without its provider handler, so drop it and let the new Board replace it.
@@ -332,6 +366,7 @@ pub fn open(
     Ok(Owners {
         local,
         authority,
+        messaging,
         provider: storage.is_some(),
         policy: peer_policy,
         params,
@@ -860,16 +895,27 @@ mod tests {
         assert!(open(&layout, bad, me(), true).is_err());
         assert!(!layout.storage().exists());
     }
-    // Optional families have no registered provider, so no peer proposal for them can be admitted;
-    // Storage is selectable as a provider only when an offering is configured.
+    // Without family sections no optional family has a provider, so no peer proposal for one can be admitted; Messaging's
+    // requester client is always installed. Storage is selectable as a provider only when an offering is configured.
     #[test]
     fn only_storage_is_installed() {
         let layout = root();
         let provider = open(&layout, NodeConfig::default(), me(), true).unwrap();
         assert!(provider.registry.select("cr2se.storage", 1, true).is_ok());
+        assert_eq!(
+            provider.registry.select("cr2se.messaging", 1, true).err(),
+            Some(services::Error::Unsupported)
+        );
+        assert!(
+            provider
+                .registry
+                .select("cr2se.messaging", 1, false)
+                .is_ok()
+        );
+        assert!(provider.messaging.provider.is_none());
+        assert!(!layout.family(Family::Messaging).exists());
         for family in [
             "cr2se.computation",
-            "cr2se.messaging",
             "cr2se.discovery",
             "cr2se.files",
             "cr2se.feeds",
@@ -903,6 +949,28 @@ mod tests {
             Some(services::Error::Unsupported)
         );
         assert!(requester.registry.select("cr2se.storage", 1, false).is_ok());
+    }
+    // A configured Messaging section installs the provider in its own directory, publishes its offering after recovery,
+    // and survives a reopen; withdrawing it later discards the stale Board but keeps the placement store.
+    #[test]
+    fn configured_messaging_is_provided_published_and_withdrawable() {
+        let layout = root();
+        let with = NodeConfig::parse(br#"{"version":1,"messaging":{}}"#).unwrap();
+        let owners = open(&layout, with.clone(), me(), true).unwrap();
+        assert!(owners.registry.select("cr2se.messaging", 1, true).is_ok());
+        assert!(owners.messaging.provider.is_some());
+        owners.publish().unwrap();
+        drop(owners);
+        let reopened = open(&layout, with, me(), false).unwrap();
+        reopened.publish().unwrap();
+        let board: serde_json::Value = serde_json::from_slice(&reopened.prepared.board).unwrap();
+        assert_eq!(board["providedServices"][1]["id"], "messaging-standard");
+        drop(reopened);
+        assert!(layout.family(Family::Messaging).join("placements").exists());
+        let without = open(&layout, NodeConfig::default(), me(), false).unwrap();
+        without.publish().unwrap();
+        assert!(without.messaging.provider.is_none());
+        assert!(layout.family(Family::Messaging).join("placements").exists());
     }
     // A missing owner directory stops startup naming that owner instead of continuing partially.
     #[test]

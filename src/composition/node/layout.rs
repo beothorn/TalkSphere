@@ -85,6 +85,11 @@ impl Layout {
         tracing::trace!("Reading the node replica key path");
         self.root.join("replica.key")
     }
+    /// Directory of one optional family's provider state (its placement store and journal), named after its section.
+    pub fn family(&self, family: super::families::config::Family) -> PathBuf {
+        tracing::trace!("Reading a family provider path");
+        self.root.join(family.section())
+    }
     /// Local control socket path.
     pub fn control(&self) -> PathBuf {
         tracing::trace!("Reading the node control socket path");
