@@ -16,3 +16,7 @@ pub mod codec;
 pub mod currency;
 
 pub mod keys;
+
+mod fields;
+
+pub mod request;

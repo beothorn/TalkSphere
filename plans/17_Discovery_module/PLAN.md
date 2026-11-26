@@ -25,7 +25,7 @@ The address-record vector was recomputed independently and matches.
 - [x] **4.** Encode, sign and verify address, share and trust records.
 - [x] **5.** Decide record currency, supersession and equivocation per record key.
 - [x] **6.** Compute discovery keys and order candidates by XOR distance.
-- [ ] **7.** Validate every operation's input and calculate its exact price.
+- [x] **7.** Validate every operation's input and calculate its exact price.
 - [ ] **8.** Persist index placements atomically and durably.
 - [ ] **9.** Maintain bounded current-record views over placements and the cache.
 - [ ] **10.** Answer exact lookups with complete tied groups and candidate indexers.
