@@ -119,7 +119,11 @@ pub(crate) mod tests {
     impl Vectors {
         /// Parse the copied upstream vector file.
         pub(crate) fn load() -> Self {
-            let text = include_str!("fixtures/vectors.md");
+            Self::parse(include_str!("fixtures/vectors.md"))
+        }
+
+        /// Parse a vector file of `== section` headings and `label: hexadecimal` lines.
+        pub(crate) fn parse(text: &str) -> Self {
             // Lines before the first `==` heading are the shared inputs (keys and identities).
             let mut sections: Vec<(String, Vec<(String, String)>)> =
                 vec![("inputs".to_string(), Vec::new())];

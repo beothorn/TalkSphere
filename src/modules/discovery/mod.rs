@@ -12,3 +12,5 @@ pub mod terms;
 pub mod standard;
 
 pub mod codec;
+
+pub mod currency;
