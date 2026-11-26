@@ -157,9 +157,12 @@ pages and feeds through TalkSphere servers over CR2SE only.
 These modules are optional in CR2SE's minimum profile and not yet required by
 TalkSphere. Implement each independently and register only complete capabilities.
 
-- [ ] **18. Discovery module.** Add signed records, paid atomic indexing, bounded
-  iterative lookup, cursors, retention checks and equivocation handling. Likely
-  needed by the messenger to find people; reassess after the client journey.
+- [ ] **18. [Discovery module](17_Discovery_module/PLAN.md).** Add signed records, paid atomic indexing, bounded
+  iterative lookup, cursors, retention checks and equivocation handling, so clients
+  can find servers they were not configured with. Planned in 24 steps against
+  [3219a71](https://github.com/beothorn/CR2SE/tree/3219a71753bd54a780e7b047e564bd7867ff3584);
+  four defects found while planning are reported as
+  [#17](https://github.com/beothorn/CR2SE/issues/17) to [#20](https://github.com/beothorn/CR2SE/issues/20).
 - [ ] **19. Public File Sharing module.** Add canonical manifests, signed
   catalogs, paid ranges, resumable multi-host retrieval, safe paths and
   piece/file verification; reuse Discovery record formats through contracts.

@@ -1,0 +1,251 @@
+# Discovery plan
+
+Roadmap milestone 18. This plan is proposed for review; no step is implemented yet.
+
+Use the pinned [Discovery specification](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/README.md),
+[input contract](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/inputs/README.md),
+[output contract](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/outputs/README.md),
+[pseudocode](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/pseudocode/README.md)
+and [DI acceptance cases](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/discovery/acceptanceTests/README.md),
+together with the [Peer Protocol check binding](https://github.com/beothorn/CR2SE/blob/3219a71753bd54a780e7b047e564bd7867ff3584/modules/peer-protocol/README.md#check-binding-and-retries).
+Planning found four defects in that revision, reported as
+[0012](../../CR2SE%20bugs/0012-discovery-identity-key-pseudocode.md) ([#17](https://github.com/beothorn/CR2SE/issues/17)),
+[0013](../../CR2SE%20bugs/0013-discovery-record-time-validation.md) ([#18](https://github.com/beothorn/CR2SE/issues/18)),
+[0014](../../CR2SE%20bugs/0014-discovery-candidate-deduplication.md) ([#19](https://github.com/beothorn/CR2SE/issues/19)) and
+[0015](../../CR2SE%20bugs/0015-discovery-absent-placement-report.md) ([#20](https://github.com/beothorn/CR2SE/issues/20)).
+The address-record vector was recomputed independently and matches.
+
+## Checklist
+
+- [ ] **1.** Settle the four reported Discovery defects upstream and pin the resulting revision.
+- [ ] **2.** Validate Discovery offerings, prices and advertised limits.
+- [ ] **3.** Encode and validate canonical network endpoints.
+- [ ] **4.** Encode, sign and verify address, share and trust records.
+- [ ] **5.** Decide record currency, supersession and equivocation per record key.
+- [ ] **6.** Compute discovery keys and order candidates by XOR distance.
+- [ ] **7.** Validate every operation's input and calculate its exact price.
+- [ ] **8.** Persist index placements atomically and durably.
+- [ ] **9.** Maintain bounded current-record views over placements and the cache.
+- [ ] **10.** Answer exact lookups with complete tied groups and candidate indexers.
+- [ ] **11.** Page identity and trust listings with exclusive cursors.
+- [ ] **12.** Provide the included retention check exactly once per placement.
+- [ ] **13.** Check lookup and listing results locally on the requester.
+- [ ] **14.** Serve paid Discovery operations through Services and Ledger.
+- [ ] **15.** Recover index batches and check allowances across coordination failures.
+- [ ] **16.** Bind Discovery invocations and retention checks to Peer Protocol.
+- [ ] **17.** Run bounded iterative lookups under explicit spending budgets.
+- [ ] **18.** Publish each node's own signed address record with persisted sequences.
+- [ ] **19.** Add Discovery to node configuration, the registry and the Board.
+- [ ] **20.** Feed authenticated observations and verified results into the cache.
+- [ ] **21.** Add `node-ctl` commands to index, look up, list and check.
+- [ ] **22.** Exercise Discovery between authenticated server and client processes.
+- [ ] **23.** Document the module and expose discoverable help.
+- [ ] **24.** Publish acceptance evidence and the Public File Sharing handoff.
+
+## Details
+
+Keep protocol code under `src/modules/discovery/`, organized by responsibility:
+`codec/` for endpoints and the three record kinds, `records/` for currency and
+supersession, `index/` for placements and current views, `service/` for the
+Services adapter, client and recovery, and `lookup/` for the requester-side
+iterative lookup. Composition goes in `src/composition/node/families/discovery.rs`.
+The codecs must work without an indexer (DI-16), because Public File Sharing
+reuses share records. Every implementation step includes unit tests for its
+happy paths and failure paths; integration boundaries also get cross-module tests.
+
+### 1. Settle the four reported Discovery defects upstream and pin the resulting revision
+
+Reports 0012 to 0014 are mechanical pseudocode corrections that change no wire
+value. Report 0015 needs a protocol decision: a distinct failure code for a
+placement lost before `storedUntil`, or an explicit statement that version 1
+cannot report one. The CR2SE owner decides; TalkSphere then records the fix
+revision, re-pins this plan and closes the reports. If upstream leaves #20 open,
+the [0015 workaround](../../CR2SE%20bugs/0015-discovery-absent-placement-report.md)
+applies and is listed as a known limit in step 24.
+
+### 2. Validate Discovery offerings, prices and advertised limits
+
+Recognize `cr2se.discovery` version 1 with pricing model `cr2se.discovery.v1`,
+the `cr2se.identity` precondition, all seven positive prices and all nine `info`
+limits in their stated ranges, and no Board fixed `price`. Reject an offering
+with any field missing or out of range before spending. Add the complete
+required service definition (section 24) to the standards catalogue so
+`service.get` serves it. Test with the DI fixture terms.
+
+### 3. Encode and validate canonical network endpoints
+
+Encode IPv4, IPv6 and DNS endpoints with ports 1 to 65535; validate DNS label
+and name lengths, lowercase letters, digits and hyphen placement; and require
+strictly ascending unsigned order of the complete canonical bytes. Parse without
+trusting counts or lengths. Cover every DI-02 rejection, including unknown
+address kinds and trailing bytes.
+
+### 4. Encode, sign and verify address, share and trust records
+
+Build the exact domain-separated signing bytes for each record kind, sign with
+an identity's signing capability, derive the record ID as SHA-256 of the signing
+bytes, and verify by deriving the CR2SE ID from the public key before checking
+the signature. Match the pinned address vector (DI-01) and add independently
+computed share and trust fixtures. Reject the DI-03 cases, including the share
+boolean `2`, a score above one billion and `issuedAt >= expiresAt` (report 0013).
+Accept trust scores 0 and 1000000000.
+
+### 5. Decide record currency, supersession and equivocation per record key
+
+Implement section 8 currency with overflow-checked skew and lifetime arithmetic
+(DI-04). For each record key (identity; host and share; evaluator and subject),
+select the greatest `(sequence, issuedAt)`, keep every tied record with a
+different record ID ordered by record ID, and treat a latest negative share
+record as a withdrawal (DI-07, DI-08). Expired bytes may be kept as history but
+are never current.
+
+### 6. Compute discovery keys and order candidates by XOR distance
+
+Use the raw identity ID as the identity key (report 0012) and the two specified
+hashed keys for shares and trust. Compare 256-bit big-endian XOR distances.
+Order candidate entries by distance, then record ID, keeping an identity's tied
+address records together (report 0014). Cover DI-10 with fixed key and distance
+pairs.
+
+### 7. Validate every operation's input and calculate its exact price
+
+Parse the six operations with exactly their own known fields, rejecting fields
+that belong to another operation and partial `listTrust` cursors. Check limits
+against the offering. Compute `indexBasePrice + R × indexRecordPrice` with
+overflow checks; every other operation has its fixed price regardless of result
+size. No invalid input is charged (DI-05 price 8, DI-12 partial cursors).
+
+### 8. Persist index placements atomically and durably
+
+Validate every record of a batch, its count, byte sum and unique record IDs, and
+compute each `storedUntil` before writing anything. Write all placements, each
+with a random 32-byte `indexId`, the exact bytes, requester, `acceptedAt`,
+`storedUntil`, terms and one available check allowance, in one durable commit,
+or none. Repeated indexing of the same bytes creates a separate placement.
+Inject write failures and restart (DI-05, DI-06).
+
+### 9. Maintain bounded current-record views over placements and the cache
+
+Derive the lookup views (address by identity, share by share ID, trust by
+subject and by evaluator) from placements and the uncommitted cache. A newer
+record supersedes an older one for lookup without ending the older placement
+(DI-06). Bound records per signer, per key and per requester so one identity
+cannot evict others through cheap volume; the cache may be evicted, placements
+may not before `storedUntil`.
+
+### 10. Answer exact lookups with complete tied groups and candidate indexers
+
+Implement `resolveIdentity`, `locateShare` and `findTrust` with the ordering of
+sections 14 to 16: complete tied groups only, rejection before acceptance when
+the first group exceeds `recordLimit`, and candidate indexers that currently
+advertise a compatible Discovery offering. Map the result-limit rejection to
+`resource_limit`. Cover DI-07, DI-08 and DI-09, including the paid empty answer.
+
+### 11. Page identity and trust listings with exclusive cursors
+
+Build the known-identity set from current records, candidate entries and local
+connection observations, ordered by unsigned bytes; page it with an exclusive
+cursor and the immediate `more` rule. Page current trust records by
+`(evaluatorId, subjectId, recordId)` so tied records can span pages, without
+filtering by score. Cover DI-11 and DI-12.
+
+### 12. Provide the included retention check exactly once per placement
+
+On the provider, accept a zero-price check only from the placement's owner,
+with the matching record ID, before `storedUntil` and with the allowance
+available; return the exact bytes, and consume the allowance only after
+complete evidence was sent. On the requester, compare bytes and record ID within
+`checkResponseSeconds`. Until #20 is settled, every refusal is `inconclusive`.
+Cover DI-13.
+
+### 13. Check lookup and listing results locally on the requester
+
+Validate a complete response against the original request and the selected
+terms: record kind, key, signatures, currency, ordering, complete groups,
+cursor and limits, and internally valid candidate entries. Return `pass`,
+`fail` or `inconclusive`, and never alter Ledger trust from returned trust
+records (DI-09, DI-14).
+
+### 14. Serve paid Discovery operations through Services and Ledger
+
+Register a Services handler that agrees issuer and exact price before execution,
+reserves and commits through Ledger, and applies nonzero-trust and credit rules
+before acceptance (section 21). Pre-acceptance refusals are uncharged. Add a
+requester client with an explicit maximum price per call, following the Hosted
+Publications service client.
+
+### 15. Recover index batches and check allowances across coordination failures
+
+Join Services' SV-09 local recovery so a crash or lost acknowledgement never
+leaves a partial batch, a charge without placements, or a doubly consumed
+allowance (DI-16). Inject faults at each commit point, as the Messaging and
+Hosted Publications crash tests do.
+
+### 16. Bind Discovery invocations and retention checks to Peer Protocol
+
+Carry the six operations as invoke-mode exchanges and the retention check as
+`mode:"check"` with evidence `indexId`, `recordId` and `record`. A lost reply
+after acceptance is outcome unknown and is never retried automatically. Test
+over authenticated in-process connections, including malformed and truncated
+responses.
+
+### 17. Run bounded iterative lookups under explicit spending budgets
+
+Start from configured contacts and remembered indexers, order the frontier by
+XOR distance, query the closest unqueried candidate with a separately authorized
+maximum price, verify the answer locally, and add new candidates. Stop on enough
+verified evidence, an empty frontier, or the query, time, byte or credit budget.
+Deduplicate identities, cap the frontier and referrals per source, and authenticate
+every referred identity on connection (DI-15).
+
+### 18. Publish each node's own signed address record with persisted sequences
+
+Sign the node's address record from its configured listen endpoints, persisting
+the greatest published `(sequence, issuedAt)` before release so a restart never
+reuses or lowers it. Republish before expiration and index it at chosen
+indexers under the policy's spending limits. Outbound-only clients publish no
+address record. Publishing trust records stays off by default; when enabled,
+convert Ledger millionths to Discovery billionths exactly.
+
+### 19. Add Discovery to node configuration, the registry and the Board
+
+Add a `discovery` section to `node.json`; `{}` gives profile defaults for prices
+and limits. Install the provider only when the section exists, advertise only
+what works, and keep minimum-profile nodes without Discovery unchanged (DI-16).
+Validate the section with exact error messages.
+
+### 20. Feed authenticated observations and verified results into the cache
+
+Record authenticated connection observations as local metadata for
+`listIdentities`, and add verified records from paid answers to the cache under
+the step 9 bounds. Never export an observation as proof and never record
+unauthenticated input as a fact. Log only bounded, sanitized peer fields.
+
+### 21. Add `node-ctl` commands to index, look up, list and check
+
+Add `discovery-index`, `discovery-resolve`, `discovery-locate`, `discovery-trust`,
+`discovery-identities`, `discovery-trust-list`, `discovery-check` and
+`discovery-lookup`, each bounded by the quoted price and `--max-spend`, with
+unknown outcomes journaled. Clients use these to find servers they were not
+configured with. Add detailed help for every command and option.
+
+### 22. Exercise Discovery between authenticated server and client processes
+
+With three servers and two outbound-only clients: servers index their address
+records at each other; a client configured with one server resolves and then
+connects to a second; an equivocating signer is exposed; a record is withdrawn;
+a server restarts and passes its retention check; and refusals cost nothing.
+Check at trace level that logs hold no secrets.
+
+### 23. Document the module and expose discoverable help
+
+Write the module README (purpose, status, callers, dependencies, boundaries,
+upstream links, build, run and test from the root), companion `.md` files for
+every public contract, the root README, and a `talksphere help discovery` topic.
+Add the walkthrough to the operator documentation.
+
+### 24. Publish acceptance evidence and the Public File Sharing handoff
+
+Map DI-01 to DI-16 to tests and commands, report measured coverage, list known
+limits (including #20 if open), and hand off the share-record codec and
+`locateShare` to milestone 19. Mark roadmap milestone 18 complete only then.
