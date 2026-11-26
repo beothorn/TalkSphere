@@ -23,8 +23,8 @@ The address-record vector was recomputed independently and matches.
 - [x] **2.** Validate Discovery offerings, prices and advertised limits.
 - [x] **3.** Encode and validate canonical network endpoints.
 - [x] **4.** Encode, sign and verify address, share and trust records.
-- [ ] **5.** Decide record currency, supersession and equivocation per record key.
-- [ ] **6.** Compute discovery keys and order candidates by XOR distance.
+- [x] **5.** Decide record currency, supersession and equivocation per record key.
+- [x] **6.** Compute discovery keys and order candidates by XOR distance.
 - [ ] **7.** Validate every operation's input and calculate its exact price.
 - [ ] **8.** Persist index placements atomically and durably.
 - [ ] **9.** Maintain bounded current-record views over placements and the cache.
