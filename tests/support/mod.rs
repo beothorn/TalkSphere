@@ -151,6 +151,12 @@ impl Node {
             });
         self.port = address.rsplit(':').next().unwrap().parse().unwrap();
         self.child = Some(child);
+        // The node reports ready before its control socket exists; wait for the socket so the first command never races it.
+        let socket = self.root.join("control.sock");
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while !socket.exists() && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     // Contact text for this node at the given port (the real one unless a proxy is used).

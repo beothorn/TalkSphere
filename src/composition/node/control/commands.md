@@ -44,6 +44,8 @@ part item IDs, backup size, expiry). The node never acquires holder credits by i
   (the server's key comes from its verified Board credential), decrypts, and returns the plaintext as `data` only for a message
   not read before; the control client writes it to a new owner-only file. A read message is never paid for again. Reading costs
   a second discovery to obtain the payload hash the recovery request signs.
+- A removal's release credits, issued in the server's Ledger, are mirrored once in this node's record of what it holds from
+  that server (a crash between the two leaves the operator to reconcile with `own`).
 - `message-status`, `message-renew {seconds}` and `message-remove {minimumRelease}` act on a sent placement named by
   `placement` and `provider`, updating the catalog from the validated result. `messages` lists the catalog without contacting
   anyone.

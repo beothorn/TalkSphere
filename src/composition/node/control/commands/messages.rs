@@ -554,10 +554,35 @@ impl Handler {
                 |p| p.ended = true,
             )
             .map_err(|_| unavailable("the client placement catalog"))?;
+        self.receive_release(server.expected_id, removed.release_credits)?;
         Ok(json!({
             "placementId": hex(&placement.placement), "removed": removed.removed,
             "releaseCredits": removed.release_credits, "price": removed.price,
         }))
+    }
+
+    // Mirror release credits the server issued to this node in the local record of what it holds from that issuer. The removal
+    // committed once and a repeated removal is refused, so this runs once per removal; a crash before it leaves the operator to
+    // reconcile with `own`.
+    pub(super) fn receive_release(
+        &self,
+        issuer: crate::modules::identity::api::IdentityId,
+        credits: u64,
+    ) -> Result<(), ControlError> {
+        tracing::trace!("Recording received release credits");
+        if credits == 0 {
+            return Ok(());
+        }
+        use crate::modules::ledger::authority::Action;
+        let held = self
+            .with_ledger(Action::Read, |c| self.owners.account.view(c, issuer))?
+            .owned;
+        let total = held.checked_add(credits).ok_or_else(|| {
+            ControlError::new(Code::Limit, "the release would overflow the held balance")
+        })?;
+        self.with_ledger(Action::Administer, |c| {
+            self.owners.account.set_owned(c, issuer, total)
+        })
     }
 
     // Every message placement in the catalog and every received message, without contacting anyone.

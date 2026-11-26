@@ -335,3 +335,304 @@ fn earned_credits_buy_messaging_and_hosted_content_is_protected() {
     bob.ctl(&["fulfil", "--contact", &server.id]).unwrap();
     assert_eq!(number(&balance(&bob, &server), "owned"), 100);
 }
+
+// Wanted terms and redundancy for the journey servers: each contribution earns 200 credits, one replica is the target, and an early
+// removal releases half of what the placement was paid.
+const SERVER_POLICY: &str = r#"{"version":1,"quota":{"requestsPerMinute":2000},
+    "credit":{"releasePercent":50,"wanted":{"creditsPerObject":200,"maximumObjectBytes":4096,"retentionSeconds":600}},
+    "redundancy":{"target":1,"checkSeconds":60,"renewBeforeSeconds":60,"maxSpend":1000,"retrySeconds":1},
+    "trust":{"contribution":200000,"ceiling":600000}}"#;
+
+// Owned credits of `node` at `issuer`.
+fn owned(node: &Node, issuer: &Node) -> u64 {
+    number(&balance(node, issuer), "owned")
+}
+
+// The whole journey over two servers and three outbound-only clients, each a separate process: clients earn each server's credits
+// by holding its data, publish a profile page and a feed post at both servers, read each other's, and exchange an encrypted
+// message while the recipient is offline; the sender sees the receipt, removes the unneeded replica for release credits, and each
+// server keeps the content it hosts as replica items. Every balance change is checked against the quoted price.
+#[test]
+fn the_journey_across_two_servers_and_several_clients() {
+    let dir = Dir::new("journey-full");
+    let mut s1 = Node::init(&dir.0, "s1", Some(SERVER));
+    let mut s2 = Node::init(&dir.0, "s2", Some(SERVER));
+    let mut alice = Node::init(&dir.0, "alice", Some(CLIENT));
+    let mut bob = Node::init(&dir.0, "bob", Some(CLIENT));
+    let mut carol = Node::init(&dir.0, "carol", Some(CLIENT));
+    let (p1, p2) = (free_port(), free_port());
+    for (server, port) in [(&mut s1, p1), (&mut s2, p2)] {
+        server.set_policy(SERVER_POLICY);
+        server.start(Some(port));
+    }
+    let (c1, c2) = (s1.contact(p1), s2.contact(p2));
+    let via = format!("{},{}", s1.id, s2.id);
+    for client in [&mut alice, &mut bob, &mut carol] {
+        client.start_args(None, &["--contact", &c1, "--contact", &c2]);
+        for server in [&s1.id, &s2.id] {
+            client
+                .ctl(&["trust", "--peer", server, "--millionths", "1"])
+                .unwrap();
+        }
+    }
+    let servers = [&s1, &s2];
+    for server in servers {
+        eventually(
+            "the clients never connected",
+            Duration::from_secs(20),
+            || number(&server.ctl(&["status"]).unwrap(), "connections") == 3,
+        );
+    }
+    // Every client earns 200 credits at each server by holding one of its objects; nothing is granted.
+    for (s, server) in servers.into_iter().enumerate() {
+        for (c, client) in [&alice, &bob, &carol].into_iter().enumerate() {
+            let object = dir.0.join(format!("object-{s}-{c}"));
+            std::fs::write(&object, format!("server {s} data for client {c}")).unwrap();
+            server
+                .ctl(&["wanted-add", "--file", object.to_str().unwrap()])
+                .unwrap();
+            client.ctl(&["fulfil", "--contact", &server.id]).unwrap();
+            assert_eq!(owned(client, server), 200);
+        }
+    }
+    // Alice publishes her profile page and a post at both servers; each host's charge comes out of her earned credits there.
+    let site = dir.0.join("site");
+    std::fs::create_dir_all(&site).unwrap();
+    std::fs::write(site.join("index.html"), b"<h1>Alice</h1>").unwrap();
+    let published = alice
+        .ctl(&[
+            "page-publish",
+            "--dir",
+            site.to_str().unwrap(),
+            "--via",
+            &via,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            "100",
+        ])
+        .unwrap();
+    let posted = alice
+        .ctl(&[
+            "feed-post",
+            "--body",
+            "hello everyone",
+            "--via",
+            &via,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            "100",
+        ])
+        .unwrap();
+    for (s, server) in servers.into_iter().enumerate() {
+        let spent = number(&published["hosts"][s], "price") + number(&posted["hosts"][s], "price");
+        assert_eq!(owned(&alice, server), 200 - spent, "{published} {posted}");
+    }
+    // Carol reads Alice's page and feed from both servers.
+    let carol_page = dir.0.join("carol-page");
+    let page = carol
+        .ctl(&[
+            "page-get",
+            "--publisher",
+            &alice.id,
+            "--via",
+            &via,
+            "--output",
+            carol_page.to_str().unwrap(),
+            "--max-spend",
+            "100",
+        ])
+        .unwrap();
+    assert_eq!(page["complete"], true, "{page}");
+    assert_eq!(
+        std::fs::read(carol_page.join("index.html")).unwrap(),
+        b"<h1>Alice</h1>"
+    );
+    carol
+        .ctl(&["feed-follow", "--publisher", &alice.id, "--hosts", &via])
+        .unwrap();
+    let feed = carol.ctl(&["feed-read", "--max-spend", "100"]).unwrap();
+    assert_eq!(feed["posts"].as_array().unwrap().len(), 1, "{feed}");
+    assert_eq!(feed["posts"][0]["body"], "hello everyone");
+    // Bob shares his credential and goes offline; Alice's message waits for him at both servers.
+    let credential = dir.0.join("bob.credential");
+    std::fs::write(&credential, bob.ctl(&["credential"]).unwrap().to_string()).unwrap();
+    bob.stop();
+    let note = dir.0.join("note");
+    // Large enough that its placement is paid more than a credit or two, so half of it is a positive release.
+    let body: Vec<u8> = b"see you tomorrow "
+        .iter()
+        .cycle()
+        .take(8000)
+        .copied()
+        .collect();
+    std::fs::write(&note, &body).unwrap();
+    let before: Vec<u64> = servers.iter().map(|s| owned(&alice, s)).collect();
+    let sent = alice
+        .ctl(&[
+            "message-send",
+            "--to",
+            &bob.id,
+            "--credential",
+            credential.to_str().unwrap(),
+            "--file",
+            note.to_str().unwrap(),
+            "--via",
+            &via,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            "100",
+        ])
+        .unwrap();
+    let message = text(&sent, "messageId");
+    for (s, server) in servers.into_iter().enumerate() {
+        assert_eq!(
+            owned(&alice, server),
+            before[s] - number(&sent["servers"][s], "price"),
+            "{sent}"
+        );
+    }
+    // Each server protects what it hosts (the message and Alice's publications) as replica items.
+    for server in servers {
+        eventually(
+            "hosted content was never protected",
+            Duration::from_secs(20),
+            || {
+                let protected = server.ctl(&["replicas"]).unwrap()["protected"].clone();
+                let sources: Vec<&str> = protected
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(|e| e["source"].as_str())
+                    .collect();
+                sources.contains(&"messaging") && sources.contains(&"hostedPublications")
+            },
+        );
+    }
+    // Bob comes back, discovers both replicas, and reads the message once; the second replica is never paid for.
+    bob.start_args(None, &["--contact", &c1, "--contact", &c2]);
+    for server in servers {
+        eventually("bob never reconnected", Duration::from_secs(20), || {
+            server.ctl(&["status"]).unwrap()["connectedPeers"]
+                .as_array()
+                .is_some_and(|p| p.iter().any(|id| id == bob.id.as_str()))
+        });
+    }
+    let inbox = bob
+        .ctl(&["message-inbox", "--via", &via, "--max-spend", "10"])
+        .unwrap();
+    assert_eq!(inbox["messages"].as_array().unwrap().len(), 2, "{inbox}");
+    let read_file = dir.0.join("note.read");
+    let read = bob
+        .ctl(&[
+            "message-read",
+            "--message",
+            &message,
+            "--output",
+            read_file.to_str().unwrap(),
+            "--max-spend",
+            "100",
+        ])
+        .unwrap();
+    assert_eq!(std::fs::read(&read_file).unwrap(), body);
+    let reader_server = text(&read, "server");
+    let paid: u64 = servers.iter().map(|s| owned(&bob, s)).sum();
+    let again = dir.0.join("again");
+    assert!(
+        bob.ctl(&[
+            "message-read",
+            "--message",
+            &message,
+            "--output",
+            again.to_str().unwrap(),
+            "--max-spend",
+            "100"
+        ])
+        .is_err()
+    );
+    assert_eq!(servers.iter().map(|s| owned(&bob, s)).sum::<u64>(), paid);
+    // Alice sees the receipt where Bob read it and removes the other, unneeded copy for release credits, issued exactly once.
+    for (s, server) in servers.into_iter().enumerate() {
+        let placement = text(&sent["servers"][s], "placementId");
+        let status = alice
+            .ctl(&[
+                "message-status",
+                "--placement",
+                &placement,
+                "--provider",
+                &server.id,
+                "--max-spend",
+                "10",
+            ])
+            .unwrap();
+        if server.id == reader_server {
+            assert_eq!(status["state"], "recovered");
+            continue;
+        }
+        assert_eq!(status["state"], "pending");
+        let before = owned(&alice, server);
+        let removed = alice
+            .ctl(&[
+                "message-remove",
+                "--placement",
+                &placement,
+                "--provider",
+                &server.id,
+                "--max-spend",
+                "10",
+            ])
+            .unwrap();
+        assert_eq!(removed["removed"], true);
+        let (price, release) = (
+            number(&removed, "price"),
+            number(&removed, "releaseCredits"),
+        );
+        assert!(release > 0, "{removed}");
+        assert_eq!(owned(&alice, server), before - price + release);
+        assert!(
+            alice
+                .ctl(&[
+                    "message-remove",
+                    "--placement",
+                    &placement,
+                    "--provider",
+                    &server.id,
+                    "--max-spend",
+                    "10"
+                ])
+                .is_err()
+        );
+        assert_eq!(owned(&alice, server), before - price + release);
+    }
+    // The servers' protected items (Alice's page and post) reach a contributing client, which earns again; once its result is
+    // confirmed, a hosted item meets the target of one with exactly one confirmed copy. The read and removed message is no
+    // longer protected.
+    for server in servers {
+        let earned = owned(&carol, server);
+        carol.ctl(&["fulfil", "--contact", &server.id]).unwrap();
+        assert_eq!(owned(&carol, server), earned + 200);
+        eventually(
+            "no hosted item reached its target",
+            Duration::from_secs(20),
+            || {
+                let replicas = server.ctl(&["replicas"]).unwrap();
+                replicas["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|i| i["targetMet"] == true && i["confirmed"] == 1)
+            },
+        );
+        let protected = server.ctl(&["replicas"]).unwrap()["protected"].clone();
+        assert!(
+            protected
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|e| e["source"] == "hostedPublications"),
+            "{protected}"
+        );
+    }
+}
