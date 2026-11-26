@@ -7,6 +7,7 @@
 //! happens only after every owner has recovered.
 use super::{
     adapters::{NativeClock, SystemCrypto},
+    authority::NodeAuthority,
     catalog::FileCatalog,
     config::NodeConfig,
     families::standards::Catalogues,
@@ -53,6 +54,8 @@ pub type Account = ledger::state::Ledger<ledger::linux::FileStore>;
 pub struct Owners {
     /// Public identity of this node.
     pub local: IdentityId,
+    /// The node's signing and agreement authority, shared with every family that signs or decrypts.
+    pub authority: Arc<dyn NodeAuthority>,
     /// Validated policy this node was opened with.
     pub config: NodeConfig,
     /// Peer Protocol endpoint for provider handling and requester plans.
@@ -90,17 +93,19 @@ pub struct Owners {
     prepared: Prepared,
 }
 
-/// Open the owners of an existing node, or create fresh ones when `create` is set.
+/// Open the owners of an existing node, or create fresh ones when `create` is set. `authority` is
+/// the node's protected identity; the node's public identity is the one it signs as.
 /// Storage participants recover before this returns; nothing is published yet.
 /// # Errors
 /// Any owner that fails to open or recover stops startup with a message naming the stage.
 pub fn open(
     layout: &Layout,
     config: NodeConfig,
-    local: IdentityId,
+    authority: Arc<dyn NodeAuthority>,
     create: bool,
 ) -> Result<Owners, String> {
     tracing::trace!("Opening node owners before admitting peer work");
+    let local = authority.identity();
     config.validate().map_err(|e| e.to_string())?;
     // A family section validates, but no family is composed yet: refuse rather than silently install nothing.
     if let Some(section) = config.families.iter().next() {
@@ -326,6 +331,7 @@ pub fn open(
     .map_err(stage("Peer Protocol endpoint"))?;
     Ok(Owners {
         local,
+        authority,
         provider: storage.is_some(),
         policy: peer_policy,
         params,
@@ -738,6 +744,10 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
     const ME: IdentityId = IdentityId([1; 32]);
+    // A test authority for ME that never signs; these tests do not sign.
+    fn me() -> Arc<dyn NodeAuthority> {
+        Arc::new(crate::composition::node::authority::Unsigned(ME))
+    }
     // Allocate a fresh private node root for one test.
     fn root() -> Layout {
         use std::os::unix::fs::DirBuilderExt;
@@ -755,10 +765,10 @@ mod tests {
     #[test]
     fn create_reopen_and_publish_after_recovery() {
         let layout = root();
-        let created = open(&layout, NodeConfig::default(), ME, true).unwrap();
+        let created = open(&layout, NodeConfig::default(), me(), true).unwrap();
         assert!(created.provider);
         drop(created);
-        let reopened = open(&layout, NodeConfig::default(), ME, false).unwrap();
+        let reopened = open(&layout, NodeConfig::default(), me(), false).unwrap();
         reopened.publish().unwrap();
         reopened.publish().unwrap();
     }
@@ -767,26 +777,26 @@ mod tests {
     fn requester_only_node_has_no_provider() {
         let layout = root();
         let config = NodeConfig::parse(br#"{"version":1,"offering":null}"#).unwrap();
-        let owners = open(&layout, config.clone(), ME, true).unwrap();
+        let owners = open(&layout, config.clone(), me(), true).unwrap();
         assert!(!owners.provider);
         owners.publish().unwrap();
         drop(owners);
-        let again = open(&layout, config, ME, false).unwrap();
+        let again = open(&layout, config, me(), false).unwrap();
         assert!(!again.provider);
     }
     // Changed terms and a later withdrawal across restart are accepted and republished.
     #[test]
     fn changed_and_withdrawn_terms_survive_restart() {
         let layout = root();
-        drop(open(&layout, NodeConfig::default(), ME, true).unwrap());
+        drop(open(&layout, NodeConfig::default(), me(), true).unwrap());
         let mut changed = NodeConfig::default();
         changed.offering.as_mut().unwrap().check_price = 9;
-        open(&layout, changed, ME, false)
+        open(&layout, changed, me(), false)
             .unwrap()
             .publish()
             .unwrap();
         let withdrawn = NodeConfig::parse(br#"{"version":1,"offering":null}"#).unwrap();
-        open(&layout, withdrawn, ME, false)
+        open(&layout, withdrawn, me(), false)
             .unwrap()
             .publish()
             .unwrap();
@@ -795,18 +805,18 @@ mod tests {
     #[test]
     fn missing_and_existing_state_fail_explicitly() {
         let layout = root();
-        let error = open(&layout, NodeConfig::default(), ME, false)
+        let error = open(&layout, NodeConfig::default(), me(), false)
             .err()
             .unwrap();
         assert!(error.contains("failed"), "{error}");
-        drop(open(&layout, NodeConfig::default(), ME, true).unwrap());
-        assert!(open(&layout, NodeConfig::default(), ME, true).is_err());
+        drop(open(&layout, NodeConfig::default(), me(), true).unwrap());
+        assert!(open(&layout, NodeConfig::default(), me(), true).is_err());
     }
     // A stored Board is stale exactly when it names an offering the configuration no longer publishes.
     #[test]
     fn a_stored_board_is_stale_only_when_an_offering_is_withdrawn() {
         let layout = root();
-        let owners = open(&layout, NodeConfig::default(), ME, true).unwrap();
+        let owners = open(&layout, NodeConfig::default(), me(), true).unwrap();
         owners.publish().unwrap();
         drop(owners);
         let catalogues = Catalogues::new().unwrap();
@@ -837,7 +847,7 @@ mod tests {
     fn uncomposed_families_stop_startup() {
         let layout = root();
         let config = NodeConfig::parse(br#"{"version":1,"feeds":{}}"#).unwrap();
-        let error = open(&layout, config, ME, true).err().unwrap();
+        let error = open(&layout, config, me(), true).err().unwrap();
         assert!(error.contains("feeds"), "{error}");
         assert!(!layout.services().exists());
     }
@@ -847,7 +857,7 @@ mod tests {
         let layout = root();
         let mut bad = NodeConfig::default();
         bad.offering.as_mut().unwrap().pricing = serde_json::Value::Null;
-        assert!(open(&layout, bad, ME, true).is_err());
+        assert!(open(&layout, bad, me(), true).is_err());
         assert!(!layout.storage().exists());
     }
     // Optional families have no registered provider, so no peer proposal for them can be admitted;
@@ -855,7 +865,7 @@ mod tests {
     #[test]
     fn only_storage_is_installed() {
         let layout = root();
-        let provider = open(&layout, NodeConfig::default(), ME, true).unwrap();
+        let provider = open(&layout, NodeConfig::default(), me(), true).unwrap();
         assert!(provider.registry.select("cr2se.storage", 1, true).is_ok());
         for family in [
             "cr2se.computation",
@@ -884,7 +894,7 @@ mod tests {
         let requester = open(
             &only,
             NodeConfig::parse(br#"{"version":1,"offering":null}"#).unwrap(),
-            ME,
+            me(),
             true,
         )
         .unwrap();
@@ -898,9 +908,9 @@ mod tests {
     #[test]
     fn a_missing_owner_stops_startup() {
         let layout = root();
-        drop(open(&layout, NodeConfig::default(), ME, true).unwrap());
+        drop(open(&layout, NodeConfig::default(), me(), true).unwrap());
         std::fs::remove_dir_all(layout.ledger()).unwrap();
-        let error = open(&layout, NodeConfig::default(), ME, false)
+        let error = open(&layout, NodeConfig::default(), me(), false)
             .err()
             .unwrap();
         assert!(error.contains("Ledger"), "{error}");
@@ -909,8 +919,8 @@ mod tests {
     #[test]
     fn owners_are_exclusive() {
         let layout = root();
-        let first = open(&layout, NodeConfig::default(), ME, true).unwrap();
-        assert!(open(&layout, NodeConfig::default(), ME, false).is_err());
+        let first = open(&layout, NodeConfig::default(), me(), true).unwrap();
+        assert!(open(&layout, NodeConfig::default(), me(), false).is_err());
         drop(first);
     }
 }

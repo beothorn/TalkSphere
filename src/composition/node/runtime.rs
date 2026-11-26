@@ -83,7 +83,11 @@ pub fn run<G>(
     let credentials =
         credentials::load(&server, false).map_err(|e| format!("identity failed: {e:?}"))?;
     let local = IdentityId(credentials.local_id.0);
-    let owners = Arc::new(owners::open(layout, config, local, false)?);
+    let authority = super::authority::from_credentials(&credentials);
+    let owners = Arc::new(owners::open(layout, config, authority, false)?);
+    if owners.local != local {
+        return Err("the node identity does not match its credentials".into());
+    }
     owners.publish()?;
     let contacts: Vec<(IdentityId, std::net::SocketAddr)> = server
         .options()

@@ -564,7 +564,15 @@ mod tests {
             .create(&root)
             .unwrap();
         let layout = Layout::new(&root);
-        let owners = Arc::new(owners::open(&layout, NodeConfig::default(), ME, true).unwrap());
+        let owners = Arc::new(
+            owners::open(
+                &layout,
+                NodeConfig::default(),
+                Arc::new(crate::composition::node::authority::Unsigned(ME)),
+                true,
+            )
+            .unwrap(),
+        );
         let signal = Signal::default();
         let (link, _commands) = Link::new(signal.clone());
         Handler::new(

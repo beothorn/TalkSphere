@@ -22,7 +22,9 @@ composed yet stops startup by name.
 `Owners::publish` publishes the configured Board and every definition (or an empty Board) after
 `open` succeeded; it may be repeated and replaces the previous publication.
 
-The result exposes the local identity, validated policy, Peer Protocol endpoint, Services
+`open` takes the node's [authority](authority.md); the node's identity is the one it signs as.
+
+The result exposes the local identity, the node authority, validated policy, Peer Protocol endpoint, Services
 registry/runtime/authority, Ledger and its authority, and the requester lease catalog. The
 Storage value budget is fixed (depth 12, 4096 nodes, 65536 bytes), which bounds objects to
 16384 bytes in this profile.

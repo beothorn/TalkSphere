@@ -45,7 +45,8 @@ pub fn initialize(root: &Path, config_document: Option<&[u8]>) -> Result<Identit
             .map_err(|_| "configuration could not be encoded")?,
     )?;
     write_private(&layout.public_id(), text::format(local).as_bytes())?;
-    drop(owners::open(&layout, config, local, true)?);
+    let authority = super::authority::load(&layout.identity())?;
+    drop(owners::open(&layout, config, authority, true)?);
     tracing::info!("Node initialized");
     Ok(local)
 }
