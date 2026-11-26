@@ -99,6 +99,11 @@ impl Node {
         self.start_full(port, None, extra);
     }
 
+    // Start serving with a RUST_LOG filter and extra `serve` arguments.
+    pub fn start_full_args(&mut self, port: Option<u16>, filter: Option<&str>, extra: &[&str]) {
+        self.start_full(port, filter, extra);
+    }
+
     // Send a signal to the running process, for example STOP to freeze it without closing its sockets.
     pub fn signal(&self, signal: rustix::process::Signal) {
         let pid = self.child.as_ref().unwrap().id() as i32;

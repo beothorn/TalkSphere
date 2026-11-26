@@ -879,3 +879,238 @@ fn unknown_outcomes_quota_refusals_and_insufficient_credits() {
     assert_eq!(bounded["servers"][0]["error"], "insufficient", "{bounded}");
     assert_eq!(owned(&bob, &server), bob_before);
 }
+
+// At trace level on every node, logs and control replies never contain private keys, the replica data key, message plaintext,
+// restricted page or post content, or another identity's placement IDs; a reader outside the audience cannot open restricted
+// content. Content reaches only the files the operators named.
+#[test]
+fn logs_and_replies_exclude_secrets_plaintext_and_content() {
+    let dir = Dir::new("journey-privacy");
+    let mut server = Node::init(&dir.0, "server", Some(SERVER));
+    server.set_policy(SERVER_POLICY);
+    let mut alice = Node::init(&dir.0, "alice", Some(CLIENT));
+    let mut bob = Node::init(&dir.0, "bob", Some(CLIENT));
+    let mut carol = Node::init(&dir.0, "carol", Some(CLIENT));
+    let port = free_port();
+    server.start_with(Some(port), Some("trace"));
+    let contact = server.contact(port);
+    for client in [&mut alice, &mut bob, &mut carol] {
+        client.start_full_args(None, Some("trace"), &["--contact", &contact]);
+    }
+    for client in [&alice, &bob, &carol] {
+        fund(&server, client, 10_000);
+    }
+    let credential = dir.0.join("bob.credential");
+    std::fs::write(&credential, bob.ctl(&["credential"]).unwrap().to_string()).unwrap();
+    let message = b"MESSAGE-PLAINTEXT-QWERTY-1234567";
+    let page = b"<p>RESTRICTED-PAGE-CONTENT-ZXCVB</p>";
+    let post = "RESTRICTED-POST-CONTENT-ASDFGH";
+    std::fs::write(dir.0.join("message"), message).unwrap();
+    let site = dir.0.join("site");
+    std::fs::create_dir_all(&site).unwrap();
+    std::fs::write(site.join("index.html"), page).unwrap();
+    let mut replies = Vec::new();
+    let mut run = |node: &Node, args: &[&str]| -> Result<serde_json::Value, String> {
+        let reply = node.ctl(args);
+        replies.push(format!("{reply:?}"));
+        reply
+    };
+    let sent = run(
+        &alice,
+        &[
+            "message-send",
+            "--to",
+            &bob.id,
+            "--credential",
+            credential.to_str().unwrap(),
+            "--file",
+            dir.0.join("message").to_str().unwrap(),
+            "--via",
+            &server.id,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            "100",
+        ],
+    )
+    .unwrap();
+    let placement = text(&sent["servers"][0], "placementId");
+    run(
+        &alice,
+        &[
+            "page-publish",
+            "--dir",
+            site.to_str().unwrap(),
+            "--via",
+            &server.id,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            "100",
+            "--readers",
+            credential.to_str().unwrap(),
+        ],
+    )
+    .unwrap();
+    run(
+        &alice,
+        &[
+            "feed-post",
+            "--body",
+            post,
+            "--via",
+            &server.id,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            "100",
+            "--readers",
+            credential.to_str().unwrap(),
+        ],
+    )
+    .unwrap();
+    // Bob, in the audience, reads everything into files.
+    run(
+        &bob,
+        &["message-inbox", "--via", &server.id, "--max-spend", "10"],
+    )
+    .unwrap();
+    run(
+        &bob,
+        &[
+            "message-read",
+            "--message",
+            &text(&sent, "messageId"),
+            "--output",
+            dir.0.join("read").to_str().unwrap(),
+            "--max-spend",
+            "100",
+        ],
+    )
+    .unwrap();
+    assert_eq!(std::fs::read(dir.0.join("read")).unwrap(), message);
+    run(
+        &bob,
+        &[
+            "page-get",
+            "--publisher",
+            &alice.id,
+            "--via",
+            &server.id,
+            "--output",
+            dir.0.join("bob-page").to_str().unwrap(),
+            "--max-spend",
+            "100",
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        std::fs::read(dir.0.join("bob-page").join("index.html")).unwrap(),
+        page
+    );
+    run(
+        &bob,
+        &[
+            "feed-follow",
+            "--publisher",
+            &alice.id,
+            "--hosts",
+            &server.id,
+        ],
+    )
+    .unwrap();
+    let bob_feed = bob.ctl(&["feed-read", "--max-spend", "100"]).unwrap();
+    assert_eq!(bob_feed["posts"][0]["body"], post, "{bob_feed}");
+    // Carol is outside the audience: she cannot open the page or the post.
+    assert!(
+        run(
+            &carol,
+            &[
+                "page-get",
+                "--publisher",
+                &alice.id,
+                "--via",
+                &server.id,
+                "--output",
+                dir.0.join("carol-page").to_str().unwrap(),
+                "--max-spend",
+                "100"
+            ]
+        )
+        .is_err()
+    );
+    run(
+        &carol,
+        &[
+            "feed-follow",
+            "--publisher",
+            &alice.id,
+            "--hosts",
+            &server.id,
+        ],
+    )
+    .unwrap();
+    let carol_feed = run(&carol, &["feed-read", "--max-spend", "100"]).unwrap();
+    assert!(
+        carol_feed["posts"].as_array().unwrap().is_empty(),
+        "{carol_feed}"
+    );
+    let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    let forbidden = [
+        String::from_utf8(message.to_vec()).unwrap(),
+        hex(message),
+        String::from_utf8(page.to_vec()).unwrap(),
+        hex(page),
+        post.to_string(),
+        hex(post.as_bytes()),
+    ];
+    for reply in &replies {
+        for needle in &forbidden {
+            assert!(
+                !reply.contains(needle.as_str()),
+                "a control reply contained content: {reply}"
+            );
+        }
+    }
+    let mut secrets: Vec<Vec<u8>> = Vec::new();
+    for node in [&server, &alice, &bob, &carol] {
+        for entry in std::fs::read_dir(node.root.join("identity")).unwrap() {
+            let bytes = std::fs::read(entry.unwrap().path()).unwrap();
+            if bytes.len() >= 32 {
+                secrets.push(bytes[..32].to_vec());
+            }
+        }
+        if let Ok(key) = std::fs::read(node.root.join("replica.key")) {
+            secrets.push(key[key.len().saturating_sub(32)..].to_vec());
+        }
+    }
+    let paths = [
+        ("server", server.log_path()),
+        ("alice", alice.log_path()),
+        ("bob", bob.log_path()),
+        ("carol", carol.log_path()),
+    ];
+    for node in [&mut server, &mut alice, &mut bob, &mut carol] {
+        node.stop();
+    }
+    for (name, path) in paths {
+        let log = std::fs::read(&path).unwrap();
+        let text = String::from_utf8_lossy(&log);
+        assert!(log.len() > 10_000, "{name} produced no trace output");
+        for needle in &forbidden {
+            assert!(!text.contains(needle.as_str()), "{name} logged content");
+        }
+        for secret in &secrets {
+            assert!(
+                !log.windows(secret.len()).any(|w| w == secret.as_slice()),
+                "{name} logged key bytes"
+            );
+        }
+        if name == "carol" {
+            assert!(
+                !text.contains(&placement),
+                "carol logged another identity's placement ID"
+            );
+        }
+    }
+}
