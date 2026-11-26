@@ -41,6 +41,13 @@ pub fn load(identity_store: &Path) -> Result<Arc<dyn NodeAuthority>, String> {
     Ok(from_credentials(&loaded))
 }
 
+/// A fresh protected identity created at `store` and loaded as an authority, for tests that sign.
+#[cfg(test)]
+pub(crate) fn fresh(store: &Path) -> Arc<dyn NodeAuthority> {
+    crate::composition::node::init::create_identity(store).unwrap();
+    load(store).unwrap()
+}
+
 /// A test authority with a fixed identity that refuses every signature and agreement, for owners whose tests never sign.
 #[cfg(test)]
 pub(crate) struct Unsigned(pub crate::modules::identity::api::IdentityId);

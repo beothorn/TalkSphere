@@ -174,7 +174,7 @@ fn prepare_root(root: &Path) -> Result<(), String> {
 }
 
 // Create the protected identity with the same limits `identity-init` uses.
-fn create_identity(path: &Path) -> Result<IdentityId, String> {
+pub(crate) fn create_identity(path: &Path) -> Result<IdentityId, String> {
     tracing::trace!("Creating the node identity");
     let limits = Limits::new(1024, 64, 65548, 65536, 65536).map_err(|e| e.to_string())?;
     let (store, admin) = FileStore::open(path, limits).map_err(|e| e.to_string())?;

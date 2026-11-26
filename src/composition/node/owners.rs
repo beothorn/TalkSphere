@@ -38,8 +38,6 @@ pub const BUDGET: Budget = Budget {
     nodes: 4096,
     bytes: 65536,
 };
-/// Optional families this node can compose as providers.
-const COMPOSED: &[Family] = &[Family::Messaging, Family::Hosted];
 /// Upper bound for each owner call made during startup.
 const STARTUP_DEADLINE: Duration = Duration::from_secs(30);
 /// Authority lifetime budget for local grants, in bytes of control traffic.
@@ -78,6 +76,8 @@ pub struct Owners {
     pub messaging: families::messaging::Installed,
     /// Hosted Publications, with its host when configured.
     pub hosted: families::hosted::Installed,
+    /// The node's own page and feed, each served when configured.
+    pub direct: families::direct::Installed,
     /// Whether a provider handler is installed (an offering is configured).
     pub provider: bool,
     /// Validated peer policy parameters read from `policy.json` (defaults when absent).
@@ -113,18 +113,6 @@ pub fn open(
     tracing::trace!("Opening node owners before admitting peer work");
     let local = authority.identity();
     config.validate().map_err(|e| e.to_string())?;
-    // A family section validates, but only composed families can be provided: refuse the others rather than silently
-    // install nothing.
-    if let Some(section) = config
-        .families
-        .iter()
-        .find(|section| !COMPOSED.contains(&section.family))
-    {
-        return Err(format!(
-            "the {} family is configured but this node cannot provide it yet",
-            section.family.section()
-        ));
-    }
     let params = Params::load(&layout.policy()).map_err(|e| format!("peer policy: {e}"))?;
     let peer_policy = Configured::policy(params);
     let observations = Arc::new(
@@ -259,6 +247,20 @@ pub fn open(
         &registry,
         &sc,
     )?;
+    let direct = families::direct::install(
+        config.families.get(Family::Pages),
+        config.families.get(Family::Feeds),
+        families::direct::Inputs {
+            pages_dir: &layout.family(Family::Pages),
+            feeds_dir: &layout.family(Family::Feeds),
+            authority: authority.clone(),
+            pages: &catalogues.pages,
+            feeds: &catalogues.feeds,
+            budget: BUDGET,
+        },
+        &registry,
+        &sc,
+    )?;
     let policy = ledger::terms::Policy {
         requester_credits: true,
         third_party: config.credits.third_party,
@@ -308,6 +310,7 @@ pub fn open(
     };
     messaging.resume(&runtime, &resume_context)?;
     hosted.resume(&runtime, &resume_context)?;
+    direct.resume(&runtime, &resume_context)?;
     // The Board holds only derived publication state that every start republishes from the
     // configuration. A withdrawn offering (Storage, wanted Storage or any family) would make the old
     // snapshot unsupported without its provider handler, so drop it and let the new Board replace it.
@@ -386,6 +389,7 @@ pub fn open(
         authority,
         messaging,
         hosted,
+        direct,
         provider: storage.is_some(),
         policy: peer_policy,
         params,
@@ -896,15 +900,6 @@ mod tests {
         }
         assert!(stale_board(&layout, &same).is_err());
     }
-    // A configured family that this node cannot compose yet stops startup by name, before any owner is created.
-    #[test]
-    fn uncomposed_families_stop_startup() {
-        let layout = root();
-        let config = NodeConfig::parse(br#"{"version":1,"feeds":{}}"#).unwrap();
-        let error = open(&layout, config, me(), true).err().unwrap();
-        assert!(error.contains("feeds"), "{error}");
-        assert!(!layout.services().exists());
-    }
     // Invalid terms stop startup before any owner is created.
     #[test]
     fn invalid_terms_stop_before_creating_state() {
@@ -945,6 +940,18 @@ mod tests {
                 .select("cr2se.hosted-publication", 1, true)
                 .is_err()
         );
+        // Both publisher-served readers are installed; neither is served without a section.
+        assert!(provider.direct.page.is_none() && provider.direct.feed.is_none());
+        for service in ["cr2se.page", "cr2se.open-social-messaging"] {
+            assert!(
+                provider.registry.select(service, 1, false).is_ok(),
+                "{service}"
+            );
+            assert!(
+                provider.registry.select(service, 1, true).is_err(),
+                "{service}"
+            );
+        }
         assert!(!layout.family(Family::Messaging).exists());
         for family in [
             "cr2se.computation",
@@ -1039,6 +1046,51 @@ mod tests {
             ]
         );
         assert!(layout.family(Family::Hosted).join("journal").exists());
+    }
+    // A reachable publisher serves only its own page and feed (every other optional family absent, PF-13): the page comes from
+    // the owner-only site directory, the feed keeps the message the node signed across a reopen, and both are published.
+    #[test]
+    fn a_direct_publisher_serves_its_page_and_feed_alone() {
+        use std::os::unix::fs::PermissionsExt;
+        let layout = root();
+        let config = NodeConfig::parse(
+            br#"{"version":1,"offering":null,"pages":{},"feeds":{"capacity":{"messages":4}}}"#,
+        )
+        .unwrap();
+        let identity = crate::composition::node::authority::fresh(&layout.root().join("id"));
+        let owners = open(&layout, config.clone(), identity.clone(), true).unwrap();
+        let site = owners.direct.site.clone().unwrap();
+        assert_eq!(
+            std::fs::metadata(&site).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        for (service, served) in [
+            ("cr2se.page", true),
+            ("cr2se.open-social-messaging", true),
+            ("cr2se.messaging", false),
+            ("cr2se.hosted-publication", false),
+            ("cr2se.storage", false),
+        ] {
+            assert_eq!(
+                owners.registry.select(service, 1, true).is_ok(),
+                served,
+                "{service}"
+            );
+        }
+        let (store, publisher) = owners.direct.feed_store.clone().unwrap();
+        let draft = crate::modules::public_feeds::publisher::Draft {
+            body: "hello".into(),
+            attachments: Vec::new(),
+            published_at: None,
+        };
+        let message = publisher.publish(draft).unwrap();
+        assert_eq!(store.len(), 1);
+        owners.publish().unwrap();
+        drop((owners, store, publisher));
+        let again = open(&layout, config, identity, false).unwrap();
+        let (store, _) = again.direct.feed_store.clone().unwrap();
+        assert!(store.get(&message.content.message_id).is_some());
+        again.publish().unwrap();
     }
     // A missing owner directory stops startup naming that owner instead of continuing partially.
     #[test]
