@@ -27,7 +27,7 @@ Its [acceptance matrix](src/modules/peer_protocol/ACCEPTANCE.md) includes indepe
 wire vectors, real-node/process exchanges, third-party settlement and protected
 issuer restart, with clear standard-family and timeout limits. A runnable custom
 two-node example uses real module owners with explicitly volatile service resources.
-Paid Storage is complete, and the minimum useful node composes it with every required module: `node-init`, `serve --node-root` and `node-ctl` run a paid Storage node on Linux. Plain `serve --identity-store` still installs no application protocol.
+Paid Storage is complete, and the minimum useful node composes it with every required module: `node-init`, `serve --node-root` and `node-ctl` run a paid Storage node on Linux. Node roots also provide Messaging, Hosted Publications, pages and feeds when `node.json` names them, and `node-ctl` drives the client journey (messages, pages, feeds) from clients that only connect outward. Plain `serve --identity-store` still installs no application protocol.
 The [Public Feeds module](src/modules/public_feeds/README.md) adds signed public messages with attachments, fixed-price paid pages, hosted feed posts and local merging; it is exercised by `cargo run --locked --example feeds -- run` and not yet installed by `serve`.
 This is the minimum profile only, not the full-feature PoC. See the
 [roadmap](plans/PLAN.md), [Peer Protocol plan](plans/8_Peer_Protocol_module/PLAN.md) and [module guide](src/modules/peer_protocol/README.md), [Services plan](plans/7_Services_module/PLAN.md),
@@ -256,6 +256,36 @@ Client nodes started with `--contact` stay connected (pings and bounded reconnec
 per-identity quotas, and a server can buy from a client that only connects outward. The simulation runs the real policy code against
 a modelled fleet; figures are under stated assumptions, not predictions. See the [policy module guide](src/composition/policy/mod.md),
 the [replica guide](src/composition/node/replicas/mod.md) and the [plan](plans/12_Peer_policy/PLAN.md).
+
+## Client journey: messages, pages and feeds over node roots
+
+Servers provide the optional families named in `node.json`; clients connect outward only and drive everything through
+`node-ctl`. `{}` selects each family's profile defaults (see `talksphere help journey` and
+[family configuration](src/composition/node/families/config.md)):
+
+```sh
+echo '{"version":1,"messaging":{},"hostedPublications":{}}' > server.json
+cargo run --locked -- node-init --node-root /tmp/ts-s1 --config server.json
+cargo run --locked -- node-init --node-root /tmp/ts-alice
+cargo run --locked -- node-init --node-root /tmp/ts-bob
+cargo run --locked -- serve --node-root /tmp/ts-s1 --listen 127.0.0.1:7101 &
+cargo run --locked -- serve --node-root /tmp/ts-alice --contact '<S1-ID>?address=127.0.0.1&port=7101' &
+cargo run --locked -- serve --node-root /tmp/ts-bob --contact '<S1-ID>?address=127.0.0.1&port=7101' &
+cargo run --locked -- node-ctl --node-root /tmp/ts-bob credential > bob.credential
+cargo run --locked -- node-ctl --node-root /tmp/ts-alice message-send --to <BOB-ID> --credential bob.credential --file ./note --via <S1-ID> --retention-seconds 3600 --max-spend 100
+cargo run --locked -- node-ctl --node-root /tmp/ts-bob message-inbox --via <S1-ID> --max-spend 10
+cargo run --locked -- node-ctl --node-root /tmp/ts-bob message-read --message <MESSAGE-ID> --output ./note.read --max-spend 10
+cargo run --locked -- node-ctl --node-root /tmp/ts-alice page-publish --dir ./site --via <S1-ID> --retention-seconds 3600 --max-spend 500
+cargo run --locked -- node-ctl --node-root /tmp/ts-bob page-get --publisher <ALICE-ID> --via <S1-ID> --output ./alice-page --max-spend 500
+cargo run --locked -- node-ctl --node-root /tmp/ts-alice feed-post --body 'hello' --via <S1-ID> --retention-seconds 3600 --max-spend 100
+cargo run --locked -- node-ctl --node-root /tmp/ts-bob feed-follow --publisher <ALICE-ID> --hosts <S1-ID>
+cargo run --locked -- node-ctl --node-root /tmp/ts-bob feed-read --max-spend 100
+cargo test --locked --test journey_process
+```
+
+Credits come from the server (`grant`, or earned with `fulfil` when its `policy.json` has `credit.wanted`). Every paid
+command needs `--max-spend`. The full walkthrough and the acceptance evidence are in
+[docs/client-journey](docs/client-journey/ACCEPTANCE.md).
 
 ## Native Storage exercise
 

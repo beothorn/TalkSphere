@@ -24,7 +24,7 @@ Roadmap milestone 17. Planned for review; no step is implemented.
 - [x] **18.** Add commands to read pages from several servers.
 - [x] **19.** Add commands to post to feeds.
 - [x] **20.** Add commands to follow and read feeds.
-- [ ] **21.** Document every new command and option in overview and detailed help.
+- [x] **21.** Document every new command and option in overview and detailed help.
 - [ ] **22.** Run the journey across two servers and several clients.
 - [ ] **23.** Exercise client disconnection, server restart and replica repair.
 - [ ] **24.** Exercise unknown outcomes, quota refusals and insufficient credits.

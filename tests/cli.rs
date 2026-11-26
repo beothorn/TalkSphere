@@ -220,3 +220,48 @@ fn feeds_help_describes_both_delivery_modes() {
     assert!(details.contains("docs/feeds/EXERCISE.md"));
     assert_eq!(successful_stdout(&["help", "public-feeds"]), details);
 }
+
+// The journey topic explains servers, outbound-only clients and every family command under each of its names, and every new
+// node-ctl option spelling resolves to the node-ctl topic.
+#[test]
+fn journey_help_lists_family_sections_and_commands() {
+    assert!(successful_stdout(&["--help"]).contains("help journey"));
+    let details = successful_stdout(&["help", "journey"]);
+    for needle in [
+        "messaging",
+        "hostedPublications",
+        "never needs to accept connections",
+        "fulfil",
+        "message-send",
+        "page-publish",
+        "feed-read",
+        "--max-spend",
+        "unknown_outcome",
+        "3219a71",
+        "docs/client-journey/WALKTHROUGH.md",
+    ] {
+        assert!(details.contains(needle), "{needle}");
+    }
+    assert_eq!(successful_stdout(&["help", "client-journey"]), details);
+    assert_eq!(successful_stdout(&["help", "messages"]), details);
+    let node_ctl = successful_stdout(&["help", "node-ctl"]);
+    for option in [
+        "--to",
+        "--credential",
+        "--via",
+        "--message",
+        "--placement",
+        "--minimum-release",
+        "--dir",
+        "--sequence",
+        "--readers",
+        "--publisher",
+        "--body",
+        "--own-feed",
+        "--direct",
+        "--hosts",
+    ] {
+        assert_eq!(successful_stdout(&["help", option]), node_ctl, "{option}");
+    }
+    assert!(successful_stdout(&["help", "node-init"]).contains("hostedPublications"));
+}
