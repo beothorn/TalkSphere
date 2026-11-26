@@ -480,7 +480,7 @@ impl<'a> World<'a> {
         let dt = self.s.step_seconds as f64;
         let check_seconds = self.s.params.redundancy.check_seconds;
         for item in self.book.list() {
-            let r = report(&item, now, &self.policy, check_seconds);
+            let r = report(&item.replicas, now, &self.policy, check_seconds);
             self.measured_item_seconds += dt;
             let slot = match r.state {
                 State::NotRedundant => 0,

@@ -1,12 +1,46 @@
-//! The CR2SE redundancy states of a hosted item, computed from observations only.
+//! The CR2SE redundancy states of one item, computed from observations only.
 //!
-//! Callers: `node-ctl replicas`. CR2SE Redundancy requires an application that calls data redundant to
+//! Callers: `node-ctl replicas` for the node's hosted items (Storage leases at clients) and the client catalogs for a
+//! publisher's or sender's placements at several providers; both describe their copies as [`Agreement`]s, so the counting
+//! rules exist once. CR2SE Redundancy requires an application that calls data redundant to
 //! show the local target and the number of currently confirmed, unexpired agreements separately, to
 //! never present an attempt or a requested target as completed redundancy, and to say which
 //! observations are stale. This report follows that: the state is derived from confirmed agreements
 //! only, it describes observations rather than a guarantee, and staleness and expiry are listed.
-use super::book::Item;
-use crate::composition::policy::Redundancy;
+use super::book::Replica;
+use crate::{composition::policy::Redundancy, modules::identity::api::IdentityId};
+
+/// One confirmed copy of an item at one holder, as CR2SE Redundancy counts it: only after the holder's committed result, until
+/// its retention ends.
+pub trait Agreement {
+    /// The identity holding the copy; copies at one holder count once.
+    fn holder(&self) -> IdentityId;
+    /// Unix seconds when the copy's retention ends; an expired copy counts for nothing.
+    fn expires_at(&self) -> u64;
+    /// Unix seconds when the holder's committed result confirmed the copy.
+    fn confirmed_at(&self) -> u64;
+    /// Unix seconds of the last conclusive check, if any.
+    fn last_checked(&self) -> Option<u64>;
+}
+
+impl Agreement for Replica {
+    fn holder(&self) -> IdentityId {
+        tracing::trace!("Reading a replica's holder");
+        self.provider
+    }
+    fn expires_at(&self) -> u64 {
+        tracing::trace!("Reading a replica's expiry");
+        self.expires_at
+    }
+    fn confirmed_at(&self) -> u64 {
+        tracing::trace!("Reading a replica's confirmation time");
+        self.confirmed_at
+    }
+    fn last_checked(&self) -> Option<u64> {
+        tracing::trace!("Reading a replica's last check");
+        self.last_checked
+    }
+}
 
 /// The CR2SE redundancy state of one item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,18 +87,27 @@ pub struct Report {
     pub expired: usize,
 }
 
-/// Report one item. `check_seconds` is the policy's check interval.
-pub fn report(item: &Item, now: u64, policy: &dyn Redundancy, check_seconds: u64) -> Report {
+/// Report one item from its confirmed copies at Unix time `now`. `check_seconds` is the policy's check interval. Only
+/// unexpired copies at distinct holders are confirmed agreements; a second copy at one holder adds nothing.
+pub fn report<A: Agreement>(
+    copies: &[A],
+    now: u64,
+    policy: &dyn Redundancy,
+    check_seconds: u64,
+) -> Report {
     tracing::trace!("Computing the redundancy report of an item");
-    let live = || item.replicas.iter().filter(|r| r.expires_at > now);
-    let confirmed = live().count();
-    let expired = item.replicas.len() - confirmed;
+    let live = || copies.iter().filter(|r| r.expires_at() > now);
+    let mut holders: Vec<IdentityId> = live().map(Agreement::holder).collect();
+    holders.sort_unstable_by_key(|id| id.0);
+    holders.dedup();
+    let confirmed = holders.len();
+    let expired = copies.len() - live().count();
     let expiring_soon = live()
-        .filter(|r| r.expires_at - now <= policy.renew_before_seconds())
+        .filter(|r| r.expires_at() - now <= policy.renew_before_seconds())
         .count();
     let stale_observations = live()
         .filter(|r| {
-            let observed = r.last_checked.unwrap_or(r.confirmed_at);
+            let observed = r.last_checked().unwrap_or(r.confirmed_at());
             now.saturating_sub(observed) > check_seconds.saturating_mul(2)
         })
         .count();
@@ -91,9 +134,8 @@ pub fn report(item: &Item, now: u64, policy: &dyn Redundancy, check_seconds: u64
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::composition::node::replicas::book::Replica;
+    use crate::composition::node::replicas::book::{Item, Replica};
     use crate::composition::policy::{Configured, Params};
-    use crate::modules::identity::api::IdentityId;
 
     // Policy with the given target, a 100-second check interval and renewal within 50 seconds of expiry.
     fn policy(target: usize) -> Configured {
@@ -134,7 +176,7 @@ mod tests {
     #[test]
     fn the_state_follows_the_confirmed_count() {
         let healthy = |n: u8| item(&(1..=n).map(|p| (p, 10_000, Some(90))).collect::<Vec<_>>());
-        let state = |n: u8, target| report(&healthy(n), 100, &policy(target), 100).state;
+        let state = |n: u8, target| report(&healthy(n).replicas, 100, &policy(target), 100).state;
         assert_eq!(state(0, 3), State::NotRedundant);
         assert_eq!(state(1, 3), State::NotRedundant);
         assert_eq!(state(2, 3), State::UnderReplicated);
@@ -147,12 +189,12 @@ mod tests {
     #[test]
     fn a_single_copy_meets_a_target_of_one_without_being_redundant() {
         let one = item(&[(1, 10_000, Some(90))]);
-        let r = report(&one, 100, &policy(1), 100);
+        let r = report(&one.replicas, 100, &policy(1), 100);
         assert_eq!(
             (r.state, r.target_met, r.confirmed, r.target),
             (State::NotRedundant, true, 1, 1)
         );
-        let none = report(&item(&[]), 100, &policy(1), 100);
+        let none = report(&item(&[]).replicas, 100, &policy(1), 100);
         assert_eq!((none.state, none.target_met), (State::NotRedundant, false));
     }
 
@@ -164,7 +206,7 @@ mod tests {
             (2, 10_000, Some(90)),
             (3, 10_000, Some(90)),
         ]);
-        let r = report(&mixed, 100, &policy(3), 100);
+        let r = report(&mixed.replicas, 100, &policy(3), 100);
         assert_eq!(
             (r.confirmed, r.expired, r.state),
             (2, 1, State::UnderReplicated)
@@ -176,20 +218,32 @@ mod tests {
     #[test]
     fn risk_comes_from_expiry_and_staleness() {
         let healthy = item(&[(1, 10_000, Some(90)), (2, 10_000, Some(95))]);
-        let r = report(&healthy, 100, &policy(2), 100);
+        let r = report(&healthy.replicas, 100, &policy(2), 100);
         assert!(!r.at_risk && r.state == State::TargetSatisfied);
         let expiring = item(&[(1, 120, Some(90)), (2, 10_000, Some(95))]);
-        let r = report(&expiring, 100, &policy(2), 100);
+        let r = report(&expiring.replicas, 100, &policy(2), 100);
         assert_eq!(
             (r.expiring_soon, r.at_risk, r.state),
             (1, true, State::TargetSatisfied)
         );
         // Observations older than two intervals are stale even though the state is unchanged.
         let stale = item(&[(1, 10_000, Some(90)), (2, 10_000, None)]);
-        let r = report(&stale, 400, &policy(2), 100);
+        let r = report(&stale.replicas, 400, &policy(2), 100);
         assert_eq!((r.stale_observations, r.at_risk), (2, true));
-        let never_checked = report(&item(&[(1, 10_000, None)]), 150, &policy(2), 100);
+        let never_checked = report(&item(&[(1, 10_000, None)]).replicas, 150, &policy(2), 100);
         assert_eq!(never_checked.stale_observations, 0);
+    }
+
+    // Two copies at one holder are one agreement: distinct holders are what makes copies independent.
+    #[test]
+    fn copies_at_one_holder_count_once() {
+        let doubled = item(&[
+            (1, 10_000, Some(90)),
+            (1, 10_000, Some(90)),
+            (2, 10_000, Some(90)),
+        ]);
+        let r = report(&doubled.replicas, 100, &policy(3), 100);
+        assert_eq!((r.confirmed, r.state), (2, State::UnderReplicated));
     }
 
     // Names are the CR2SE state names.

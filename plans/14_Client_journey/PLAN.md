@@ -13,7 +13,7 @@ Roadmap milestone 17. Planned for review; no step is implemented.
 - [x] **7.** Install the publisher-served Page and feed families in reachable nodes.
 - [x] **8.** Publish each node's identity encryption credential on its Board.
 - [ ] **9.** Let outbound-only clients earn server credits across every installed family.
-- [ ] **10.** Extract redundancy rules from Storage-specific replica records.
+- [x] **10.** Extract redundancy rules from Storage-specific replica records.
 - [ ] **11.** Protect server-hosted content as sealed replica items.
 - [ ] **12.** Recover hosted content from client replicas after local loss.
 - [ ] **13.** Exclude failed holders and expose the credit float that maintenance needs.

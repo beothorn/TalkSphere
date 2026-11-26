@@ -334,7 +334,7 @@ impl Handler {
         json!({
             "target": policy.target(),
             "items": self.owners.replicas.list().iter().map(|item| {
-                let r = report(item, now, policy, check_seconds);
+                let r = report(&item.replicas, now, policy, check_seconds);
                 json!({
                     "id": hex(&item.id), "size": item.size, "sealedBytes": item.sealed_size,
                     "createdAt": item.created_at, "target": r.target, "confirmed": r.confirmed,
