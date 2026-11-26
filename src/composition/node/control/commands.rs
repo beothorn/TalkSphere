@@ -245,6 +245,7 @@ impl Handler {
                     plaintext_hash,
                     created_at: now(),
                     replicas: Vec::new(),
+                    failed: Vec::new(),
                 },
                 &sealed,
             )
@@ -341,6 +342,7 @@ impl Handler {
                     "state": r.state.name(), "targetMet": r.target_met, "atRisk": r.at_risk,
                     "expiringSoon": r.expiring_soon, "staleObservations": r.stale_observations,
                     "expired": r.expired,
+                    "failedHolders": item.failed.iter().map(|id| text::format(*id)).collect::<Vec<_>>(),
                     "replicas": item.replicas.iter().map(|rep| json!({
                         "provider": text::format(rep.provider), "leaseId": hex(&rep.lease),
                         "expiresAt": rep.expires_at, "confirmedAt": rep.confirmed_at,
@@ -348,12 +350,51 @@ impl Handler {
                     })).collect::<Vec<_>>(),
                 })
             }).collect::<Vec<_>>(),
+            "holders": self.holder_float(now),
             "protected": self.owners.protected.entries().iter().map(|e| json!({
                 "source": e.source.name(), "placementId": hex(&e.placement),
                 "parts": e.parts.iter().map(|p| hex(p)).collect::<Vec<_>>(),
                 "backupBytes": e.size, "expiresAt": e.expires_at,
             })).collect::<Vec<_>>(),
         })
+    }
+
+    // The credits this node holds at each replica holder against what keeping its copies costs until they expire: one renewal
+    // at the wanted minimum price and one check (1 credit) per check interval. Holders whose balance is short are flagged; the
+    // node never acquires credits by itself, the operator funds holders with own or grant.
+    fn holder_float(&self, now: u64) -> Vec<Value> {
+        tracing::trace!("Comparing holder balances with upcoming maintenance costs");
+        let Some(work) = self.owners.wanted.as_ref() else {
+            return Vec::new();
+        };
+        let renewal = work.terms().credits_per_object;
+        let check_seconds = self.owners.params.redundancy.check_seconds.max(1);
+        let mut costs: std::collections::BTreeMap<[u8; 32], (IdentityId, u64, usize)> =
+            Default::default();
+        for item in self.owners.replicas.list() {
+            for replica in item.replicas.iter().filter(|r| r.expires_at > now) {
+                let checks = (replica.expires_at - now).div_ceil(check_seconds);
+                let entry = costs
+                    .entry(replica.provider.0)
+                    .or_insert((replica.provider, 0, 0));
+                entry.1 = entry.1.saturating_add(renewal).saturating_add(checks);
+                entry.2 += 1;
+            }
+        }
+        costs
+            .into_values()
+            .map(|(holder, upcoming, copies)| {
+                let owned = self
+                    .balance_of(holder)
+                    .ok()
+                    .and_then(|v| v["owned"].as_u64())
+                    .unwrap_or(0);
+                json!({
+                    "provider": text::format(holder), "copies": copies, "ownedCredits": owned,
+                    "upcomingCost": upcoming, "underfunded": owned < upcoming,
+                })
+            })
+            .collect()
     }
 
     // Issuer-separated local view for one peer.

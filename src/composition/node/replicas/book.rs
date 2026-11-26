@@ -56,6 +56,8 @@ pub struct Item {
     pub created_at: u64,
     /// Confirmed replicas.
     pub replicas: Vec<Replica>,
+    /// Holders whose copy of this item failed a conclusive check; the item is never offered to them again.
+    pub failed: Vec<IdentityId>,
 }
 
 /// Why a book operation failed.
@@ -226,6 +228,7 @@ impl Book {
                     .any(|r| r.provider == provider && r.expires_at > now)
             })
             .filter(|i| !reserved.contains(&(i.id, provider)))
+            .filter(|i| !i.failed.contains(&provider))
             .min_by_key(|i| (held(i, &reserved), i.created_at, i.id))
             .map(|i| i.id)?;
         let bytes = self.read_sealed(&chosen)?;
@@ -293,6 +296,24 @@ impl Book {
             state.items[index].replicas.insert(at, removed);
             return Err(error);
         }
+        Ok(())
+    }
+
+    /// Forget the replica held by `provider` after a conclusive failed check and never offer the item to that holder again.
+    /// An inconclusive check must not call this.
+    /// # Errors
+    /// `Unknown` when the item or replica is absent, `Write` when the book cannot be written (nothing changes then).
+    pub fn fail_replica(&self, id: [u8; 16], provider: IdentityId) -> Result<(), BookError> {
+        tracing::trace!("Recording a failed replica holder");
+        let mut state = self.lock();
+        let (index, at) = locate(&state.items, id, provider)?;
+        let mut next = state.items.clone();
+        next[index].replicas.remove(at);
+        if !next[index].failed.contains(&provider) && next[index].failed.len() < MAXIMUM_REPLICAS {
+            next[index].failed.push(provider);
+        }
+        self.persist(&next)?;
+        state.items = next;
         Ok(())
     }
 
@@ -408,14 +429,24 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<(), BookError> {
 
 // JSON form of one item.
 fn item_json(item: &Item) -> Value {
-    json!({
+    let mut value = json!({
         "id": hex(&item.id), "size": item.size, "sealedSize": item.sealed_size,
         "plaintextHash": hex(&item.plaintext_hash), "createdAt": item.created_at,
         "replicas": item.replicas.iter().map(|r| json!({
             "provider": text::format(r.provider), "lease": hex(&r.lease),
             "expiresAt": r.expires_at, "confirmedAt": r.confirmed_at, "lastChecked": r.last_checked,
         })).collect::<Vec<_>>(),
-    })
+    });
+    // Written only when present, so a book without failures keeps the original format.
+    if !item.failed.is_empty() {
+        value["failedHolders"] = item
+            .failed
+            .iter()
+            .map(|id| text::format(*id))
+            .collect::<Vec<_>>()
+            .into();
+    }
+    value
 }
 
 // Parse the stored book strictly.
@@ -445,7 +476,24 @@ fn parse(bytes: &[u8]) -> Result<Vec<Item>, BookError> {
 // One stored item with exact members.
 fn parse_item(value: &Value) -> Result<Item, BookError> {
     let o = value.as_object().ok_or(BookError::Corrupt)?;
-    if o.len() != 6 {
+    // `failedHolders` is optional so books written before it existed stay readable.
+    let failed = match o.get("failedHolders") {
+        None => Vec::new(),
+        Some(list) => {
+            let list = list
+                .as_array()
+                .filter(|l| l.len() <= MAXIMUM_REPLICAS)
+                .ok_or(BookError::Corrupt)?;
+            list.iter()
+                .map(|v| {
+                    v.as_str()
+                        .and_then(|t| text::parse(t).ok())
+                        .ok_or(BookError::Corrupt)
+                })
+                .collect::<Result<Vec<_>, _>>()?
+        }
+    };
+    if o.len() != 6 + usize::from(o.contains_key("failedHolders")) {
         return Err(BookError::Corrupt);
     }
     let number = |name: &str| {
@@ -490,6 +538,7 @@ fn parse_item(value: &Value) -> Result<Item, BookError> {
             .map_err(|_| BookError::Corrupt)?,
         created_at: number("createdAt")?,
         replicas,
+        failed,
     })
 }
 
@@ -551,6 +600,7 @@ mod tests {
             plaintext_hash: [n; 32],
             created_at,
             replicas: vec![],
+            failed: vec![],
         }
     }
 
@@ -791,6 +841,42 @@ mod tests {
     }
 
     // Files are owner-only.
+    // A conclusive failure drops the copy and excludes that holder from the item for good, durably; other holders still
+    // receive it, and a book written before failures were recorded still opens.
+    #[test]
+    fn failed_holders_are_excluded_durably() {
+        let path = dir();
+        let book = Book::open(&path).unwrap();
+        book.add(item(1, 0), b"abcde").unwrap();
+        let (id, _) = book.take_for(IdentityId([5; 32]), 3, 100, 0).unwrap();
+        book.confirm(id, replica(5)).unwrap();
+        book.fail_replica(id, IdentityId([5; 32])).unwrap();
+        assert!(book.get(id).unwrap().replicas.is_empty());
+        assert!(book.take_for(IdentityId([5; 32]), 3, 100, 0).is_none());
+        assert!(book.take_for(IdentityId([6; 32]), 3, 100, 0).is_some());
+        assert_eq!(
+            book.fail_replica(id, IdentityId([5; 32])),
+            Err(BookError::Unknown)
+        );
+        drop(book);
+        let reopened = Book::open(&path).unwrap();
+        assert_eq!(reopened.get(id).unwrap().failed, vec![IdentityId([5; 32])]);
+        assert!(reopened.take_for(IdentityId([5; 32]), 3, 100, 0).is_none());
+        // The original six-member item form, without failedHolders, still parses.
+        let old = Book::open(&dir()).unwrap();
+        old.add(item(2, 0), b"xyz").unwrap();
+        let text = std::fs::read_to_string(old_path(&old)).unwrap();
+        assert!(!text.contains("failedHolders"));
+    }
+
+    // The book file of a disk book.
+    fn old_path(book: &Book) -> PathBuf {
+        match &book.backing {
+            Backing::Disk(dir) => dir.join(BOOK_FILE),
+            Backing::Memory(_) => unreachable!("disk book"),
+        }
+    }
+
     // Removing an item forgets it and its sealed bytes durably; removing an absent item is harmless.
     #[test]
     fn items_can_be_removed_durably() {

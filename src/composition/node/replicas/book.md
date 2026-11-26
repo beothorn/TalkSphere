@@ -17,3 +17,7 @@ owner-only, the directory 0700).
 
 `remove(id)` forgets an item and its sealed bytes durably (removing an absent item does nothing); its copies at holders
 are no longer checked or renewed and lapse at their expiry.
+
+`fail_replica(id, provider)` drops a copy after a conclusive failed check and records the holder in the item's
+`failed` list (stored as the optional `failedHolders` member, absent in books without failures); `take_for` never offers
+that item to a failed holder again. An inconclusive check must not call it.

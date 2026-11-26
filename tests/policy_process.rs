@@ -704,6 +704,10 @@ fn a_failed_check_removes_the_replica_and_lowers_trust() {
     // The failed check is evidence about the holder: its trust fell by the configured step (from the explicit
     // trust the operator set when funding, floored at zero).
     assert_eq!(number(&balance(&server, &client), "trust"), 0);
+    // The holder that failed is recorded and never offered the item again; an inconclusive check would not do this.
+    let item = server.ctl(&["replicas"]).unwrap()["items"][0].clone();
+    assert_eq!(item["failedHolders"][0], client.id.as_str());
+    assert!(client.ctl(&["fulfil", "--contact", &server.id]).is_err());
 }
 
 // The policy can be inspected: the parameters come back exactly as validated, and an explanation for a
@@ -835,6 +839,9 @@ fn a_server_keeps_a_replica_set_at_outbound_clients_and_repairs_it() {
             .is_err()
     );
     assert_eq!(number(&balance(&clients[2], &server), "owned"), 0);
+    // Before the operator funds them, the node holds nothing at the holders, so both are underfunded.
+    let unfunded = server.ctl(&["replicas"]).unwrap()["holders"].clone();
+    assert!(unfunded.as_array().unwrap().iter().all(|h| h["underfunded"] == true));
     // The holders' own credits pay for maintenance over their connections.
     fund(&clients[0], &server, 5000);
     fund(&clients[1], &server, 5000);
@@ -849,6 +856,14 @@ fn a_server_keeps_a_replica_set_at_outbound_clients_and_repairs_it() {
                 .all(|r| !r["lastChecked"].is_null())
         },
     );
+    // The float shows what the node holds at each holder against what keeping its copies costs.
+    let holders = server.ctl(&["replicas"]).unwrap()["holders"].clone();
+    assert_eq!(holders.as_array().unwrap().len(), 2);
+    for holder in holders.as_array().unwrap() {
+        assert_eq!(holder["copies"], 1);
+        assert_eq!(holder["underfunded"], false, "{holder}");
+        assert!(number(holder, "upcomingCost") >= 5);
+    }
     // The first holder disappears: it cannot be renewed, its copy expires and the set falls below target.
     clients[0].crash();
     eventually(

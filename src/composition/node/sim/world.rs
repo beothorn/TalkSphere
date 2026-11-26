@@ -178,6 +178,7 @@ impl<'a> World<'a> {
                     plaintext_hash: [0; 32],
                     created_at: START,
                     replicas: Vec::new(),
+                    failed: Vec::new(),
                 },
                 &vec![0u8; s.item_bytes as usize],
             )

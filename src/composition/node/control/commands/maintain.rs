@@ -221,7 +221,7 @@ impl Handler {
             }
             Some("fail") => {
                 tracing::warn!("A replica failed a check and is no longer counted");
-                let _ = self.owners.replicas.drop_replica(item, provider);
+                let _ = self.owners.replicas.fail_replica(item, provider);
                 attempts.clear(item, provider);
             }
             // Unreachable, unpaid or inconclusive: proof of neither presence nor absence.

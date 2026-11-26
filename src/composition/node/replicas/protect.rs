@@ -474,6 +474,7 @@ fn add_parts(
             plaintext_hash: sha256(part, part.len()).map_err(|_| ())?,
             created_at: now,
             replicas: Vec::new(),
+            failed: Vec::new(),
         };
         match book.add(item, &sealed) {
             Ok(()) | Err(BookError::Unknown) => {}

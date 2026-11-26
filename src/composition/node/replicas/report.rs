@@ -168,6 +168,7 @@ mod tests {
                     last_checked: *last_checked,
                 })
                 .collect(),
+            failed: vec![],
         }
     }
 
