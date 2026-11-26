@@ -8,3 +8,5 @@ so no module reads another module's private state.
 
 `family(family)` is the directory of one optional family's provider state, named after its
 `node.json` section (for example `messaging/`).
+
+`client()` is the directory of the client catalogs (`placements.json`, `inbox.json`, `feeds/`).

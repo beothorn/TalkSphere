@@ -17,7 +17,7 @@ Roadmap milestone 17. Planned for review; no step is implemented.
 - [x] **11.** Protect server-hosted content as sealed replica items.
 - [x] **12.** Recover hosted content from client replicas after local loss.
 - [x] **13.** Exclude failed holders and expose the credit float that maintenance needs.
-- [ ] **14.** Add durable client catalogs for messages, publications and subscriptions.
+- [x] **14.** Add durable client catalogs for messages, publications and subscriptions.
 - [ ] **15.** Add commands to send messages to several servers.
 - [ ] **16.** Add commands to receive and manage messages.
 - [ ] **17.** Add commands to publish and update hosted pages.

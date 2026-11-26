@@ -6,6 +6,7 @@
 pub mod adapters;
 pub mod authority;
 pub mod catalog;
+pub mod client;
 pub mod config;
 pub mod control;
 pub mod families;

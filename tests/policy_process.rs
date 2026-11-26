@@ -841,7 +841,13 @@ fn a_server_keeps_a_replica_set_at_outbound_clients_and_repairs_it() {
     assert_eq!(number(&balance(&clients[2], &server), "owned"), 0);
     // Before the operator funds them, the node holds nothing at the holders, so both are underfunded.
     let unfunded = server.ctl(&["replicas"]).unwrap()["holders"].clone();
-    assert!(unfunded.as_array().unwrap().iter().all(|h| h["underfunded"] == true));
+    assert!(
+        unfunded
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|h| h["underfunded"] == true)
+    );
     // The holders' own credits pay for maintenance over their connections.
     fund(&clients[0], &server, 5000);
     fund(&clients[1], &server, 5000);

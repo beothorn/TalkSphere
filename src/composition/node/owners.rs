@@ -50,6 +50,16 @@ pub type NodeEndpoint = Endpoint<services::linux::FileStore, ledger::linux::File
 /// Native Ledger.
 pub type Account = ledger::state::Ledger<ledger::linux::FileStore>;
 
+/// The client catalogs of one node.
+pub struct Client {
+    /// Placements this node holds at other nodes, and the families' size port.
+    pub placements: Arc<super::client::placements::Catalog>,
+    /// Messages this node received, deduplicated.
+    pub inbox: Arc<super::client::inbox::Inbox>,
+    /// Followed publishers and their recorded posts.
+    pub follows: Arc<super::client::follows::Follows>,
+}
+
 /// Every recovered owner plus the validated offering, ready for composition.
 pub struct Owners {
     /// Public identity of this node.
@@ -72,6 +82,8 @@ pub struct Owners {
     pub ledger_authority: Arc<ledger::authority::Authority>,
     /// Requester lease catalog.
     pub catalog: Arc<FileCatalog>,
+    /// The client catalogs of what this identity placed, received and follows elsewhere.
+    pub client: Client,
     /// Messaging, with its provider when configured.
     pub messaging: families::messaging::Installed,
     /// Hosted Publications, with its host when configured.
@@ -216,6 +228,25 @@ pub fn open(
         .map_err(stage("Storage registration"))?;
     let (ledger_authority, account, read, ledger_coordinate) =
         open_ledger(layout, &config, local, create, deadline)?;
+    // The client catalogs: what this identity placed, received and follows elsewhere. The placement catalog is every family
+    // client's size port, so a quote is priced only from sizes this node recorded itself.
+    let client_dir = layout.client();
+    let opened = |what: &'static str| move |e| format!("opening the client {what} failed: {e:?}");
+    let client = Client {
+        placements: Arc::new(
+            super::client::placements::Catalog::open(&client_dir.join("placements.json"), local)
+                .map_err(opened("placement catalog"))?,
+        ),
+        inbox: Arc::new(
+            super::client::inbox::Inbox::open(&client_dir.join("inbox.json"), local)
+                .map_err(opened("inbox"))?,
+        ),
+        follows: Arc::new(
+            super::client::follows::Follows::open(&client_dir.join("feeds"), local)
+                .map_err(opened("subscriptions"))?,
+        ),
+    };
+    let sizes = Arc::new(super::client::placements::Sizes(client.placements.clone()));
     let messaging = families::messaging::install(
         config.families.get(Family::Messaging),
         families::messaging::Inputs {
@@ -224,7 +255,7 @@ pub fn open(
             account: account.clone(),
             policy: &peer_policy,
             catalogue: &catalogues.messaging,
-            requester: Arc::new(families::messaging::NoPlacements),
+            requester: sizes.clone(),
             budget: BUDGET,
         },
         ledger_authority
@@ -241,7 +272,7 @@ pub fn open(
             account: account.clone(),
             policy: &peer_policy,
             catalogue: &catalogues.hosted,
-            requester: Arc::new(families::hosted::NoPlacements),
+            requester: sizes.clone(),
             budget: BUDGET,
         },
         ledger_authority
@@ -394,6 +425,7 @@ pub fn open(
     Ok(Owners {
         local,
         authority,
+        client,
         messaging,
         hosted,
         direct,

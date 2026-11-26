@@ -85,6 +85,11 @@ impl Layout {
         tracing::trace!("Reading the node replica key path");
         self.root.join("replica.key")
     }
+    /// Directory of the client catalogs: placements made elsewhere, received messages and followed feeds.
+    pub fn client(&self) -> PathBuf {
+        tracing::trace!("Reading the node client catalog path");
+        self.root.join("client")
+    }
     /// Directory of one optional family's provider state (its placement store and journal), named after its section.
     pub fn family(&self, family: super::families::config::Family) -> PathBuf {
         tracing::trace!("Reading a family provider path");

@@ -63,7 +63,7 @@ pub struct Inputs<'a> {
     pub policy: &'a Policy,
     /// The pinned Hosted Publications catalogue.
     pub catalogue: &'a Catalogue,
-    /// Placements this node stored elsewhere, the publisher's own record (refuses everything until the client catalog exists).
+    /// Placements this node stored elsewhere, the publisher's own record (the client placement catalog).
     pub requester: Arc<dyn Placements>,
     /// Value bounds of every hosted result.
     pub budget: Budget,
@@ -222,22 +222,5 @@ impl Placements for Routed {
             Some(own) if provider == self.local => own.content_size(key, provider, placement),
             _ => self.requester.content_size(key, provider, placement),
         }
-    }
-}
-
-/// A publisher record that knows no placements, so every size lookup is refused (`Denied`) and nothing is priced from a
-/// guess. It stands in until the client catalog records placements.
-pub struct NoPlacements;
-
-impl Placements for NoPlacements {
-    // Nothing is known.
-    fn content_size(
-        &self,
-        _: OperationKey,
-        _: IdentityId,
-        _: PlacementId,
-    ) -> Result<u64, services::Error> {
-        tracing::trace!("Refusing an unknown hosted content size");
-        Err(services::Error::Denied)
     }
 }

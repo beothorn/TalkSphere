@@ -66,7 +66,7 @@ pub struct Inputs<'a> {
     pub policy: &'a Policy,
     /// The pinned Messaging catalogue.
     pub catalogue: &'a Catalogue,
-    /// Placements this node bought elsewhere, the requester's own record (refuses everything until the client catalog exists).
+    /// Placements this node bought elsewhere, the requester's own record (the client placement catalog).
     pub requester: Arc<dyn Placements>,
     /// Value bounds of every Messaging result.
     pub budget: Budget,
@@ -228,22 +228,5 @@ impl Placements for Routed {
             Some(own) if provider == self.local => own.payload_size(key, provider, placement),
             _ => self.requester.payload_size(key, provider, placement),
         }
-    }
-}
-
-/// A requester record that knows no placements, so every size lookup is refused (`Denied`) and nothing is priced from a
-/// guess. It stands in until the client catalog records placements.
-pub struct NoPlacements;
-
-impl Placements for NoPlacements {
-    // Nothing is known.
-    fn payload_size(
-        &self,
-        _: OperationKey,
-        _: IdentityId,
-        _: PlacementId,
-    ) -> Result<u64, services::Error> {
-        tracing::trace!("Refusing an unknown Messaging placement size");
-        Err(services::Error::Denied)
     }
 }

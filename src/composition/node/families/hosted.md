@@ -16,10 +16,7 @@ Hosted Publications version 1 (`cr2se.hosted-publication`), accepted upstream in
 `Inputs` holds the directory, node identity, Ledger, peer policy, pinned catalogue, the
 publisher's own placement record and the value budget. The client prices quotes from
 content sizes it knows: the host's own placements from its store, placements stored
-elsewhere from the publisher's record. `NoPlacements` knows nothing and refuses every
-lookup, until the client catalog records placements.
-
-`Installed` exposes the host adapter and store (both absent without a host).
+elsewhere from the publisher's record. The record is the [client placement catalog](../client/placements.md).
 `Installed::resume(coordinator, context)` resumes unfinished host operations after the
 Services coordinator opens and before the Board publishes; it does nothing without a host.
 Errors name the failing stage and stop startup; nothing is published.

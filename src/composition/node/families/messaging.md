@@ -14,12 +14,7 @@
 requester's own placement record and the value budget.
 
 The client prices quotes from placement sizes it knows: this node's own placements come
-from its store, placements bought elsewhere from the requester's record. `NoPlacements`
-is a record that knows nothing and refuses every lookup, used until the client catalog
-records placements.
-
-`Installed` exposes the provider adapter and placement store (both absent without a
-provider). `Installed::resume(coordinator, context)` resumes unfinished provider operations
+from its store, placements bought elsewhere from the requester's record. The record is the [client placement catalog](../client/placements.md). `Installed::resume(coordinator, context)` resumes unfinished provider operations
 after the Services coordinator opens and before the Board publishes; it does nothing
 without a provider.
 
