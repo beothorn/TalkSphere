@@ -29,6 +29,22 @@ pub struct Honest {
     pub dishonest_fraction: f64,
 }
 
+/// The client journey's hosted content arriving over time instead of a fixed set: pending messages that a server protects until
+/// their recipient reads them, and publications (pages and posts) that stay protected for the whole run.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Flows {
+    /// Messages arriving per simulated day.
+    pub messages_per_day: f64,
+    /// Mean seconds a message stays pending before its recipient reads it and its protection ends.
+    pub mean_message_life_seconds: f64,
+    /// Sealed size of one message part in bytes.
+    pub message_bytes: u64,
+    /// Publications arriving per simulated day.
+    pub publications_per_day: f64,
+    /// Sealed size of one publication part in bytes.
+    pub publication_bytes: u64,
+}
+
 /// The whole scenario.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scenario {
@@ -54,6 +70,8 @@ pub struct Scenario {
     pub check_price: u64,
     /// Price of one renewal at a holder.
     pub renew_price: u64,
+    /// Journey content arriving during the run, beside the initial items; `None` keeps the fixed set.
+    pub flows: Option<Flows>,
 }
 
 impl Default for Scenario {
@@ -92,6 +110,7 @@ impl Default for Scenario {
             float_per_holder: 10_000,
             check_price: 3,
             renew_price: 40,
+            flows: None,
         }
     }
 }
@@ -129,6 +148,19 @@ impl Scenario {
         {
             return Err("durations must be positive".into());
         }
+        if let Some(f) = &self.flows {
+            let rates = [f.messages_per_day, f.publications_per_day];
+            if !rates.iter().all(|r| r.is_finite() && *r >= 0.0)
+                || !positive(f.mean_message_life_seconds)
+                || f.message_bytes == 0
+                || f.publication_bytes == 0
+            {
+                return Err(
+                    "journey flows need non-negative rates, a positive life and positive sizes"
+                        .into(),
+                );
+            }
+        }
         if self.params.credit.wanted.is_none() {
             return Err("the policy must publish wanted terms to place replicas".into());
         }
@@ -163,6 +195,35 @@ mod tests {
         assert!(bad(|s| s.honest.mean_online_seconds = 0.0));
         assert!(bad(|s| s.honest.offer_every_seconds = f64::NAN));
         assert!(bad(|s| s.params.credit.wanted = None));
+        let flows = Flows {
+            messages_per_day: 10.0,
+            mean_message_life_seconds: 3600.0,
+            message_bytes: 1024,
+            publications_per_day: 1.0,
+            publication_bytes: 2048,
+        };
+        assert!(
+            Scenario {
+                flows: Some(flows),
+                ..Scenario::default()
+            }
+            .validate()
+            .is_ok()
+        );
+        assert!(bad(|s| s.flows = Some(Flows {
+            messages_per_day: -1.0,
+            mean_message_life_seconds: 1.0,
+            message_bytes: 1,
+            publications_per_day: 0.0,
+            publication_bytes: 1
+        })));
+        assert!(bad(|s| s.flows = Some(Flows {
+            messages_per_day: 1.0,
+            mean_message_life_seconds: 0.0,
+            message_bytes: 1,
+            publications_per_day: 0.0,
+            publication_bytes: 1
+        })));
         assert!(bad(
             |s| s.params.admission.per_peer_connections = s.params.admission.connections + 1
         ));

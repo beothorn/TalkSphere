@@ -103,6 +103,40 @@ float of 10000 credits at its first placement. Credit columns are per item per s
 Noise: with five seeds, differences of a few percent between neighbouring rows (for example the 1 hour and 6 hour check intervals)
 are not meaningful, and a result sitting on a threshold (10 copies at 98.9 % against 99 %) may flip between runs of different size.
 
+## Client journey content flows
+
+Added on 2026-11-26 with the [client journey](../../plans/14_Client_journey/PLAN.md) (step 26). Instead of a fixed set of
+items, content arrives during the run the way a journey server receives it: 200 pending messages a day, each protected until
+its recipient reads it (mean six hours, exponentially distributed) and then released, and 20 publications a day (pages and
+posts) protected for the whole run; one sealed part per item (2048 and 4096 bytes). The fleet is the default 40 flaky clients,
+10 % of them dishonest (they accept copies and keep nothing). Credit columns are run totals, not per item-day, because the item
+count changes during the run. The same `sweep` command regenerates the table.
+
+### Journey content flows (messages until read, publications kept), 10 % dishonest holders
+
+| target | check every | retrievable | target met | not redundant | mean repair | credits issued | credits spent |
+|---|---|---|---|---|---|---|---|
+| 1 | 1 h | 42.5% | 99.4% | 100.0% | 0.1 h | 9547 | 37119 |
+| 1 | 6 h | 39.7% | 99.4% | 100.0% | 0.1 h | 8990 | 14959 |
+| 2 | 1 h | 66.8% | 94.8% | 5.2% | 0.5 h | 18046 | 77272 |
+| 2 | 6 h | 64.6% | 93.3% | 6.7% | 0.7 h | 17084 | 29998 |
+| 3 | 1 h | 73.0% | 52.1% | 5.1% | 4.6 h | 21933 | 98576 |
+| 3 | 6 h | 76.4% | 69.7% | 2.4% | 3.3 h | 22032 | 42900 |
+| 5 | 1 h | 76.7% | 1.2% | 3.7% | 9.2 h | 22743 | 103660 |
+| 5 | 6 h | 73.4% | 0.1% | 4.7% | 5.0 h | 21666 | 38451 |
+
+What the journey flows say, under the model's assumptions:
+
+1. **Supply, not policy, bounds the target.** With content arriving all day and 40 clients offering every half hour while
+   connected, a target of 1 or 2 is met 93 % to 99 % of the time, 3 about half to two thirds of the time, and 5 almost never:
+   the fleet does not contribute copies as fast as content arrives. Retrievability stops improving beyond a target of 3
+   (about 75 %), because new items spend their first hours waiting for any copy. A server should size its target to its
+   fleet's contribution rate, not only to the availability it wants.
+2. **Short-lived messages dominate the cost.** Most protected items are messages read within hours, so most placements end
+   before their first renewal; checking every 6 hours instead of every hour costs less than half as much for the same
+   retrievability.
+3. **Repairs lengthen with the target**, from minutes at targets 1 and 2 to hours at 5, for the same supply reason.
+
 ## Chosen profile
 
 The built-in defaults stay conservative: they reproduce the minimum node, whose target of 2 is CR2SE's minimum for calling data
@@ -127,5 +161,6 @@ real prices, real wipe rates. Replace the model's assumptions in `Scenario` and 
   which real fleets have and which make the same target less safe than shown.
 - Clients are identical apart from the three kinds modelled; real fleets have a long tail.
 - Offers are uniform in time; real phones connect around charging and Wi-Fi.
-- Credits flow only as modelled; the full economy (clients spending the credits they earn) is the client journey's concern.
+- Credits flow only as modelled. The process tests of the client journey exercise clients spending the credits they earn;
+  the simulation still does not model that spending.
 - Five seeds give a rough mean; differences of a few percent are noise.

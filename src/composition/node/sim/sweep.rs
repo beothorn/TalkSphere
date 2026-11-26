@@ -337,6 +337,60 @@ pub fn rate_limits(seconds: u64) -> Result<Table, String> {
 
 /// Every sweep.
 /// # Errors
+/// Vary the replica target and the check interval while journey content arrives: messages protected until read (mean six
+/// hours) and publications protected for the whole run, on the flaky default fleet with some abusive (dishonest) holders.
+/// # Errors
+/// An invalid scenario.
+pub fn journey(size: Size) -> Result<Table, String> {
+    tracing::trace!("Sweeping the journey's content flows");
+    let mut rows = Vec::new();
+    for target in [1usize, 2, 3, 5] {
+        for check_hours in [1u64, 6] {
+            let mut s = base(size);
+            s.items = 1;
+            s.honest.dishonest_fraction = 0.1;
+            s.params.redundancy.target = target;
+            s.params.redundancy.check_seconds = check_hours * 3600;
+            s.flows = Some(crate::composition::node::sim::scenario::Flows {
+                messages_per_day: 200.0,
+                mean_message_life_seconds: 6.0 * 3600.0,
+                message_bytes: 2048,
+                publications_per_day: 20.0,
+                publication_bytes: 4096,
+            });
+            let o = mean(&s, size)?;
+            rows.push(vec![
+                target.to_string(),
+                format!("{check_hours} h"),
+                pct(o.retrievable),
+                pct(o.target_met),
+                pct(o.not_redundant),
+                format!("{:.1} h", o.mean_repair_seconds / 3600.0),
+                o.credits_issued.to_string(),
+                o.credits_spent.to_string(),
+            ]);
+        }
+    }
+    Ok(Table {
+        title:
+            "Journey content flows (messages until read, publications kept), 10 % dishonest holders"
+                .into(),
+        columns: [
+            "target",
+            "check every",
+            "retrievable",
+            "target met",
+            "not redundant",
+            "mean repair",
+            "credits issued",
+            "credits spent",
+        ]
+        .map(String::from)
+        .to_vec(),
+        rows,
+    })
+}
+
 /// An invalid scenario.
 pub fn all(size: Size) -> Result<Vec<Table>, String> {
     tracing::trace!("Running every policy sweep");
@@ -346,6 +400,7 @@ pub fn all(size: Size) -> Result<Vec<Table>, String> {
         check_intervals(size)?,
         dishonest(size)?,
         rate_limits(600)?,
+        journey(size)?,
     ])
 }
 
@@ -364,7 +419,7 @@ mod tests {
     #[test]
     fn sweeps_return_rectangular_reproducible_tables() {
         let tables = all(TINY).unwrap();
-        assert_eq!(tables.len(), 5);
+        assert_eq!(tables.len(), 6);
         for table in &tables {
             assert!(!table.rows.is_empty(), "{}", table.title);
             assert!(

@@ -29,7 +29,7 @@ Roadmap milestone 17. Planned for review; no step is implemented.
 - [x] **23.** Exercise client disconnection, server restart and replica repair.
 - [x] **24.** Exercise unknown outcomes, quota refusals and insufficient credits.
 - [x] **25.** Verify logs and replies exclude secrets, plaintext and content.
-- [ ] **26.** Simulate the journey at scale with the policy harness.
+- [x] **26.** Simulate the journey at scale with the policy harness.
 - [ ] **27.** Publish an operator walkthrough of the journey.
 - [ ] **28.** Complete the journey acceptance evidence and handoff.
 

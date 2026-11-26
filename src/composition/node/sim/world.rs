@@ -143,6 +143,10 @@ struct World<'a> {
     /// The generation of the holder when it confirmed each copy.
     held: BTreeMap<([u8; 16], IdentityId), u64>,
     below_since: BTreeMap<[u8; 16], u64>,
+    /// When each arrived message is read and its protection ends.
+    releases: Vec<(u64, [u8; 16])>,
+    /// Identifier counter for items that arrive during the run.
+    next_item: u64,
     // Counters.
     measured_item_seconds: f64,
     states: [f64; 3],
@@ -226,6 +230,8 @@ impl<'a> World<'a> {
             trust: BTreeMap::new(),
             held: BTreeMap::new(),
             below_since: BTreeMap::new(),
+            releases: Vec::new(),
+            next_item: s.items as u64 + 1,
             measured_item_seconds: 0.0,
             states: [0.0; 3],
             target_met: 0.0,
@@ -248,12 +254,64 @@ impl<'a> World<'a> {
     // Advance the world by one step starting `elapsed` seconds into the run.
     fn step(&mut self, elapsed: u64) {
         let now = START + elapsed;
+        self.flows(now);
         self.churn(now);
         self.offers(now);
         self.maintain(now);
         if elapsed >= WARMUP_SECONDS.min(self.s.horizon_seconds / 4) {
             self.measure(now);
         }
+    }
+
+    // Journey content arrives and read messages stop being protected (their copies at clients lapse at expiry).
+    fn flows(&mut self, now: u64) {
+        let Some(f) = self.s.flows else {
+            return;
+        };
+        let fraction = self.s.step_seconds as f64 / 86_400.0;
+        if self.rng.chance((f.messages_per_day * fraction).min(1.0))
+            && let Some(id) = self.arrive(f.message_bytes, now)
+        {
+            let life = self.rng.exponential(f.mean_message_life_seconds);
+            self.releases.push((now + life, id));
+        }
+        if self
+            .rng
+            .chance((f.publications_per_day * fraction).min(1.0))
+        {
+            self.arrive(f.publication_bytes, now);
+        }
+        let due: Vec<[u8; 16]> = self
+            .releases
+            .iter()
+            .filter(|(at, _)| *at <= now)
+            .map(|(_, id)| *id)
+            .collect();
+        self.releases.retain(|(at, _)| *at > now);
+        for id in due {
+            let _ = self.book.remove(id);
+            self.below_since.remove(&id);
+        }
+    }
+
+    // Add one arriving item of `bytes` sealed bytes; `None` when the book is full.
+    fn arrive(&mut self, bytes: u64, now: u64) -> Option<[u8; 16]> {
+        let mut id = [0u8; 16];
+        id[..8].copy_from_slice(&self.next_item.to_be_bytes());
+        self.next_item += 1;
+        let item = Item {
+            id,
+            size: bytes,
+            sealed_size: bytes,
+            plaintext_hash: [0; 32],
+            created_at: now,
+            replicas: Vec::new(),
+            failed: Vec::new(),
+        };
+        self.book
+            .add(item, &vec![0u8; bytes as usize])
+            .ok()
+            .map(|()| id)
     }
 
     // Clients go online and offline and occasionally lose everything they store.
@@ -703,6 +761,41 @@ mod tests {
             "{half:?}"
         );
         assert!(half.retrievable > 0.5, "{half:?}");
+    }
+
+    // Journey flows add items during the run and stop protecting read messages, while publications stay; a run with flows is
+    // still reproducible from its seed.
+    #[test]
+    fn journey_flows_add_and_release_items() {
+        let flows = crate::composition::node::sim::scenario::Flows {
+            messages_per_day: 2000.0,
+            mean_message_life_seconds: 1800.0,
+            message_bytes: 512,
+            publications_per_day: 200.0,
+            publication_bytes: 1024,
+        };
+        let s = Scenario {
+            flows: Some(flows),
+            ..small()
+        };
+        let mut world = World::new(&s).unwrap();
+        let mut time = 0;
+        while time < s.horizon_seconds {
+            world.step(time);
+            time += s.step_seconds;
+        }
+        let arrived = world.next_item - s.items as u64 - 1;
+        assert!(arrived > 0);
+        let present = world.book.list().len() as u64;
+        assert!(
+            present < s.items as u64 + arrived,
+            "read messages were never released"
+        );
+        assert!(
+            world.book.list().iter().any(|i| i.size == 1024),
+            "publications were not kept"
+        );
+        assert_eq!(run(&s).unwrap(), run(&s).unwrap());
     }
 
     // The machine-readable form carries every measurement under stable names.
