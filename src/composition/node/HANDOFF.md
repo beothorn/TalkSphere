@@ -17,7 +17,8 @@ PoC, not a CR2SE Node API and not interoperability with another implementation.
   provider refuses before work. Control: owner-only root and socket, bounded lines and connections.
 - Credits are provider-issued: the operator records issued and owned credits and trust explicitly.
   Third-party settlement is a configuration flag the library supports but `node-ctl` cannot use.
-- Only provider-issued payment, no wanted Storage, no Node API, Discovery or optional family.
+- Only provider-issued payment; no Node API or Discovery. Wanted Storage and the optional families came with peer policy and
+  the client journey (see below).
 - `grant` idempotency is remembered while the node runs, not across restarts; operations that end
   `unknown_outcome` are journaled but there is no remote status query to resolve them.
 
@@ -40,7 +41,14 @@ accepted exchanges drain up to `--shutdown-ms`, and release the lock; a second s
 
 Production line coverage measured 94.12% with the [coverage procedure](../../../docs/coverage.md).
 
-[Peer policy](../policy/HANDOFF.md) (milestone 12, complete), the
-[Messaging module](../../../plans/11_Messaging_module/PLAN.md) (13), the
-[hosted pages and feeds specification](../../../plans/13_Hosted_publications/PLAN.md) (14) and the
-[full client journey](../../../plans/14_Client_journey/PLAN.md) (17) are planned; the other optional modules remain open.
+## Client journey additions
+
+The [client journey](../../../plans/14_Client_journey/PLAN.md) (milestone 17, complete) extends the node: optional
+[families](families/config.md) in `node.json`, a shared [node authority](authority.md), the
+[client catalogs](client/mod.rs) as every family client's size port, hosted-content [protection and restore](replicas/protect.md),
+and the message, page and feed commands of `node-ctl` ([commands](control/commands.md)). Evidence, limits and the Android handoff
+are in [docs/client-journey](../../../docs/client-journey/ACCEPTANCE.md).
+
+[Peer policy](../policy/HANDOFF.md), [Messaging](../../../plans/11_Messaging_module/PLAN.md), the
+[hosted pages and feeds specification](../../../plans/13_Hosted_publications/PLAN.md) (accepted upstream) and the client journey
+are complete; the other optional modules remain open.

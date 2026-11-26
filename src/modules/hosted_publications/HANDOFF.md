@@ -35,5 +35,7 @@ build `ServiceProvider` and `Client` (with `StorePlacements(store)` as the place
 
 ## Still missing
 
-- **Node composition and the client journey (plan 14):** installing the hosted publication and Page families in `serve`, publishing their offerings after recovery, and publisher and reader commands over a node.
+- **Node composition and the client journey:** done in [plan 14](../../../plans/14_Client_journey/PLAN.md): a `hostedPublications` or `pages` section of `node.json` installs the host or the direct page
+  ([families](../../composition/node/families/hosted.md)), every node installs the clients, and `node-ctl page-publish`, `page-get` and `feed-post` publish and read. Publisher-side renewal and removal
+  of hosted placements have no command yet; they expire ([journey limits](../../../docs/client-journey/ACCEPTANCE.md#known-limits)).
 - **Upstream:** nothing; the proposal is accepted and its three open questions in [REQUIREMENTS.md](REQUIREMENTS.md) are settled.

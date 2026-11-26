@@ -1,6 +1,7 @@
 # Full client journey plan
 
-Roadmap milestone 17. Planned for review; no step is implemented.
+Roadmap milestone 17. Complete: all 28 steps are implemented; see the [acceptance evidence](../../docs/client-journey/ACCEPTANCE.md), the
+[walkthrough](../../docs/client-journey/WALKTHROUGH.md) and the [Android handoff](../../docs/client-journey/HANDOFF.md).
 
 ## Checklist
 
@@ -31,7 +32,7 @@ Roadmap milestone 17. Planned for review; no step is implemented.
 - [x] **25.** Verify logs and replies exclude secrets, plaintext and content.
 - [x] **26.** Simulate the journey at scale with the policy harness.
 - [x] **27.** Publish an operator walkthrough of the journey.
-- [ ] **28.** Complete the journey acceptance evidence and handoff.
+- [x] **28.** Complete the journey acceptance evidence and handoff.
 
 ## Baseline, scope and review
 

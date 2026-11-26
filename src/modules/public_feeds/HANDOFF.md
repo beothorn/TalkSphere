@@ -34,7 +34,8 @@ register both with the Services registry, open the coordinator, call [`service::
 
 ## Still missing
 
-- **Node composition and the client journey (plan 14):** installing the feed family (and the hosted families) in `serve`, publishing their offerings after recovery, publisher and reader commands over a node, the publisher's catalog of
-  hosts and placements, subscriptions and a durable merged view.
+- **Node composition and the client journey:** done in [plan 14](../../../plans/14_Client_journey/PLAN.md): a `feeds` section installs the direct feed, every node installs the reader, the client
+  placement catalog records hosts and placements, and `feed-follow`, `feed-read` and `feed-show` keep durable subscriptions, cursors and the merged view
+  ([follows](../../composition/node/client/follows.md)).
 - **Upstream:** nothing; Hosted Publications is accepted and this module found no new protocol defect.
 - **Not implemented by design:** replies, reactions, edits, reshares, deletion tombstones and free broadcast: version 1 defines none.

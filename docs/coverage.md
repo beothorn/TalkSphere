@@ -315,3 +315,12 @@ Public Feeds completion (milestone 16) measured **1829/1899 production lines (96
 library unit tests only (1286 pass) instrumented directly with the installed `llvm-tools` (`RUSTFLAGS="-C instrument-coverage"`, `llvm-profdata merge`, `llvm-cov export --format=lcov`) because
 `cargo-llvm-cov` was not installed, the Messaging exclusion regex and the inline-test-module filter above. Integration and process suites were not instrumented, so the repository figure is a
 library-only measurement and not comparable to earlier whole-suite numbers.
+
+Client journey completion (milestone 17) measured **42800/47262 production lines (90.56%)** for the repository with every suite
+instrumented (`RUSTFLAGS="-C instrument-coverage"`, all `--tests` targets including the process suites, `llvm-profdata merge
+-failure-mode=all`, `llvm-cov export` over every test binary and the spawned `talksphere` binary, line counts merged per file
+across binaries, the Messaging exclusion regex plus `/examples/`, and the inline-test-module filter above). Inside the new code:
+`src/composition/node/families` **97.00%**, `src/composition/node/client` **93.15%**, `src/composition/node/replicas` **80.48%**,
+`src/composition/node/control/commands` **58.52%**. The last figure is understated: most process tests end by dropping their nodes,
+which kills the `serve` children before they write a profile, so command handlers that the journey process tests exercise end to end
+count only where a node stopped cleanly. All 2852 tests passed (66 suites) and the instrumented run exited 0.

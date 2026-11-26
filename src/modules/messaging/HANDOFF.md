@@ -38,7 +38,8 @@ participant recovered, and the Board refuses the offering while no handler is re
 ## Client side (client journey, plan 14)
 
 - `wire::Remote` builds the endpoint plans with exact ceilings; `receive::Inbox` authenticates, deduplicates by `(senderId, messageId)`
-  and decrypts (its table is in memory: the client catalog must persist it, plan 14 step 14).
+  and decrypts; the client journey persists the deduplication in the [client inbox](../../composition/node/client/inbox.md) and drives every operation through
+  `node-ctl message-*` ([commands](../../composition/node/control/commands.md)). Done in [plan 14](../../../plans/14_Client_journey/PLAN.md).
 - **Identity.** Identity gained a scoped `agree` operation (guarded by `Decrypt`) and `messaging::encryption::decrypt` now takes a
   `PersistentAgreement` holder; [`IdentityAgreement`](identity.md) adapts a loaded Identity, and
   [`composition::messaging::NodeIdentity`](../../composition/messaging.md) adapts a node's shared protected identity (the same one

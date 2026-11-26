@@ -255,7 +255,6 @@ fn journey_help_lists_family_sections_and_commands() {
         "--dir",
         "--sequence",
         "--readers",
-        "--publisher",
         "--body",
         "--own-feed",
         "--direct",

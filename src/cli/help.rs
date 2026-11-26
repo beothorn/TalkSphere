@@ -63,7 +63,6 @@ pub(super) const TOPICS: &[HelpTopic] = &[
             "--dir",
             "--sequence",
             "--readers",
-            "--publisher",
             "--body",
             "--own-feed",
             "--direct",

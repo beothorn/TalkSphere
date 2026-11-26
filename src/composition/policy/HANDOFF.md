@@ -33,7 +33,8 @@ Peer policy is complete for the finite Linux Storage profile. Evidence: [accepta
 
 ## Not done, in order of importance for the next milestones
 
-1. Recovery of an item from replicas (retrieve, open, verify the plaintext hash) when the node's own sealed copy is lost.
-2. A placement rule that excludes or deprioritizes holders that failed checks.
+1. Done in the client journey: recovery of hosted placements from replicas ([protect](../node/replicas/protect.md)), and exclusion of
+   holders that failed a conclusive check ([book](../node/replicas/book.md)).
+2. Done in part: the holders' credit float is visible in `node-ctl replicas`; acquiring it automatically is still open.
 3. An upstream decision on the `retryAfterSeconds` proposal ([CR2SE#13](https://github.com/beothorn/CR2SE/issues/13)), then rate refusals instead of connection close and requester back-off.
-4. Automatic acquisition of the holders' credits that maintenance spends.
+4. Automatic acquisition of the holders' credits that maintenance spends (see 2).

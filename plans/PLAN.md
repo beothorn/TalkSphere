@@ -140,11 +140,17 @@ pages and feeds through TalkSphere servers over CR2SE only.
   recovery, hosted feed posts (HP-09) with a multi-host reader, merging, and an authenticated exercise of both delivery
   modes. Hosted Publications is now accepted upstream; see the
   [Public Feeds acceptance](../src/modules/public_feeds/ACCEPTANCE.md) and [handoff](../src/modules/public_feeds/HANDOFF.md).
-- [ ] **17. [Full client journey](14_Client_journey/PLAN.md).** Over CR2SE only, two servers and several
+- [x] **17. [Full client journey](14_Client_journey/PLAN.md).** Over CR2SE only, two servers and several
   outbound-only clients: clients earn credits by providing Storage, exchange
   encrypted messages, publish and read profile pages and feeds, and each server
   saves its hosted data at client replicas and retrieves it after loss.
-  Planned in 28 steps (revised after feeds); not started.
+  Completed in 28 steps: per-family node configuration, one registry and Board for every family, a shared node authority and
+  published encryption credential, Messaging, Hosted Publications and the direct page and feed in node roots, extracted
+  redundancy rules, protection of hosted content as sealed replica parts with restore after local loss, failed-holder
+  exclusion and a visible credit float, durable client catalogs, `node-ctl` message, page and feed commands, process tests over
+  two servers and three outbound-only clients (earning, restarts, loss and repair, unknown outcomes, refusals, privacy at trace
+  level), journey flows in the simulation, an operator walkthrough and an Android handoff; see the
+  [acceptance evidence](../docs/client-journey/ACCEPTANCE.md).
 
 ## Optional CR2SE modules and full-feature PoC
 
