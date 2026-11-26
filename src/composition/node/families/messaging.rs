@@ -203,6 +203,7 @@ fn open_provider(
 
 // A configured count as a platform size.
 fn count(value: u64) -> Result<usize, String> {
+    tracing::trace!("Converting a Messaging capacity count");
     usize::try_from(value).map_err(|_| "Messaging capacity is too large".to_string())
 }
 

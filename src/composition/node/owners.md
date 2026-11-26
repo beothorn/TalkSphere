@@ -17,8 +17,8 @@ an unreadable snapshot stops startup instead. Provider stores such as `storage/`
 touched, and their contents are not served until the offering is configured again. The Services
 registry recognizes every family's pinned definition through one composite catalogue, but only
 the families actually registered can be selected; a configured family section that cannot be
-composed yet stops startup by name. [Messaging](families/messaging.md) is composed: its requester
-client on every node, its provider when configured, resumed after the coordinator opens and
+composed yet stops startup by name. [Messaging](families/messaging.md) and [Hosted Publications](families/hosted.md) are composed:
+their clients on every node, their providers when configured, resumed after the coordinator opens and
 before publication.
 
 `Owners::publish` publishes the configured Board and every definition (or an empty Board) after

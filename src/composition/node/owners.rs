@@ -39,7 +39,7 @@ pub const BUDGET: Budget = Budget {
     bytes: 65536,
 };
 /// Optional families this node can compose as providers.
-const COMPOSED: &[Family] = &[Family::Messaging];
+const COMPOSED: &[Family] = &[Family::Messaging, Family::Hosted];
 /// Upper bound for each owner call made during startup.
 const STARTUP_DEADLINE: Duration = Duration::from_secs(30);
 /// Authority lifetime budget for local grants, in bytes of control traffic.
@@ -76,6 +76,8 @@ pub struct Owners {
     pub catalog: Arc<FileCatalog>,
     /// Messaging, with its provider when configured.
     pub messaging: families::messaging::Installed,
+    /// Hosted Publications, with its host when configured.
+    pub hosted: families::hosted::Installed,
     /// Whether a provider handler is installed (an offering is configured).
     pub provider: bool,
     /// Validated peer policy parameters read from `policy.json` (defaults when absent).
@@ -240,6 +242,23 @@ pub fn open(
         &registry,
         &sc,
     )?;
+    let hosted = families::hosted::install(
+        config.families.get(Family::Hosted),
+        families::hosted::Inputs {
+            dir: &layout.family(Family::Hosted),
+            local,
+            account: account.clone(),
+            policy: &peer_policy,
+            catalogue: &catalogues.hosted,
+            requester: Arc::new(families::hosted::NoPlacements),
+            budget: BUDGET,
+        },
+        ledger_authority
+            .grant(local, ledger::authority::Action::Coordinate, GRANT_BYTES)
+            .map_err(stage("Ledger grant"))?,
+        &registry,
+        &sc,
+    )?;
     let policy = ledger::terms::Policy {
         requester_credits: true,
         third_party: config.credits.third_party,
@@ -283,13 +302,12 @@ pub fn open(
         .map_err(stage("Storage recovery"))?;
     }
     // Families resume unfinished provider work after the coordinator opened and before anything is published.
-    messaging.resume(
-        &runtime,
-        &services::contract::Context {
-            grant: &coordinate,
-            ..sc
-        },
-    )?;
+    let resume_context = services::contract::Context {
+        grant: &coordinate,
+        ..sc
+    };
+    messaging.resume(&runtime, &resume_context)?;
+    hosted.resume(&runtime, &resume_context)?;
     // The Board holds only derived publication state that every start republishes from the
     // configuration. A withdrawn offering (Storage, wanted Storage or any family) would make the old
     // snapshot unsupported without its provider handler, so drop it and let the new Board replace it.
@@ -367,6 +385,7 @@ pub fn open(
         local,
         authority,
         messaging,
+        hosted,
         provider: storage.is_some(),
         policy: peer_policy,
         params,
@@ -913,6 +932,19 @@ mod tests {
                 .is_ok()
         );
         assert!(provider.messaging.provider.is_none());
+        assert!(provider.hosted.provider.is_none());
+        assert!(
+            provider
+                .registry
+                .select("cr2se.hosted-publication", 1, false)
+                .is_ok()
+        );
+        assert!(
+            provider
+                .registry
+                .select("cr2se.hosted-publication", 1, true)
+                .is_err()
+        );
         assert!(!layout.family(Family::Messaging).exists());
         for family in [
             "cr2se.computation",
@@ -971,6 +1003,42 @@ mod tests {
         without.publish().unwrap();
         assert!(without.messaging.provider.is_none());
         assert!(layout.family(Family::Messaging).join("placements").exists());
+    }
+    // A configured Hosted Publications section installs the host beside Messaging; both offerings are published in the
+    // fixed family order and both providers recover on reopen.
+    #[test]
+    fn configured_hosts_publish_beside_messaging() {
+        let layout = root();
+        let with = NodeConfig::parse(
+            br#"{"version":1,"messaging":{},"hostedPublications":{"capacity":{"perPublisher":2}}}"#,
+        )
+        .unwrap();
+        drop(open(&layout, with.clone(), me(), true).unwrap());
+        let owners = open(&layout, with, me(), false).unwrap();
+        assert!(owners.hosted.provider.is_some());
+        assert!(
+            owners
+                .registry
+                .select("cr2se.hosted-publication", 1, true)
+                .is_ok()
+        );
+        owners.publish().unwrap();
+        let board: serde_json::Value = serde_json::from_slice(&owners.prepared.board).unwrap();
+        let ids: Vec<&str> = board["providedServices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| o["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            ids,
+            vec![
+                "storage-standard",
+                "messaging-standard",
+                "hosted-publication-standard"
+            ]
+        );
+        assert!(layout.family(Family::Hosted).join("journal").exists());
     }
     // A missing owner directory stops startup naming that owner instead of continuing partially.
     #[test]
