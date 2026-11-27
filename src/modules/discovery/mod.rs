@@ -29,3 +29,5 @@ pub mod index;
 pub mod service;
 
 pub mod wire;
+
+pub mod lookup;
