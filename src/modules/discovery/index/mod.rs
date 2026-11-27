@@ -190,17 +190,36 @@ impl Indexer {
             price = batch.price,
             "Accepted a Discovery index batch"
         );
+        self.index_result(ids, plan, accepted_at)
+    }
+
+    /// The result an index batch accepted at `accepted_at` produces, computed without touching the store, so a committed
+    /// batch's reply can be rebuilt after its placements were reclaimed.
+    /// # Errors
+    /// `Invalid` when the identifiers and records differ in number or a time overflows.
+    pub fn index_result(
+        &self,
+        ids: &[IndexId],
+        plan: &Plan,
+        accepted_at: u64,
+    ) -> Result<Response, Error> {
+        if ids.len() != plan.records.len() {
+            return Err(Error::Invalid);
+        }
+        let placements = ids
+            .iter()
+            .zip(&plan.records)
+            .map(|(id, record)| {
+                Ok(PlacementEntry {
+                    index_id: *id,
+                    record_id: record.id(),
+                    stored_until: self.stored_until(record, accepted_at)?,
+                })
+            })
+            .collect::<Result<_, Error>>()?;
         Ok(Response::Index {
             accepted_at,
-            placements: batch
-                .entries
-                .iter()
-                .map(|e| PlacementEntry {
-                    index_id: e.index_id,
-                    record_id: e.record.id(),
-                    stored_until: e.stored_until,
-                })
-                .collect(),
+            placements,
             price: plan.price,
         })
     }

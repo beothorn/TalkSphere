@@ -32,8 +32,8 @@ The address-record vector was recomputed independently and matches.
 - [x] **11.** Page identity and trust listings with exclusive cursors.
 - [x] **12.** Provide the included retention check exactly once per placement.
 - [x] **13.** Check lookup and listing results locally on the requester.
-- [ ] **14.** Serve paid Discovery operations through Services and Ledger.
-- [ ] **15.** Recover index batches and check allowances across coordination failures.
+- [x] **14.** Serve paid Discovery operations through Services and Ledger.
+- [x] **15.** Recover index batches and check allowances across coordination failures.
 - [ ] **16.** Bind Discovery invocations and retention checks to Peer Protocol.
 - [ ] **17.** Run bounded iterative lookups under explicit spending budgets.
 - [ ] **18.** Publish each node's own signed address record with persisted sequences.

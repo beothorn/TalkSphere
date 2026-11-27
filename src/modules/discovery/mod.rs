@@ -25,3 +25,5 @@ pub mod response;
 
 pub mod check;
 pub mod index;
+
+pub mod service;
