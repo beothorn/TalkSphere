@@ -40,7 +40,7 @@ The address-record vector was recomputed independently and matches.
 - [x] **19.** Add Discovery to node configuration, the registry and the Board.
 - [x] **20.** Feed authenticated observations and verified results into the cache.
 - [x] **21.** Add `node-ctl` commands to index, look up, list and check.
-- [ ] **22.** Exercise Discovery between authenticated server and client processes.
+- [x] **22.** Exercise Discovery between authenticated server and client processes.
 - [ ] **23.** Document the module and expose discoverable help.
 - [ ] **24.** Publish acceptance evidence and the Public File Sharing handoff.
 
