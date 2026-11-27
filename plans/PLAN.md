@@ -157,12 +157,17 @@ pages and feeds through TalkSphere servers over CR2SE only.
 These modules are optional in CR2SE's minimum profile and not yet required by
 TalkSphere. Implement each independently and register only complete capabilities.
 
-- [ ] **18. [Discovery module](17_Discovery_module/PLAN.md).** Add signed records, paid atomic indexing, bounded
+- [x] **18. [Discovery module](17_Discovery_module/PLAN.md).** Add signed records, paid atomic indexing, bounded
   iterative lookup, cursors, retention checks and equivocation handling, so clients
-  can find servers they were not configured with. Planned in 24 steps against
+  can find servers they were not configured with. Completed in 24 steps against
   [554246b](https://github.com/beothorn/CR2SE/tree/554246ba529f6f25e5a7d18350715f1d4d1ae69b),
   which fixes the four defects found while planning
-  ([#17](https://github.com/beothorn/CR2SE/issues/17) to [#20](https://github.com/beothorn/CR2SE/issues/20)).
+  ([#17](https://github.com/beothorn/CR2SE/issues/17) to [#20](https://github.com/beothorn/CR2SE/issues/20)): record
+  codecs with independent vectors, durable atomic placements, lookups and listings with complete tied groups, local and
+  included retention checks (with the new `discovery_record_unavailable` code), Services and Peer Protocol bindings with
+  SV-09 recovery, bounded iterative lookup, a `discovery` section in node roots, `node-ctl` Discovery commands and
+  process tests; see the [acceptance evidence](../src/modules/discovery/ACCEPTANCE.md) and
+  [File Sharing handoff](../src/modules/discovery/HANDOFF.md).
 - [ ] **19. Public File Sharing module.** Add canonical manifests, signed
   catalogs, paid ranges, resumable multi-host retrieval, safe paths and
   piece/file verification; reuse Discovery record formats through contracts.

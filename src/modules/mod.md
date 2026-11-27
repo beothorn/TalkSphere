@@ -11,7 +11,9 @@ validated metadata-aware pricing and durable coordination through public owners.
 Peer Protocol exports bounded wire values, body/exchange handling and explicit
 authenticated runtime composition. Storage exports validated assessment and
 durable participant/admission primitives; paid lease creation and a complete
-Storage provider remain unfinished.
+Storage provider remain unfinished. Messaging, Hosted Publications, Pages and Public
+Feeds export the TalkSphere-required families; Discovery exports signed record codecs,
+the indexer, Services bindings and the bounded iterative lookup.
 
 Modules use explicit public contracts; composition selects adapters and grants
 trusted authority. Exporting a module neither opens a listener nor advertises a

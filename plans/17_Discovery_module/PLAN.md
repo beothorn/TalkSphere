@@ -1,6 +1,6 @@
 # Discovery plan
 
-Roadmap milestone 18. Implementation is in progress; checked steps are complete.
+Roadmap milestone 18. All 24 steps are implemented; see the [acceptance evidence](../../src/modules/discovery/ACCEPTANCE.md).
 
 Use the pinned [Discovery specification](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/discovery/README.md),
 [input contract](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/discovery/inputs/README.md),
@@ -41,8 +41,8 @@ The address-record vector was recomputed independently and matches.
 - [x] **20.** Feed authenticated observations and verified results into the cache.
 - [x] **21.** Add `node-ctl` commands to index, look up, list and check.
 - [x] **22.** Exercise Discovery between authenticated server and client processes.
-- [ ] **23.** Document the module and expose discoverable help.
-- [ ] **24.** Publish acceptance evidence and the Public File Sharing handoff.
+- [x] **23.** Document the module and expose discoverable help.
+- [x] **24.** Publish acceptance evidence and the Public File Sharing handoff.
 
 ## Details
 
