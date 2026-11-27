@@ -26,10 +26,10 @@ The address-record vector was recomputed independently and matches.
 - [x] **5.** Decide record currency, supersession and equivocation per record key.
 - [x] **6.** Compute discovery keys and order candidates by XOR distance.
 - [x] **7.** Validate every operation's input and calculate its exact price.
-- [ ] **8.** Persist index placements atomically and durably.
-- [ ] **9.** Maintain bounded current-record views over placements and the cache.
-- [ ] **10.** Answer exact lookups with complete tied groups and candidate indexers.
-- [ ] **11.** Page identity and trust listings with exclusive cursors.
+- [x] **8.** Persist index placements atomically and durably.
+- [x] **9.** Maintain bounded current-record views over placements and the cache.
+- [x] **10.** Answer exact lookups with complete tied groups and candidate indexers.
+- [x] **11.** Page identity and trust listings with exclusive cursors.
 - [ ] **12.** Provide the included retention check exactly once per placement.
 - [ ] **13.** Check lookup and listing results locally on the requester.
 - [ ] **14.** Serve paid Discovery operations through Services and Ledger.

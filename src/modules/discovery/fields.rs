@@ -100,6 +100,22 @@ impl<'a> Fields<'a> {
         }
     }
 
+    /// A uint64 field.
+    pub(crate) fn u64(&self, name: &str) -> Result<u64, Error> {
+        match self.get(name) {
+            Some(Value::Uint64(n)) => Ok(*n),
+            _ => Err(Error::Invalid),
+        }
+    }
+
+    /// A bool field.
+    pub(crate) fn bool(&self, name: &str) -> Result<bool, Error> {
+        match self.get(name) {
+            Some(Value::Bool(b)) => Ok(*b),
+            _ => Err(Error::Invalid),
+        }
+    }
+
     /// A uint32 field.
     pub(crate) fn u32(&self, name: &str) -> Result<u32, Error> {
         match self.get(name) {
@@ -136,6 +152,14 @@ impl Out {
             .map(|b| Value::Bytes(b.to_vec()))
             .collect();
         self.value(name, Value::Array(items));
+    }
+    /// Append a uint64.
+    pub(crate) fn u64(&mut self, name: &str, value: u64) {
+        self.value(name, Value::Uint64(value));
+    }
+    /// Append a bool.
+    pub(crate) fn bool(&mut self, name: &str, value: bool) {
+        self.value(name, Value::Bool(value));
     }
     /// Append a uint32.
     pub(crate) fn u32(&mut self, name: &str, value: u32) {
