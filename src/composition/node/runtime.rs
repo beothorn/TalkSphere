@@ -406,6 +406,10 @@ fn route(
             if let Some(index) = dials.iter().position(|(c, _)| c == &context.connection) {
                 dials.remove(index);
             }
+            // An authenticated connection is local metadata that makes the identity known to this indexer's listings.
+            if let Some(indexer) = &owners.discovery.indexer {
+                indexer.observe(IdentityId(context.peer_identity.0));
+            }
             if upkeep.is_contact(IdentityId(context.peer_identity.0)) {
                 upkeep.connected(IdentityId(context.peer_identity.0));
             }

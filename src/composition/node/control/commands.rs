@@ -40,6 +40,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+mod discovery;
 mod families;
 mod maintain;
 mod messages;
@@ -64,7 +65,7 @@ pub struct Handler {
     pub(super) link: Link,
     pub(super) signal: Signal,
     pub(super) journal: Journal,
-    listen: SocketAddr,
+    pub(super) listen: SocketAddr,
     timeout: Duration,
     granted: Mutex<VecDeque<Granted>>,
 }
@@ -522,6 +523,17 @@ impl Execute for Handler {
             }
             "page-publish" | "page-get" | "feed-post" | "feed-follow" | "feed-unfollow"
             | "feed-read" | "feed-show" => self.publication_operation(request),
+            "discovery"
+            | "discovery-publish"
+            | "discovery-trust-publish"
+            | "discovery-index"
+            | "discovery-resolve"
+            | "discovery-locate"
+            | "discovery-trust"
+            | "discovery-identities"
+            | "discovery-trust-list"
+            | "discovery-check"
+            | "discovery-lookup" => self.discovery_operation(request),
             _ => Err(ControlError::new(
                 Code::Unsupported,
                 "unsupported operation",

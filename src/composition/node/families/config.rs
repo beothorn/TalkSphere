@@ -1,5 +1,5 @@
-//! Effect-free configuration of the optional service families a node provides: Messaging, Hosted Publications, direct pages and
-//! direct feeds.
+//! Effect-free configuration of the optional service families a node provides: Messaging, Hosted Publications, direct pages,
+//! direct feeds and Discovery.
 //!
 //! Callers: [`NodeConfig`](super::super::config::NodeConfig) parsing, `node-show` and family composition. Each `node.json` section
 //! names one family; an absent or `null` section installs no provider, so older node roots keep their behavior. A present
@@ -9,7 +9,7 @@
 //! family term parsers; no filesystem or network effect.
 use crate::modules::{
     board::offering::{Board, Offering},
-    hosted_publications,
+    discovery, hosted_publications,
     identity::api::IdentityId,
     messaging, pages, public_feeds,
 };
@@ -22,6 +22,9 @@ pub const PROFILE_MAXIMUM_CONTENT_BYTES: u64 = 16384;
 const DEFAULT_RETENTION_SECONDS: u64 = 86_400;
 /// Longest total retention any family may offer for one placement, in seconds (one week).
 const DEFAULT_TOTAL_RETENTION_SECONDS: u64 = 604_800;
+/// Largest sum of record bytes one Discovery index invocation may carry in the finite profile, so the batch fits the
+/// profile's 65536-byte value budget with its other fields.
+pub const PROFILE_MAXIMUM_INDEX_BYTES: u64 = 32_768;
 
 /// One optional family a node may provide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -34,11 +37,19 @@ pub enum Family {
     Pages,
     /// The publisher-served `cr2se.open-social-messaging` version 1.
     Feeds,
+    /// `cr2se.discovery` version 1.
+    Discovery,
 }
 
 impl Family {
     /// Every family in a fixed order, the order sections are serialized and offerings published.
-    pub const ALL: [Family; 4] = [Self::Messaging, Self::Hosted, Self::Pages, Self::Feeds];
+    pub const ALL: [Family; 5] = [
+        Self::Messaging,
+        Self::Hosted,
+        Self::Pages,
+        Self::Feeds,
+        Self::Discovery,
+    ];
 
     /// The `node.json` member naming this family's section.
     pub fn section(self) -> &'static str {
@@ -48,6 +59,7 @@ impl Family {
             Self::Hosted => "hostedPublications",
             Self::Pages => "pages",
             Self::Feeds => "feeds",
+            Self::Discovery => "discovery",
         }
     }
 
@@ -59,6 +71,7 @@ impl Family {
             Self::Hosted => "hosted-publication-standard",
             Self::Pages => "page",
             Self::Feeds => "open-social-feed",
+            Self::Discovery => "discovery-standard",
         }
     }
 
@@ -76,6 +89,17 @@ impl Family {
             ),
             Self::Pages => (&["price", "info"], &[]),
             Self::Feeds => (&["pricing", "info"], &["messages"]),
+            Self::Discovery => (
+                &["pricing", "info"],
+                &[
+                    "placements",
+                    "bytes",
+                    "perRequester",
+                    "perSigner",
+                    "perKey",
+                    "records",
+                ],
+            ),
         }
     }
 
@@ -89,6 +113,7 @@ impl Family {
             }
             Self::Pages => include_str!("../../../modules/pages/service/fixtures/offering.json"),
             Self::Feeds => include_str!("../../../modules/public_feeds/fixtures/offering.json"),
+            Self::Discovery => include_str!("../../../modules/discovery/fixtures/offering.json"),
         }
     }
 
@@ -118,6 +143,14 @@ impl Family {
                 "maximumMessageBytes": public_feeds::terms::PROFILE_MAXIMUM_MESSAGE_BYTES,
                 "maximumResponseBytes": public_feeds::terms::PROFILE_MAXIMUM_RESPONSE_BYTES,
             }),
+            // The pinned example's limits, narrowed so a batch, a lookup and a page fit the finite value budget.
+            Self::Discovery => json!({
+                "maximumIndexRecords": 16,
+                "maximumIndexBytes": PROFILE_MAXIMUM_INDEX_BYTES,
+                "maximumIndexRetentionSeconds": DEFAULT_TOTAL_RETENTION_SECONDS,
+                "maximumLookupResults": 32,
+                "maximumListResults": 256,
+            }),
         }
     }
 
@@ -136,7 +169,8 @@ impl Family {
                 "contentByteUsageFactor": per_byte, "contentByteStorageDurationFactor": per_byte_second,
                 "readByteUsageFactor": per_byte, "renewalByteStorageDurationFactor": per_byte_second,
             }),
-            Self::Pages | Self::Feeds => json!({}),
+            // Pages, feeds and Discovery have fixed whole-credit prices, already profile-sized in their fixtures.
+            Self::Pages | Self::Feeds | Self::Discovery => json!({}),
         }
     }
 
@@ -157,6 +191,14 @@ impl Family {
             ],
             Self::Pages => vec![],
             Self::Feeds => vec![("messages", 256)],
+            Self::Discovery => vec![
+                ("placements", 4096),
+                ("bytes", 4_194_304),
+                ("perRequester", 256),
+                ("perSigner", 64),
+                ("perKey", 16),
+                ("records", 4096),
+            ],
         }
     }
 }
@@ -298,6 +340,8 @@ impl Section {
                     && pages::service::terms::Terms::parse(&offering).is_ok()
             }
             Family::Feeds => public_feeds::terms::Terms::parse(&offering).is_ok(),
+            Family::Discovery => discovery::terms::Terms::parse(&offering, placeholder)
+                .is_ok_and(|t| t.maximum_index_bytes <= PROFILE_MAXIMUM_INDEX_BYTES),
         };
         accepted.then_some(()).ok_or_else(refused)
     }
@@ -512,7 +556,43 @@ mod tests {
         families.set(Family::Feeds, &Value::Null).unwrap();
         assert!(families.get(Family::Feeds).is_none());
         let json = families.to_json();
-        assert_eq!(json.len(), 4);
+        assert_eq!(json.len(), 5);
         assert!(json.iter().any(|(name, v)| *name == "pages" && v.is_null()));
+        assert!(
+            json.iter()
+                .any(|(name, v)| *name == "discovery" && v.is_null())
+        );
+    }
+
+    // An empty Discovery section selects the profile limits; a batch larger than the finite value budget, an unknown
+    // capacity member and a zero capacity are refused.
+    #[test]
+    fn discovery_sections_stay_within_the_profile() {
+        let section = Section::parse(Family::Discovery, &json!({}))
+            .unwrap()
+            .unwrap();
+        assert_eq!(section.capacity("perSigner"), Some(64));
+        let offering = section.offering(IdentityId([1; 32])).unwrap();
+        assert_eq!(
+            offering.source["info"]["maximumIndexBytes"],
+            PROFILE_MAXIMUM_INDEX_BYTES
+        );
+        let too_large = json!({"info": {"maximumIndexBytes": PROFILE_MAXIMUM_INDEX_BYTES + 1}});
+        assert!(matches!(
+            Section::parse(Family::Discovery, &too_large),
+            Err(SectionError::Value(_))
+        ));
+        assert!(matches!(
+            Section::parse(Family::Discovery, &json!({"capacity": {"shelves": 1}})),
+            Err(SectionError::Member(_))
+        ));
+        assert!(matches!(
+            Section::parse(Family::Discovery, &json!({"capacity": {"perKey": 0}})),
+            Err(SectionError::Value(_))
+        ));
+        let priced = json!({"pricing": {"model": "cr2se.discovery.v1", "indexBasePrice": 3, "indexRecordPrice": 1,
+            "resolveIdentityPrice": 1, "locateSharePrice": 1, "findTrustPrice": 1, "listIdentitiesPrice": 2,
+            "listTrustPrice": 2}});
+        assert!(Section::parse(Family::Discovery, &priced).is_ok());
     }
 }

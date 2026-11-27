@@ -105,6 +105,12 @@ impl Handler {
                 offering: id.to_string(),
             };
             self.exchange(&contact, peer_id, plan, start, false)?;
+            // A validated Discovery definition on an authenticated Board makes the peer a candidate indexer here.
+            if service == "cr2se.discovery"
+                && let Some(indexer) = &self.owners.discovery.indexer
+            {
+                indexer.note_indexer(peer_id, true);
+            }
             fetched.push((id.to_string(), service.to_string()));
         }
         if !fetched.is_empty() {
@@ -443,7 +449,7 @@ impl Handler {
     }
 
     // Parse an identity text.
-    fn identity_text(text_value: &str) -> Result<IdentityId, ControlError> {
+    pub(super) fn identity_text(text_value: &str) -> Result<IdentityId, ControlError> {
         tracing::trace!("Parsing a provider identity");
         text::parse(text_value)
             .map_err(|_| ControlError::new(Code::Invalid, "provider must be a canonical CR2SE ID"))
@@ -660,6 +666,10 @@ fn entry_contact(entry: &Entry) -> Result<Contact, ControlError> {
     parse_contact(&entry.contact)
 }
 
+/// The refusal message of a check whose provider reported the checked data unreadable (`storage_byte_unavailable` or
+/// `discovery_record_unavailable`): evidence of loss, unlike every other refusal.
+pub(super) const UNAVAILABLE_EVIDENCE: &str = "the peer reported the checked data unavailable";
+
 // Map a Peer Protocol failure; an unknown or interrupted paid exchange is never reported as refused.
 fn peer_error(error: peer::Error, paid: bool) -> ControlError {
     tracing::trace!("Mapping a peer exchange failure");
@@ -677,7 +687,8 @@ fn peer_error(error: peer::Error, paid: bool) -> ControlError {
         E::Unsupported => {
             ControlError::new(Code::Unsupported, "the peer does not support the request")
         }
-        E::Storage | E::Invalid | E::Conflict | E::EvidenceUnavailable => ControlError::new(
+        E::EvidenceUnavailable => ControlError::new(Code::Refused, UNAVAILABLE_EVIDENCE),
+        E::Storage | E::Invalid | E::Conflict => ControlError::new(
             Code::Refused,
             "the peer refused the request before any commitment",
         ),
@@ -697,8 +708,9 @@ fn fields<const N: usize>(members: [(&str, Typed); N]) -> Typed {
 }
 
 /// Services this node can request, and therefore fetches definitions for, one offering each.
-const REQUESTABLE: [&str; 5] = [
+const REQUESTABLE: [&str; 6] = [
     "cr2se.storage",
+    "cr2se.discovery",
     "cr2se.messaging",
     "cr2se.hosted-publication",
     "cr2se.page",

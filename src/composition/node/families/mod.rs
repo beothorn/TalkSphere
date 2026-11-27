@@ -4,6 +4,7 @@
 //! `src/modules/`; this folder only chooses, validates and wires them for one node.
 pub mod config;
 pub mod direct;
+pub mod discovery;
 pub mod hosted;
 pub mod messaging;
 pub mod standards;

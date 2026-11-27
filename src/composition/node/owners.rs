@@ -58,6 +58,8 @@ pub struct Client {
     pub inbox: Arc<super::client::inbox::Inbox>,
     /// Followed publishers and their recorded posts.
     pub follows: Arc<super::client::follows::Follows>,
+    /// Placements this node indexed elsewhere, remembered indexers and its own record version.
+    pub discovery: Arc<super::client::discovery::Discovery>,
 }
 
 /// Every recovered owner plus the validated offering, ready for composition.
@@ -90,6 +92,8 @@ pub struct Owners {
     pub hosted: families::hosted::Installed,
     /// The node's own page and feed, each served when configured.
     pub direct: families::direct::Installed,
+    /// Discovery, with its indexer when configured.
+    pub discovery: families::discovery::Installed,
     /// Whether a provider handler is installed (an offering is configured).
     pub provider: bool,
     /// Validated peer policy parameters read from `policy.json` (defaults when absent).
@@ -245,6 +249,10 @@ pub fn open(
             super::client::follows::Follows::open(&client_dir.join("feeds"), local)
                 .map_err(opened("subscriptions"))?,
         ),
+        discovery: Arc::new(
+            super::client::discovery::Discovery::open(&client_dir.join("discovery"), local)
+                .map_err(opened("Discovery catalog"))?,
+        ),
     };
     let sizes = Arc::new(super::client::placements::Sizes(client.placements.clone()));
     let messaging = families::messaging::install(
@@ -290,6 +298,18 @@ pub fn open(
             authority: authority.clone(),
             pages: &catalogues.pages,
             feeds: &catalogues.feeds,
+            budget: BUDGET,
+        },
+        &registry,
+        &sc,
+    )?;
+    let discovery = families::discovery::install(
+        config.families.get(Family::Discovery),
+        families::discovery::Inputs {
+            dir: &layout.family(Family::Discovery),
+            local,
+            catalogue: &catalogues.discovery,
+            requester: client.discovery.clone(),
             budget: BUDGET,
         },
         &registry,
@@ -344,6 +364,7 @@ pub fn open(
     };
     messaging.resume(&runtime, &resume_context)?;
     hosted.resume(&runtime, &resume_context)?;
+    discovery.resume(&runtime, &resume_context)?;
     direct.resume(&runtime, &resume_context)?;
     // The Board holds only derived publication state that every start republishes from the
     // configuration. A withdrawn offering (Storage, wanted Storage or any family) would make the old
@@ -428,6 +449,7 @@ pub fn open(
         client,
         messaging,
         hosted,
+        discovery,
         direct,
         provider: storage.is_some(),
         policy: peer_policy,
@@ -981,6 +1003,20 @@ mod tests {
                 .select("cr2se.hosted-publication", 1, true)
                 .is_err()
         );
+        // The Discovery requester is installed on every node; the indexer only with a section.
+        assert!(provider.discovery.provider.is_none() && provider.discovery.indexer.is_none());
+        assert!(
+            provider
+                .registry
+                .select("cr2se.discovery", 1, false)
+                .is_ok()
+        );
+        assert!(
+            provider
+                .registry
+                .select("cr2se.discovery", 1, true)
+                .is_err()
+        );
         // Both publisher-served readers are installed; neither is served without a section.
         assert!(provider.direct.page.is_none() && provider.direct.feed.is_none());
         for service in ["cr2se.page", "cr2se.open-social-messaging"] {
@@ -996,7 +1032,6 @@ mod tests {
         assert!(!layout.family(Family::Messaging).exists());
         for family in [
             "cr2se.computation",
-            "cr2se.discovery",
             "cr2se.files",
             "cr2se.feeds",
             "cr2se.pages",

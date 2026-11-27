@@ -4,9 +4,9 @@
   when any member accepts it, and otherwise fails with the last member's refusal
   (`Unsupported` when it has no members). Each family's pinned catalogue refuses every
   other family's definition, so at most one member accepts.
-- `Catalogues::new()`: loads the pinned Storage, Messaging, Hosted Publications, Page
-  and Public Feeds catalogues; fails only on a build defect, naming the catalogue.
-- `Catalogues::recognized()`: the composite of all five, which a node's Services
+- `Catalogues::new()`: loads the pinned Storage, Messaging, Hosted Publications, Page,
+  Public Feeds and Discovery catalogues; fails only on a build defect, naming the catalogue.
+- `Catalogues::recognized()`: the composite of all six, which a node's Services
   registry validates definitions with.
 - `Catalogues::definition(section, issuer)`: the standard definition of a configured
   family's offering issued by `issuer`; fails naming the family when the Board or the

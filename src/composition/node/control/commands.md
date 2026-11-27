@@ -11,7 +11,8 @@ providers), `leases` and `outcomes` (optionally unknown only).
 Paid Storage, always under an explicit spending ceiling:
 - `fetch` authenticates a contact and returns its provided offerings and `encryption`, its Board `identityEncryption`
   credential as `verified` (with `x25519PublicKey`), `absent` or `invalid`; it caches the definition of the first offering of each
-  family this node can request (Storage, Messaging, Hosted Publications, Page, feeds). A contact may be an ID alone: the request then uses
+  family this node can request (Storage, Discovery, Messaging, Hosted Publications, Page, feeds); a validated Discovery
+  offering also makes the peer a candidate indexer at this node's own indexer. A contact may be an ID alone: the request then uses
   the peer's live authenticated connection, whichever side opened it, and fails at once without charge when there is none.
 - `store` sends a nonempty object (at most 16384 bytes); the lease is cataloged only after the result
   is validated.
@@ -66,3 +67,17 @@ part item IDs, backup size, expiry). The node never acquires holder credits by i
 
 Family offerings are selected by the identifiers TalkSphere nodes publish (`messaging-standard`,
 `hosted-publication-standard`, `page`, `open-social-feed`).
+
+Discovery (see `talksphere help discovery`), each paid step bounded by the exact price and `maximum`:
+- `discovery` shows recorded placements, remembered indexers and the own record version without contacting anyone.
+- `discovery-publish {via, maximum, endpoints?, lifetimeSeconds?}` records the next own version, signs the address record
+  (the listening address by default; an unspecified IP is refused) and indexes it at each indexer;
+  `discovery-trust-publish {subject, via, maximum}` signs this node's exact local trust (millionths x 1000) as a trust record;
+  `discovery-index {record, via, maximum}` indexes a supplied record. Each placement is recorded before the reply.
+- `discovery-resolve {identity}`, `discovery-locate {share}` and `discovery-trust {subject}`, with `{via, maximum, limit?}`, run one
+  exact lookup at one indexer; `discovery-identities {after?}` and `discovery-trust-list {afterEvaluator?, afterSubject?,
+  afterRecord?}` page a listing. An answer that fails its local check is refused; verified records are cached by this node's
+  indexer and referred candidates are remembered.
+- `discovery-check {placement, via}` runs the free included retention check; `discovery_record_unavailable` is reported as `fail`.
+- `discovery-lookup {identity | share | subject, maximum, via?, queries?}` follows referrals from the contacts and remembered
+  indexers, nearest first, with `maximum` bounding the total.

@@ -109,6 +109,54 @@ const ACTIONS: &[(&str, &[&str], &[&str])] = &[
     ("feed-unfollow", &["--publisher"], &[]),
     ("feed-read", &["--max-spend"], &[]),
     ("feed-show", &[], &[]),
+    ("discovery", &[], &[]),
+    (
+        "discovery-publish",
+        &["--via", "--max-spend"],
+        &["--endpoints", "--lifetime-seconds"],
+    ),
+    (
+        "discovery-trust-publish",
+        &["--subject", "--via", "--max-spend"],
+        &["--lifetime-seconds"],
+    ),
+    ("discovery-index", &["--file", "--via", "--max-spend"], &[]),
+    (
+        "discovery-resolve",
+        &["--identity", "--via", "--max-spend"],
+        &["--limit"],
+    ),
+    (
+        "discovery-locate",
+        &["--share", "--via", "--max-spend"],
+        &["--limit"],
+    ),
+    (
+        "discovery-trust",
+        &["--subject", "--via", "--max-spend"],
+        &["--limit"],
+    ),
+    (
+        "discovery-identities",
+        &["--via", "--max-spend"],
+        &["--after", "--limit"],
+    ),
+    (
+        "discovery-trust-list",
+        &["--via", "--max-spend"],
+        &[
+            "--after-evaluator",
+            "--after-subject",
+            "--after-record",
+            "--limit",
+        ],
+    ),
+    ("discovery-check", &["--placement", "--via"], &[]),
+    (
+        "discovery-lookup",
+        &["--max-spend"],
+        &["--identity", "--share", "--subject", "--via", "--queries"],
+    ),
 ];
 
 /// Options that are switches and take no value.
@@ -173,6 +221,17 @@ pub(super) fn parse(words: &[String]) -> Result<Ctl, String> {
             );
         }
     }
+    if action == "discovery-lookup"
+        && ["--identity", "--share", "--subject"]
+            .iter()
+            .filter(|name| options.contains_key(**name))
+            .count()
+            != 1
+    {
+        return Err(
+            "discovery-lookup requires exactly one of --identity, --share and --subject".into(),
+        );
+    }
     if action == "check"
         && options.contains_key("--expected-file") == options.contains_key("--expected-byte")
     {
@@ -198,6 +257,9 @@ pub(super) fn parse(words: &[String]) -> Result<Ctl, String> {
                 | "--expected-expiry"
                 | "--minimum-release"
                 | "--sequence"
+                | "--lifetime-seconds"
+                | "--limit"
+                | "--queries"
         );
         if numeric && value.parse::<u64>().is_err() {
             return Err(format!("{name} must be an unsigned integer"));
@@ -263,6 +325,14 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         ("--publisher", "publisher"),
         ("--hosts", "hosts"),
         ("--direct", "direct"),
+        ("--endpoints", "endpoints"),
+        ("--subject", "subject"),
+        ("--identity", "identity"),
+        ("--share", "share"),
+        ("--after", "after"),
+        ("--after-evaluator", "afterEvaluator"),
+        ("--after-subject", "afterSubject"),
+        ("--after-record", "afterRecord"),
     ] {
         if let Some(v) = o.get(flag) {
             set(key, json!(v));
@@ -279,6 +349,9 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         ("--expected-expiry", "expectedExpiresAt"),
         ("--minimum-release", "minimumRelease"),
         ("--sequence", "sequence"),
+        ("--lifetime-seconds", "lifetimeSeconds"),
+        ("--limit", "limit"),
+        ("--queries", "queries"),
     ] {
         if let Some(v) = number(flag) {
             set(key, json!(v));
@@ -315,11 +388,18 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
     if let Some(path) = o.get("--file") {
         let data =
             std::fs::read(path).map_err(|_| "the file to store is unreadable".to_string())?;
+        // A Discovery record file holds one exact signed record; every other file is content to store.
+        let key = if ctl.action == "discovery-index" {
+            "record"
+        } else {
+            "data"
+        };
         set(
-            "data",
+            key,
             json!(crate::composition::node::control::protocol::hex(&data)),
         );
     }
+
     // A recipient credential shared out of band (the recipient's node-ctl credential output) is read locally.
     if let Some(path) = o.get("--credential") {
         let credential =
@@ -610,6 +690,34 @@ mod tests {
         );
         assert!(parse(&words("--node-root r feed-read --max-spend 4")).is_ok());
         assert!(parse(&words("--node-root r feed-show")).is_ok());
+        // Discovery commands need their selector, contacts and spending bound; a lookup takes exactly one target.
+        for ok in [
+            "--node-root r discovery",
+            "--node-root r discovery-publish --via s --max-spend 3",
+            "--node-root r discovery-publish --via s,t --max-spend 3 --endpoints 10.0.0.1:9 --lifetime-seconds 60",
+            "--node-root r discovery-trust-publish --subject p --via s --max-spend 3",
+            "--node-root r discovery-index --file f --via s --max-spend 3",
+            "--node-root r discovery-resolve --identity p --via s --max-spend 1 --limit 4",
+            "--node-root r discovery-locate --share h --via s --max-spend 1",
+            "--node-root r discovery-trust --subject p --via s --max-spend 1",
+            "--node-root r discovery-identities --via s --max-spend 2 --after p --limit 5",
+            "--node-root r discovery-trust-list --via s --max-spend 2 --after-evaluator e --after-subject p --after-record h",
+            "--node-root r discovery-check --placement h --via s",
+            "--node-root r discovery-lookup --identity p --max-spend 9 --via s --queries 3",
+        ] {
+            assert!(parse(&words(ok)).is_ok(), "{ok}");
+        }
+        for bad in [
+            "--node-root r discovery-publish --via s",
+            "--node-root r discovery-resolve --identity p --via s",
+            "--node-root r discovery-resolve --identity p --via s --max-spend 1 --limit x",
+            "--node-root r discovery-check --placement h",
+            "--node-root r discovery-lookup --max-spend 9",
+            "--node-root r discovery-lookup --identity p --subject q --max-spend 9",
+            "--node-root r discovery-identities --via s --max-spend 2 --subject p",
+        ] {
+            assert!(parse(&words(bad)).is_err(), "{bad}");
+        }
         for bad in [
             "",
             "--node-root",

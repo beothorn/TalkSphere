@@ -12,15 +12,18 @@ finite profile.
 | `hostedPublications` | `cr2se.hosted-publication` v1 | `pricing`, `checkPrice`, `info` | `placements` (512), `contentBytes` (4 MiB), `perPublisher` (128) |
 | `pages` | publisher-served `cr2se.page` v1 | `price`, `info` | none |
 | `feeds` | publisher-served `cr2se.open-social-messaging` v1 | `pricing`, `info` | `messages` (256) |
+| `discovery` | `cr2se.discovery` v1 | `pricing`, `info` | `placements` (4096), `bytes` (4 MiB), `perRequester` (256), `perSigner` (64), `perKey` (16), `records` (4096 cached) |
 
 `info` members replace only what they name. Profile defaults: payloads, hosted
 content and page resources at most 16384 bytes (`PROFILE_MAXIMUM_CONTENT_BYTES`);
 retention up to one day per period and one week in total; feeds up to 16 results,
-16384-byte messages and 32768-byte responses.
+16384-byte messages and 32768-byte responses; Discovery batches of up to 16 records
+and 32768 bytes (`PROFILE_MAXIMUM_INDEX_BYTES`), a week of retention, 32 lookup
+results and 256-entry pages, with the pinned example's whole-credit prices.
 
 ## Contract
 
-- `Family`: one of `Messaging`, `Hosted`, `Pages`, `Feeds`. `ALL` lists them in the
+- `Family`: one of `Messaging`, `Hosted`, `Pages`, `Feeds`, `Discovery`. `ALL` lists them in the
   fixed order used for serialization and publication. `section()` gives the
   `node.json` member name and `offering_id()` the Board offering identifier.
 - `Section::defaults(family)`: the configuration `{}` selects.

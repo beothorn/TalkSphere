@@ -36,10 +36,10 @@ The address-record vector was recomputed independently and matches.
 - [x] **15.** Recover index batches and check allowances across coordination failures.
 - [x] **16.** Bind Discovery invocations and retention checks to Peer Protocol.
 - [x] **17.** Run bounded iterative lookups under explicit spending budgets.
-- [ ] **18.** Publish each node's own signed address record with persisted sequences.
-- [ ] **19.** Add Discovery to node configuration, the registry and the Board.
-- [ ] **20.** Feed authenticated observations and verified results into the cache.
-- [ ] **21.** Add `node-ctl` commands to index, look up, list and check.
+- [x] **18.** Publish each node's own signed address record with persisted sequences.
+- [x] **19.** Add Discovery to node configuration, the registry and the Board.
+- [x] **20.** Feed authenticated observations and verified results into the cache.
+- [x] **21.** Add `node-ctl` commands to index, look up, list and check.
 - [ ] **22.** Exercise Discovery between authenticated server and client processes.
 - [ ] **23.** Document the module and expose discoverable help.
 - [ ] **24.** Publish acceptance evidence and the Public File Sharing handoff.
