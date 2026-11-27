@@ -23,4 +23,5 @@ pub mod request;
 
 pub mod response;
 
+pub mod check;
 pub mod index;

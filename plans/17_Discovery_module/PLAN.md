@@ -30,8 +30,8 @@ The address-record vector was recomputed independently and matches.
 - [x] **9.** Maintain bounded current-record views over placements and the cache.
 - [x] **10.** Answer exact lookups with complete tied groups and candidate indexers.
 - [x] **11.** Page identity and trust listings with exclusive cursors.
-- [ ] **12.** Provide the included retention check exactly once per placement.
-- [ ] **13.** Check lookup and listing results locally on the requester.
+- [x] **12.** Provide the included retention check exactly once per placement.
+- [x] **13.** Check lookup and listing results locally on the requester.
 - [ ] **14.** Serve paid Discovery operations through Services and Ledger.
 - [ ] **15.** Recover index batches and check allowances across coordination failures.
 - [ ] **16.** Bind Discovery invocations and retention checks to Peer Protocol.
