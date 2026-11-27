@@ -37,6 +37,8 @@ pub enum Code {
     InternalError,
     /// Original Storage check reached an authorized active byte that could not be read.
     StorageByteUnavailable,
+    /// Original included Discovery retention check reached an authorized active placement whose bytes could not be read.
+    DiscoveryRecordUnavailable,
     /// Unknown remote code, treated only as a generic failure.
     Unknown,
 }
@@ -56,6 +58,7 @@ impl Code {
             "conflict" => Self::Conflict,
             "internal_error" => Self::InternalError,
             "storage_byte_unavailable" => Self::StorageByteUnavailable,
+            "discovery_record_unavailable" => Self::DiscoveryRecordUnavailable,
             _ => Self::Unknown,
         }
     }
@@ -74,6 +77,7 @@ impl Code {
             Self::Conflict => "conflict",
             Self::InternalError => "internal_error",
             Self::StorageByteUnavailable => "storage_byte_unavailable",
+            Self::DiscoveryRecordUnavailable => "discovery_record_unavailable",
             Self::Unknown => return None,
         })
     }
@@ -95,6 +99,15 @@ impl Code {
             Error::Unknown => return Err(Error::Unknown),
         })
     }
+    /// The unavailability code of the checked `service`: Storage byte checks and Discovery retention checks each have their
+    /// own; no other family may report unreadable evidence distinctly.
+    pub fn unavailable_for(service: &str) -> Option<Self> {
+        match service {
+            "cr2se.storage" => Some(Self::StorageByteUnavailable),
+            "cr2se.discovery" => Some(Self::DiscoveryRecordUnavailable),
+            _ => None,
+        }
+    }
     /// Map a completed failure to a local category while the separately retained Code preserves its exact known meaning.
     pub fn error(self) -> Error {
         tracing::trace!("Mapping a complete peer failure to a local category");
@@ -103,7 +116,9 @@ impl Code {
             Self::Unsupported => Error::Unsupported,
             Self::NotAvailable | Self::InternalError | Self::Unknown => Error::Unavailable,
             Self::NotAuthorized => Error::Denied,
-            Self::StorageByteUnavailable => Error::EvidenceUnavailable,
+            Self::StorageByteUnavailable | Self::DiscoveryRecordUnavailable => {
+                Error::EvidenceUnavailable
+            }
             Self::TermsChanged | Self::Conflict => Error::Conflict,
             Self::PriceRejected | Self::InsufficientCredits => Error::Insufficient,
             Self::ResourceLimit => Error::Limit,

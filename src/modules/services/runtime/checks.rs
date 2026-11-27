@@ -386,7 +386,7 @@ impl<P: Persistence> Coordinator<P> {
         if peer.local != self.config.local
             || op.terms.requester != peer.local
             || op.terms.provider != peer.remote
-            || op.service != "cr2se.storage"
+            || !matches!(op.service.as_str(), "cr2se.storage" | "cr2se.discovery")
         {
             return Err(Error::Denied);
         }
@@ -395,7 +395,8 @@ impl<P: Persistence> Coordinator<P> {
         }
         let info = op.check.as_mut().ok_or(Error::Unsupported)?;
         let sent = info.sent.ok_or(Error::Unknown)?;
-        if info.included()
+        // Storage reports unavailability for a paid check, Discovery for its included retention check, never otherwise.
+        if info.included() != (op.service == "cr2se.discovery")
             || sent.epoch != stamp.epoch
             || !stamp
                 .milliseconds

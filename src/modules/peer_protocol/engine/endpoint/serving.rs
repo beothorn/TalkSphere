@@ -160,13 +160,12 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
                 current,
                 self.scope.deadline,
             )?)),
-            peer::proposal::Mode::Check => Quote::Check(Box::new(owner.checks.issue(
-                &pc,
-                &sc,
-                proposal,
-                current,
-                self.scope.deadline,
-            )?)),
+            peer::proposal::Mode::Check => Quote::Check(Box::new({
+                self.checked = Some(proposal.authorized().selection().offering().service.clone());
+                owner
+                    .checks
+                    .issue(&pc, &sc, proposal, current, self.scope.deadline)?
+            })),
         };
         let record = Record::Control(match &quote {
             Quote::Work(q) => q.bytes().to_vec(),
@@ -420,7 +419,16 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
     pub(super) fn refuse(&mut self, output: &mut Output, error: Error) -> Result<(), Error> {
         tracing::trace!("Reconciling a known endpoint refusal before emitting a failure");
         self.cause = Some(error);
-        self.refuse_code(output, peer::failure::Code::classify(error, false)?)
+        let mut code = peer::failure::Code::classify(error, false)?;
+        // Unreadable evidence has a distinct code only for the family whose check reported it.
+        if code == peer::failure::Code::StorageByteUnavailable {
+            code = self
+                .checked
+                .as_deref()
+                .and_then(peer::failure::Code::unavailable_for)
+                .unwrap_or(peer::failure::Code::InternalError);
+        }
+        self.refuse_code(output, code)
     }
     // Preserve a known protocol refusal category while independently proving abort for accepted work.
     pub(super) fn refuse_code(

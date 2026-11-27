@@ -12,6 +12,12 @@ storage_byte_unavailable is the distinct uncharged, challenge-bound report that 
 authorized active Storage byte cannot be returned, defined by
 [CR2SE issue #12](https://github.com/beothorn/CR2SE/issues/12). It maps to a
 local evidence-unavailable category; every other refusal stays generic.
+discovery_record_unavailable is the equivalent report for an authorized included
+Discovery retention check whose retained bytes cannot be read, defined by
+[CR2SE 554246b](https://github.com/beothorn/CR2SE/commit/554246ba529f6f25e5a7d18350715f1d4d1ae69b).
+unavailable_for(service) returns the code of the checked family (Storage or
+Discovery) and nothing for any other; a provider endpoint sends the code of the
+check it served, and a requester accepts only its own family's code.
 
 Failure contains Code and optional untrusted UTF-8 diagnostic. parse decodes one
 validated failure Message without financial effects. record emits only defined

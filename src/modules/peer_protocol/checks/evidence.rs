@@ -341,7 +341,11 @@ impl Receiver {
                 Ok(observed)
             }
             Phase::Failure(failure) => {
-                if failure.code == super::super::failure::Code::StorageByteUnavailable {
+                if Some(failure.code)
+                    == super::super::failure::Code::unavailable_for(
+                        &self.invocation.offering.service,
+                    )
+                {
                     let stamp = match stamp {
                         Some(stamp) => stamp,
                         None => self.clock.mark()?.1,

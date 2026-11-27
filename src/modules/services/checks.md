@@ -27,8 +27,11 @@ sent. Counter overflow fails explicitly. Included attempts and all replay bindin
 are journaled in the same operation namespace as ordinary work.
 
 Rules.unavailable_outcome interprets a timely, authenticated, uncharged
-storage_byte_unavailable report using private expectations; its default is
-Inconclusive, and lost evidence or generic refusal never counts as failure.
+storage_byte_unavailable report (paid Storage check) or discovery_record_unavailable
+report (included Discovery check) using private expectations; its default is
+Inconclusive, and lost evidence or generic refusal never counts as failure. A
+reported unavailability consumes an included allowance on both sides, so a second
+check of the same scope is refused.
 
 Rules.evidence_schema explicitly describes provider evidence separately from the
 requester-computed check.output; its conservative default is Unsupported. Known

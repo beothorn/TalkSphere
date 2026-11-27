@@ -51,12 +51,25 @@ impl<P: Persistence> Coordinator<P> {
                 .challenge(&invocation, &input)?;
             op.phase = Phase::Executing;
             self.save(context, &mut state, op.clone())?;
-            let evidence = state
+            let included = info.included();
+            let evidence = match state
                 .pins
                 .get(&key)
                 .ok_or(Error::Unavailable)?
                 .provider()?
-                .evidence(&invocation, &input)?;
+                .evidence(&invocation, &input)
+            {
+                // An included check that found its resource unreadable has used its allowance: record that durably before
+                // the refusal is reported, so a repeated check is refused rather than answered.
+                Err(Error::EvidenceUnavailable) if included => {
+                    if let Some(check) = op.check.as_mut() {
+                        check.unavailable = true;
+                    }
+                    self.save(context, &mut state, op)?;
+                    return Err(Error::EvidenceUnavailable);
+                }
+                other => other?,
+            };
             let bounded = Context {
                 version: context.version,
                 grant: context.grant,

@@ -61,6 +61,7 @@ pub(super) fn provider<
         completed: Some(completed),
         failure: None,
         cause: None,
+        checked: None,
     };
     stream.emit(output, &record)?;
     Ok(Box::new(stream))

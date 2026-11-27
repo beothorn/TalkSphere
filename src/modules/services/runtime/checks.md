@@ -54,3 +54,8 @@ Concurrent admission counts reserved, consumed and unknown matching owner scopes
 retains original limits across all history and releases only acknowledged aborts
 or definitively incomplete responses. Journal uncertainty requires authoritative
 reload; delivery-write failures do not silently change local guard accounting.
+
+check_unavailable accepts a timely report only for a paid Storage check or an
+included Discovery check on the original stream. On the provider, an included
+check whose evidence is unreadable is durably marked before the refusal is sent,
+so its allowance stays consumed.

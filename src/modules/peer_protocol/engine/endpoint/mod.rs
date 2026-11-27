@@ -204,6 +204,7 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
                 completed: None,
                 failure: None,
                 cause: None,
+                checked: None,
             }))
         })
     }
@@ -242,6 +243,8 @@ struct Stream<P: services::persistence::Persistence, L: ledger::persistence::Per
     completed: Option<std::sync::mpsc::SyncSender<requests::Completion>>,
     failure: Option<peer::failure::Failure>,
     cause: Option<Error>,
+    // The service of an accepted remote check, which selects its unavailability failure code.
+    checked: Option<String>,
 }
 // Construct per-call contexts with the original admission deadline, never a renewed queue-delay timeout.
 fn context(grant: &peer::authority::Grant, deadline: Instant) -> Context<'_> {

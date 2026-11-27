@@ -27,3 +27,5 @@ pub mod check;
 pub mod index;
 
 pub mod service;
+
+pub mod wire;

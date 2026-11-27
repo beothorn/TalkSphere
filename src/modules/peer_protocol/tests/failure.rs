@@ -76,6 +76,21 @@ fn exact_codes_and_bounded_diagnostics() {
     }
     assert!(Failure::parse(&Message::parse(br#"{"type":"board.get"}"#, 65536).unwrap()).is_err());
 }
+// Each family's unreadable-evidence report has its own exact spelling, maps to the same local category, and is selected
+// only for the family whose check reported it.
+#[test]
+fn unavailable_evidence_codes_belong_to_their_family() {
+    for (service, spelling) in [
+        ("cr2se.storage", "storage_byte_unavailable"),
+        ("cr2se.discovery", "discovery_record_unavailable"),
+    ] {
+        let code = Code::unavailable_for(service).unwrap();
+        assert_eq!(code.wire(), Some(spelling));
+        assert_eq!(Code::parse(spelling), code);
+        assert_eq!(code.error(), Error::EvidenceUnavailable);
+    }
+    assert_eq!(Code::unavailable_for("cr2se.messaging"), None);
+}
 // Provider failure requires acknowledged abort; committed work cannot be described as uncharged even if its response was lost.
 #[test]
 fn provider_failure_requires_authoritative_uncommitted_abort() {

@@ -296,6 +296,10 @@ impl Info {
     // In-flight reservations and uncertain delivery hold capacity without falsely reporting completed consumption.
     pub(crate) fn allowance(&self, aborted: bool) -> Allowance {
         tracing::trace!("Reading local included allowance state");
+        // A reported unreadable placement consumes an included allowance: the provider has answered the one check.
+        if self.unavailable && self.included() {
+            return Allowance::Consumed;
+        }
         match self.delivery {
             Some(Delivery::Complete) => Allowance::Consumed,
             Some(Delivery::Incomplete) => Allowance::Released,
