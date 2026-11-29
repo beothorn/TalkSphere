@@ -47,6 +47,8 @@ pub enum Error {
     Storage,
     /// An authorized active Storage check cannot read the original byte.
     EvidenceUnavailable,
+    /// The provider does not host the complete public share a retrieval names; refused before acceptance.
+    ShareUnavailable,
     /// Commitment may have occurred; recover through status.
     Unknown,
     /// A required local dependency is unavailable.

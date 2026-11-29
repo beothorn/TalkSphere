@@ -32,7 +32,7 @@ all three are fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/comm
 - [x] **13.** Check manifest, download and catalog results locally on the requester.
 - [x] **14.** Serve paid File Sharing operations through Services and Ledger.
 - [x] **15.** Recover File Sharing operations across coordination failures.
-- [ ] **16.** Bind File Sharing invocations to Peer Protocol with the unavailability code.
+- [x] **16.** Bind File Sharing invocations to Peer Protocol with the unavailability code.
 - [ ] **17.** Keep verified pieces durably so downloads resume.
 - [ ] **18.** Download one share from several hosts under per-host spending bounds.
 - [ ] **19.** Extract verified trees into a destination without escapes or aliases.

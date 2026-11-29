@@ -75,7 +75,7 @@ impl From<services::Error> for Error {
         match error {
             services::Error::Invalid => Self::Invalid,
             services::Error::Unsupported => Self::Unsupported,
-            services::Error::Denied => Self::NotAvailable,
+            services::Error::Denied | services::Error::ShareUnavailable => Self::NotAvailable,
             services::Error::Limit | services::Error::Cancelled => Self::Limit,
             services::Error::Conflict => Self::Conflict,
             services::Error::Insufficient => Self::Insufficient,

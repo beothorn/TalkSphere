@@ -39,6 +39,8 @@ pub enum Code {
     StorageByteUnavailable,
     /// Original included Discovery retention check reached an authorized active placement whose bytes could not be read.
     DiscoveryRecordUnavailable,
+    /// A File Sharing retrieval named a share the provider does not host completely; uncharged, before acceptance.
+    ShareUnavailable,
     /// Unknown remote code, treated only as a generic failure.
     Unknown,
 }
@@ -59,6 +61,7 @@ impl Code {
             "internal_error" => Self::InternalError,
             "storage_byte_unavailable" => Self::StorageByteUnavailable,
             "discovery_record_unavailable" => Self::DiscoveryRecordUnavailable,
+            "share_unavailable" => Self::ShareUnavailable,
             _ => Self::Unknown,
         }
     }
@@ -78,6 +81,7 @@ impl Code {
             Self::InternalError => "internal_error",
             Self::StorageByteUnavailable => "storage_byte_unavailable",
             Self::DiscoveryRecordUnavailable => "discovery_record_unavailable",
+            Self::ShareUnavailable => "share_unavailable",
             Self::Unknown => return None,
         })
     }
@@ -96,6 +100,7 @@ impl Code {
             Error::Insufficient => Self::InsufficientCredits,
             Error::Storage | Error::Unavailable => Self::InternalError,
             Error::EvidenceUnavailable => Self::StorageByteUnavailable,
+            Error::ShareUnavailable => Self::ShareUnavailable,
             Error::Unknown => return Err(Error::Unknown),
         })
     }
@@ -119,6 +124,7 @@ impl Code {
             Self::StorageByteUnavailable | Self::DiscoveryRecordUnavailable => {
                 Error::EvidenceUnavailable
             }
+            Self::ShareUnavailable => Error::ShareUnavailable,
             Self::TermsChanged | Self::Conflict => Error::Conflict,
             Self::PriceRejected | Self::InsufficientCredits => Error::Insufficient,
             Self::ResourceLimit => Error::Limit,

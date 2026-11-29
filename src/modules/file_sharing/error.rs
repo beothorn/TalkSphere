@@ -54,7 +54,8 @@ impl From<Error> for services::Error {
         match error {
             Error::Invalid => Self::Invalid,
             Error::Unsupported => Self::Unsupported,
-            Error::NotAvailable | Error::ShareUnavailable => Self::Denied,
+            Error::NotAvailable => Self::Denied,
+            Error::ShareUnavailable => Self::ShareUnavailable,
             Error::Limit => Self::Limit,
             Error::Conflict => Self::Conflict,
             Error::Insufficient => Self::Insufficient,
@@ -76,6 +77,7 @@ impl From<services::Error> for Error {
             services::Error::Limit | services::Error::Cancelled => Self::Limit,
             services::Error::Conflict => Self::Conflict,
             services::Error::Insufficient => Self::Insufficient,
+            services::Error::ShareUnavailable => Self::ShareUnavailable,
             services::Error::Storage | services::Error::EvidenceUnavailable => Self::Storage,
             services::Error::Unknown => Self::Unknown,
             services::Error::Unavailable => Self::Unavailable,
@@ -87,13 +89,14 @@ impl From<services::Error> for Error {
 mod tests {
     use super::*;
 
-    // Every category maps to Services and back, except the share rejection, which Services conceals until it has its own code.
+    // Every category maps to Services and back; the share rejection keeps its own category end to end.
     #[test]
     fn errors_round_trip_through_services() {
         for error in [
             Error::Invalid,
             Error::Unsupported,
             Error::NotAvailable,
+            Error::ShareUnavailable,
             Error::Limit,
             Error::Conflict,
             Error::Insufficient,
@@ -103,10 +106,6 @@ mod tests {
         ] {
             assert_eq!(Error::from(services::Error::from(error)), error);
         }
-        assert_eq!(
-            services::Error::from(Error::ShareUnavailable),
-            services::Error::Denied
-        );
         assert_eq!(Error::from(messaging::Error::Storage), Error::Storage);
     }
 }

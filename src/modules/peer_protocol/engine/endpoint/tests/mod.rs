@@ -138,6 +138,7 @@ fn call(
 
 mod discovery;
 mod feeds;
+mod files;
 mod hosted_publications;
 mod incoming;
 mod invitations;

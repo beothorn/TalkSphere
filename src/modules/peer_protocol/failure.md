@@ -18,6 +18,10 @@ Discovery retention check whose retained bytes cannot be read, defined by
 unavailable_for(service) returns the code of the checked family (Storage or
 Discovery) and nothing for any other; a provider endpoint sends the code of the
 check it served, and a requester accepts only its own family's code.
+share_unavailable is the uncharged pre-acceptance rejection of a File Sharing
+manifest or download for a share the provider does not host completely
+([CR2SE cbe4e31](https://github.com/beothorn/CR2SE/commit/cbe4e31056b98311f0e2b05075057038373a9062)); only
+it means the provider lacks the share.
 
 Failure contains Code and optional untrusted UTF-8 diagnostic. parse decodes one
 validated failure Message without financial effects. record emits only defined

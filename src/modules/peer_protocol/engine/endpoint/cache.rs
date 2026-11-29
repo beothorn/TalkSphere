@@ -197,6 +197,7 @@ impl services::quote::Current for Current {
             Error::Unknown => services::Error::Unknown,
             Error::Unavailable => services::Error::Unavailable,
             Error::EvidenceUnavailable => services::Error::EvidenceUnavailable,
+            Error::ShareUnavailable => services::Error::ShareUnavailable,
         })
     }
 }

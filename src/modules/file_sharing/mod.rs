@@ -26,3 +26,6 @@ pub mod service;
 pub mod standard;
 
 pub mod terms;
+
+#[cfg(target_os = "linux")]
+pub mod wire;

@@ -53,7 +53,8 @@ impl From<services::Error> for Error {
         match error {
             services::Error::Invalid => Self::Invalid,
             services::Error::Unsupported => Self::Unsupported,
-            services::Error::Denied => Self::NotAvailable,
+            // Another family's pre-acceptance share refusal is an unavailable item here.
+            services::Error::Denied | services::Error::ShareUnavailable => Self::NotAvailable,
             services::Error::Limit => Self::Limit,
             services::Error::Conflict => Self::Conflict,
             services::Error::Insufficient => Self::Insufficient,

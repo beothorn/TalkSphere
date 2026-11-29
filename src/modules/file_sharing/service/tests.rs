@@ -667,7 +667,7 @@ fn refusals_before_acceptance_are_uncharged() {
     };
     assert_eq!(
         node.admit(1, &unknown.value(), 100).err(),
-        Some(Error::Denied)
+        Some(Error::ShareUnavailable)
     );
     let short = Request::Manifest {
         share_id: share(&node),

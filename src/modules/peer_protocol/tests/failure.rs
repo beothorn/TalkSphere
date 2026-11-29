@@ -91,6 +91,23 @@ fn unavailable_evidence_codes_belong_to_their_family() {
     }
     assert_eq!(Code::unavailable_for("cr2se.messaging"), None);
 }
+// The share rejection has its exact spelling, is distinct from a concealed refusal and maps to its own category.
+#[test]
+fn share_unavailable_is_distinct_from_concealed_refusals() {
+    assert_eq!(
+        Code::parse("share_unavailable").wire(),
+        Some("share_unavailable")
+    );
+    assert_eq!(
+        Code::classify(Error::ShareUnavailable, false),
+        Ok(Code::ShareUnavailable)
+    );
+    assert_eq!(Code::ShareUnavailable.error(), Error::ShareUnavailable);
+    assert_ne!(
+        Code::parse("not_available").error(),
+        Error::ShareUnavailable
+    );
+}
 // Provider failure requires acknowledged abort; committed work cannot be described as uncharged even if its response was lost.
 #[test]
 fn provider_failure_requires_authoritative_uncommitted_abort() {

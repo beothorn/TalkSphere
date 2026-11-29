@@ -25,6 +25,8 @@ pub enum Error {
     Storage,
     /// An authorized active Storage check cannot read the original byte.
     EvidenceUnavailable,
+    /// The provider does not host the requested public share (`share_unavailable`).
+    ShareUnavailable,
     /// Effects may have committed; consult owner status.
     Unknown,
     /// Required dependency unavailable.
@@ -86,6 +88,7 @@ impl From<crate::modules::services::Error> for Error {
             Source::Insufficient => Self::Insufficient,
             Source::Storage => Self::Storage,
             Source::EvidenceUnavailable => Self::EvidenceUnavailable,
+            Source::ShareUnavailable => Self::ShareUnavailable,
             Source::Unknown => Self::Unknown,
             Source::Unavailable => Self::Unavailable,
         }
