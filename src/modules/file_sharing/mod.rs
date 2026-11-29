@@ -3,6 +3,8 @@
 //!
 //! Callers: node composition, Services registration, the requester's `node-ctl` commands and Discovery publication. See
 //! [the module guide](README.md).
+pub mod check;
+
 pub mod error;
 
 #[cfg(target_os = "linux")]
