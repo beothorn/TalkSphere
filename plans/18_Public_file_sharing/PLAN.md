@@ -39,7 +39,7 @@ all three are fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/comm
 - [x] **20.** Add File Sharing to node configuration, the registry and the Board.
 - [x] **21.** Publish hosted shares to Discovery indexers and locate hosts for a share.
 - [x] **22.** Add `node-ctl` commands to share, catalog, fetch and download files.
-- [ ] **23.** Exercise File Sharing between authenticated server and client processes.
+- [x] **23.** Exercise File Sharing between authenticated server and client processes.
 - [ ] **24.** Document the module and expose discoverable help.
 - [ ] **25.** Publish acceptance evidence and the remaining-milestone handoff.
 
