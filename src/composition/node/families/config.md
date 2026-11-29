@@ -13,17 +13,20 @@ finite profile.
 | `pages` | publisher-served `cr2se.page` v1 | `price`, `info` | none |
 | `feeds` | publisher-served `cr2se.open-social-messaging` v1 | `pricing`, `info` | `messages` (256) |
 | `discovery` | `cr2se.discovery` v1 | `pricing`, `info` | `placements` (4096), `bytes` (4 MiB), `perRequester` (256), `perSigner` (64), `perKey` (16), `records` (4096 cached) |
+| `files` | `cr2se.public-file-sharing` v1 | `pricing`, `info` | `shares` (64), `bytes` (256 MiB) |
 
 `info` members replace only what they name. Profile defaults: payloads, hosted
 content and page resources at most 16384 bytes (`PROFILE_MAXIMUM_CONTENT_BYTES`);
 retention up to one day per period and one week in total; feeds up to 16 results,
 16384-byte messages and 32768-byte responses; Discovery batches of up to 16 records
 and 32768 bytes (`PROFILE_MAXIMUM_INDEX_BYTES`), a week of retention, 32 lookup
-results and 256-entry pages, with the pinned example's whole-credit prices.
+results and 256-entry pages, with the pinned example's whole-credit prices; File
+Sharing manifests up to 32768 bytes, one 16384-byte piece per download, 256 files and
+64 catalog records per page, which operators may only narrow.
 
 ## Contract
 
-- `Family`: one of `Messaging`, `Hosted`, `Pages`, `Feeds`, `Discovery`. `ALL` lists them in the
+- `Family`: one of `Messaging`, `Hosted`, `Pages`, `Feeds`, `Discovery`, `Files`. `ALL` lists them in the
   fixed order used for serialization and publication. `section()` gives the
   `node.json` member name and `offering_id()` the Board offering identifier.
 - `Section::defaults(family)`: the configuration `{}` selects.

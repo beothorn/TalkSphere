@@ -260,7 +260,7 @@ mod tests {
         use crate::composition::node::families::config::Family;
         let me = IdentityId([1; 32]);
         let config = NodeConfig::parse(
-            br#"{"version":1,"feeds":{},"messaging":{},"pages":{},"discovery":{}}"#,
+            br#"{"version":1,"feeds":{},"messaging":{},"pages":{},"discovery":{},"files":{}}"#,
         )
         .unwrap();
         let prepared = prepare(
@@ -286,7 +286,8 @@ mod tests {
                 "messaging-standard",
                 "page",
                 "open-social-feed",
-                "discovery-standard"
+                "discovery-standard",
+                "public-files"
             ]
         );
         for offering in board["providedServices"].as_array().unwrap() {
@@ -303,7 +304,8 @@ mod tests {
                 "messaging-standard",
                 "page",
                 "open-social-feed",
-                "discovery-standard"
+                "discovery-standard",
+                "public-files"
             ]
         );
         assert!(
@@ -314,7 +316,7 @@ mod tests {
         );
         // The Board parser accepts the whole document, so every family offering is well formed together.
         crate::modules::board::offering::Board::parse(&prepared.board, Default::default()).unwrap();
-        assert_eq!(Family::ALL.len(), 5);
+        assert_eq!(Family::ALL.len(), 6);
     }
     // Wanted terms the Storage family cannot honor are refused before anything is published.
     #[test]

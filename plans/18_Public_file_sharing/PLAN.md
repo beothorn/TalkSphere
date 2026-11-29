@@ -36,9 +36,9 @@ all three are fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/comm
 - [x] **17.** Keep verified pieces durably so downloads resume.
 - [x] **18.** Download one share from several hosts under per-host spending bounds.
 - [x] **19.** Extract verified trees into a destination without escapes or aliases.
-- [ ] **20.** Add File Sharing to node configuration, the registry and the Board.
-- [ ] **21.** Publish hosted shares to Discovery indexers and locate hosts for a share.
-- [ ] **22.** Add `node-ctl` commands to share, catalog, fetch and download files.
+- [x] **20.** Add File Sharing to node configuration, the registry and the Board.
+- [x] **21.** Publish hosted shares to Discovery indexers and locate hosts for a share.
+- [x] **22.** Add `node-ctl` commands to share, catalog, fetch and download files.
 - [ ] **23.** Exercise File Sharing between authenticated server and client processes.
 - [ ] **24.** Document the module and expose discoverable help.
 - [ ] **25.** Publish acceptance evidence and the remaining-milestone handoff.

@@ -670,6 +670,9 @@ fn entry_contact(entry: &Entry) -> Result<Contact, ControlError> {
 /// `discovery_record_unavailable`): evidence of loss, unlike every other refusal.
 pub(super) const UNAVAILABLE_EVIDENCE: &str = "the peer reported the checked data unavailable";
 
+/// The refusal message of a host that does not hold the requested share (`share_unavailable`).
+pub(super) const SHARE_UNAVAILABLE: &str = "the peer does not host the share";
+
 // Map a Peer Protocol failure; an unknown or interrupted paid exchange is never reported as refused.
 fn peer_error(error: peer::Error, paid: bool) -> ControlError {
     tracing::trace!("Mapping a peer exchange failure");
@@ -688,6 +691,7 @@ fn peer_error(error: peer::Error, paid: bool) -> ControlError {
             ControlError::new(Code::Unsupported, "the peer does not support the request")
         }
         E::EvidenceUnavailable => ControlError::new(Code::Refused, UNAVAILABLE_EVIDENCE),
+        E::ShareUnavailable => ControlError::new(Code::Refused, SHARE_UNAVAILABLE),
         E::Storage | E::Invalid | E::Conflict => ControlError::new(
             Code::Refused,
             "the peer refused the request before any commitment",
@@ -708,7 +712,8 @@ fn fields<const N: usize>(members: [(&str, Typed); N]) -> Typed {
 }
 
 /// Services this node can request, and therefore fetches definitions for, one offering each.
-const REQUESTABLE: [&str; 6] = [
+const REQUESTABLE: [&str; 7] = [
+    "cr2se.public-file-sharing",
     "cr2se.storage",
     "cr2se.discovery",
     "cr2se.messaging",

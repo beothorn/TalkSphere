@@ -512,7 +512,7 @@ fn manifest_pieces_and_catalog_complete_over_real_endpoints() {
         share_id: id,
         maximum_manifest_bytes: 4096,
     };
-    let (plan, ceiling) = downloader.remote.invoke(&request, None).unwrap();
+    let (plan, ceiling) = downloader.remote.invoke(&request, None, 1000).unwrap();
     let (output, charged) = run(&downloader, &host, 5, plan).unwrap();
     assert!(charged <= ceiling);
     let Response::Manifest {
@@ -541,7 +541,10 @@ fn manifest_pieces_and_catalog_complete_over_real_endpoints() {
         share_id: id,
         range,
     };
-    let (plan, price) = downloader.remote.invoke(&request, Some(&manifest)).unwrap();
+    let (plan, price) = downloader
+        .remote
+        .invoke(&request, Some(&manifest), 1000)
+        .unwrap();
     assert_eq!(price, 2);
     let (output, charged_data) = run(&downloader, &host, 7, plan).unwrap();
     assert_eq!(charged_data, 2);
@@ -562,6 +565,7 @@ fn manifest_pieces_and_catalog_complete_over_real_endpoints() {
                 limit: 2,
             },
             None,
+            1000,
         )
         .unwrap();
     let (output, catalog_price) = run(&downloader, &host, 9, plan).unwrap();
@@ -581,7 +585,7 @@ fn an_unhosted_share_is_refused_without_charge() {
         share_id: ShareId([9; 32]),
         maximum_manifest_bytes: 4096,
     };
-    let (plan, _) = downloader.remote.invoke(&request, None).unwrap();
+    let (plan, _) = downloader.remote.invoke(&request, None, 1000).unwrap();
     let result = call(&downloader.endpoint, &host, 5, plan).result;
     assert_eq!(result.err(), Some(Error::ShareUnavailable));
     assert_eq!(owned(&downloader), 100);

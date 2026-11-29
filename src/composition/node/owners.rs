@@ -60,6 +60,8 @@ pub struct Client {
     pub follows: Arc<super::client::follows::Follows>,
     /// Placements this node indexed elsewhere, remembered indexers and its own record version.
     pub discovery: Arc<super::client::discovery::Discovery>,
+    /// Verified manifests and pieces of shares this node is downloading.
+    pub files: Arc<crate::modules::file_sharing::download::Pieces>,
 }
 
 /// Every recovered owner plus the validated offering, ready for composition.
@@ -94,6 +96,8 @@ pub struct Owners {
     pub direct: families::direct::Installed,
     /// Discovery, with its indexer when configured.
     pub discovery: families::discovery::Installed,
+    /// Public File Sharing, with its host when configured.
+    pub files: families::files::Installed,
     /// Whether a provider handler is installed (an offering is configured).
     pub provider: bool,
     /// Validated peer policy parameters read from `policy.json` (defaults when absent).
@@ -253,6 +257,13 @@ pub fn open(
             super::client::discovery::Discovery::open(&client_dir.join("discovery"), local)
                 .map_err(opened("Discovery catalog"))?,
         ),
+        files: Arc::new(
+            crate::modules::file_sharing::download::Pieces::open(
+                &client_dir.join("files"),
+                Default::default(),
+            )
+            .map_err(|_| "the downloaded files store could not be opened".to_string())?,
+        ),
     };
     let sizes = Arc::new(super::client::placements::Sizes(client.placements.clone()));
     let messaging = families::messaging::install(
@@ -315,6 +326,19 @@ pub fn open(
         &registry,
         &sc,
     )?;
+    let files = families::files::install(
+        config.families.get(Family::Files),
+        families::files::Inputs {
+            dir: &layout.family(Family::Files),
+            local,
+            signer: authority.clone(),
+            catalogue: &catalogues.files,
+            pieces: client.files.clone(),
+            budget: BUDGET,
+        },
+        &registry,
+        &sc,
+    )?;
     let policy = ledger::terms::Policy {
         requester_credits: true,
         third_party: config.credits.third_party,
@@ -365,6 +389,7 @@ pub fn open(
     messaging.resume(&runtime, &resume_context)?;
     hosted.resume(&runtime, &resume_context)?;
     discovery.resume(&runtime, &resume_context)?;
+    files.resume(&runtime, &resume_context)?;
     direct.resume(&runtime, &resume_context)?;
     // The Board holds only derived publication state that every start republishes from the
     // configuration. A withdrawn offering (Storage, wanted Storage or any family) would make the old
@@ -450,6 +475,7 @@ pub fn open(
         messaging,
         hosted,
         discovery,
+        files,
         direct,
         provider: storage.is_some(),
         policy: peer_policy,
@@ -1001,6 +1027,20 @@ mod tests {
             provider
                 .registry
                 .select("cr2se.hosted-publication", 1, true)
+                .is_err()
+        );
+        // The File Sharing requester is installed on every node; the host only with a section.
+        assert!(provider.files.provider.is_none() && provider.files.engine.is_none());
+        assert!(
+            provider
+                .registry
+                .select("cr2se.public-file-sharing", 1, false)
+                .is_ok()
+        );
+        assert!(
+            provider
+                .registry
+                .select("cr2se.public-file-sharing", 1, true)
                 .is_err()
         );
         // The Discovery requester is installed on every node; the indexer only with a section.

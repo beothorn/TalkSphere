@@ -11,7 +11,7 @@ providers), `leases` and `outcomes` (optionally unknown only).
 Paid Storage, always under an explicit spending ceiling:
 - `fetch` authenticates a contact and returns its provided offerings and `encryption`, its Board `identityEncryption`
   credential as `verified` (with `x25519PublicKey`), `absent` or `invalid`; it caches the definition of the first offering of each
-  family this node can request (Storage, Discovery, Messaging, Hosted Publications, Page, feeds); a validated Discovery
+  family this node can request (File Sharing, Storage, Discovery, Messaging, Hosted Publications, Page, feeds); a validated Discovery
   offering also makes the peer a candidate indexer at this node's own indexer. A contact may be an ID alone: the request then uses
   the peer's live authenticated connection, whichever side opened it, and fails at once without charge when there is none.
 - `store` sends a nonempty object (at most 16384 bytes); the lease is cataloged only after the result
@@ -81,3 +81,13 @@ Discovery (see `talksphere help discovery`), each paid step bounded by the exact
 - `discovery-check {placement, via}` runs the free included retention check; `discovery_record_unavailable` is reported as `fail`.
 - `discovery-lookup {identity | share | subject, maximum, via?, queries?}` follows referrals from the contacts and remembered
   indexers, nearest first, with `maximum` bounding the total.
+
+Public File Sharing (see `talksphere help files`), each paid step bounded by the exact price and `maximum`:
+- `files-share {path}` builds and imports a local file or tree (host nodes only); `files-withdraw {share, via?, maximum?}`
+  stops hosting and optionally indexes the negative record; `files-publish {share, via, maximum}` indexes the current record.
+- `files-catalog {via, maximum, after?, limit?}` and `files-manifest {share, via, maximum}` fetch and check one page or one
+  manifest (the manifest is kept).
+- `files-download {share, maximum, via?, locate?, indexers?, queries?, maximumPerHost?, output?}` downloads missing verified
+  pieces from the hosts given or found by a bounded Discovery lookup (each host's address resolved separately), reports spending
+  and dropped hosts per host, journals unknown outcomes and extracts a complete share into `output`.
+- `files` shows hosted shares and downloads without contacting anyone.

@@ -42,6 +42,7 @@ use std::{
 
 mod discovery;
 mod families;
+mod files;
 mod maintain;
 mod messages;
 mod peer;
@@ -534,6 +535,8 @@ impl Execute for Handler {
             | "discovery-trust-list"
             | "discovery-check"
             | "discovery-lookup" => self.discovery_operation(request),
+            "files" | "files-share" | "files-withdraw" | "files-publish" | "files-catalog"
+            | "files-manifest" | "files-download" => self.files_operation(request),
             _ => Err(ControlError::new(
                 Code::Unsupported,
                 "unsupported operation",
@@ -807,8 +810,13 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+        assert!(run(&h, 5, "files", json!({})).unwrap()["hosted"].is_null());
+        assert_eq!(
+            code(run(&h, 6, "files-share", json!({"path": "/tmp"}))),
+            Code::Unsupported
+        );
         for family in [
-            "compute", "message", "discover", "files", "feeds", "pages", "",
+            "compute", "message", "discover", "file", "feeds", "pages", "",
         ] {
             assert_eq!(
                 code(run(&h, 4, family, json!({}))),

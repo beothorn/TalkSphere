@@ -62,16 +62,17 @@ impl Remote {
         }
     }
 
-    /// Plan one invocation bounded by [`Remote::ceiling`].
+    /// Plan one invocation bounded by the smaller of [`Remote::ceiling`] and the caller's `bound`, returning that bound.
     /// # Errors
     /// As [`Remote::ceiling`].
     pub fn invoke(
         &self,
         request: &Request,
         manifest: Option<&Manifest>,
+        bound: u64,
     ) -> Result<(Plan, u64), Error> {
         tracing::trace!("Planning a remote File Sharing invocation");
-        let ceiling = self.ceiling(request, manifest)?;
+        let ceiling = self.ceiling(request, manifest)?.min(bound);
         Ok((
             Plan::Invoke(Box::new(Invocation {
                 selection: self.selection.clone(),

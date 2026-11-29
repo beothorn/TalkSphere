@@ -148,7 +148,7 @@ impl Handler {
     }
 
     // Index one record at every host of `via`, each bounded by `maximum`, recording each placement before the reply.
-    fn index_everywhere(
+    pub(super) fn index_everywhere(
         &self,
         request: &Request,
         record: &Record,
@@ -383,8 +383,29 @@ impl Handler {
     // A bounded iterative lookup from the given contacts and every remembered indexer, spending at most `maximum` in total.
     fn discovery_lookup(&self, request: &Request, start: Instant) -> Result<Value, ControlError> {
         let target = target(request)?;
-        let mut contacts: Vec<Contact> = match request.optional_text("via")? {
-            Some(_) => self.contacts(request, "via")?,
+        let (outcome, learned) =
+            self.run_lookup(request, "via", target, request.u64("maximum")?, start)?;
+        self.learn_records(&outcome.records, &learned);
+        Ok(json!({
+            "records": outcome.records.iter().map(record_json).collect::<Vec<_>>(),
+            "spent": outcome.spent,
+            "stop": match outcome.stop { Stop::Enough => "enough", Stop::Exhausted => "exhausted", Stop::Queries => "queries", Stop::Credits => "credits" },
+            "visits": outcome.visits.iter().map(|(id, visit)| visit_json(*id, visit)).collect::<Vec<_>>(),
+        }))
+    }
+
+    /// Run a bounded iterative lookup for `target` from the contacts of request parameter `via` and every remembered indexer,
+    /// returning the outcome and the candidate address records learned on the way.
+    pub(super) fn run_lookup(
+        &self,
+        request: &Request,
+        via: &str,
+        target: Target,
+        maximum: u64,
+        start: Instant,
+    ) -> Result<(lookup::Outcome, Vec<Vec<u8>>), ControlError> {
+        let contacts: Vec<Contact> = match request.optional_text(via)? {
+            Some(_) => self.contacts(request, via)?,
             None => Vec::new(),
         };
         let mut bootstrap: Vec<Candidate> = contacts
@@ -406,11 +427,11 @@ impl Handler {
         if bootstrap.is_empty() {
             return Err(ControlError::new(
                 Code::Invalid,
-                "give --via contacts or remember an indexer first",
+                "give indexer contacts or remember an indexer first",
             ));
         }
         let limits = Limits {
-            credits: request.u64("maximum")?,
+            credits: maximum,
             queries: request
                 .optional_u64("queries")?
                 .map_or(Ok(Limits::default().queries), u32::try_from)
@@ -419,7 +440,7 @@ impl Handler {
         };
         let mut hop = NodeHop {
             handler: self,
-            contacts: std::mem::take(&mut contacts),
+            contacts,
             start,
             learned: Vec::new(),
         };
@@ -429,20 +450,18 @@ impl Handler {
         };
         let outcome = lookup::run(target, bootstrap, limits, window, now(), &mut hop);
         let learned = std::mem::take(&mut hop.learned);
+        Ok((outcome, learned))
+    }
+
+    /// Keep the verified records and candidate addresses a lookup found.
+    pub(super) fn learn_records(&self, records: &[Record], candidates: &[Vec<u8>]) {
         self.learn(
-            &outcome
-                .records
+            &records
                 .iter()
                 .map(|r| r.bytes().to_vec())
                 .collect::<Vec<_>>(),
-            learned.iter().map(Vec::as_slice),
+            candidates.iter().map(Vec::as_slice),
         );
-        Ok(json!({
-            "records": outcome.records.iter().map(record_json).collect::<Vec<_>>(),
-            "spent": outcome.spent,
-            "stop": match outcome.stop { Stop::Enough => "enough", Stop::Exhausted => "exhausted", Stop::Queries => "queries", Stop::Credits => "credits" },
-            "visits": outcome.visits.iter().map(|(id, visit)| visit_json(*id, visit)).collect::<Vec<_>>(),
-        }))
     }
 
     // The local Discovery state: recorded placements, remembered indexers and the own record version.
@@ -651,7 +670,7 @@ fn target(request: &Request) -> Result<Target, ControlError> {
 }
 
 // A 32-byte hexadecimal request parameter.
-fn fixed(request: &Request, name: &str) -> Result<[u8; 32], ControlError> {
+pub(super) fn fixed(request: &Request, name: &str) -> Result<[u8; 32], ControlError> {
     unhex(request.text(name)?)
         .and_then(|b| b.try_into().ok())
         .ok_or_else(|| ControlError::new(Code::Invalid, format!("{name} must be 32 bytes of hex")))

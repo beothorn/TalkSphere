@@ -1,5 +1,5 @@
 //! Effect-free configuration of the optional service families a node provides: Messaging, Hosted Publications, direct pages,
-//! direct feeds and Discovery.
+//! direct feeds, Discovery and Public File Sharing.
 //!
 //! Callers: [`NodeConfig`](super::super::config::NodeConfig) parsing, `node-show` and family composition. Each `node.json` section
 //! names one family; an absent or `null` section installs no provider, so older node roots keep their behavior. A present
@@ -9,7 +9,7 @@
 //! family term parsers; no filesystem or network effect.
 use crate::modules::{
     board::offering::{Board, Offering},
-    discovery, hosted_publications,
+    discovery, file_sharing, hosted_publications,
     identity::api::IdentityId,
     messaging, pages, public_feeds,
 };
@@ -39,16 +39,19 @@ pub enum Family {
     Feeds,
     /// `cr2se.discovery` version 1.
     Discovery,
+    /// `cr2se.public-file-sharing` version 1.
+    Files,
 }
 
 impl Family {
     /// Every family in a fixed order, the order sections are serialized and offerings published.
-    pub const ALL: [Family; 5] = [
+    pub const ALL: [Family; 6] = [
         Self::Messaging,
         Self::Hosted,
         Self::Pages,
         Self::Feeds,
         Self::Discovery,
+        Self::Files,
     ];
 
     /// The `node.json` member naming this family's section.
@@ -60,6 +63,7 @@ impl Family {
             Self::Pages => "pages",
             Self::Feeds => "feeds",
             Self::Discovery => "discovery",
+            Self::Files => "files",
         }
     }
 
@@ -72,6 +76,7 @@ impl Family {
             Self::Pages => "page",
             Self::Feeds => "open-social-feed",
             Self::Discovery => "discovery-standard",
+            Self::Files => "public-files",
         }
     }
 
@@ -100,6 +105,7 @@ impl Family {
                     "records",
                 ],
             ),
+            Self::Files => (&["pricing", "info"], &["shares", "bytes"]),
         }
     }
 
@@ -114,6 +120,7 @@ impl Family {
             Self::Pages => include_str!("../../../modules/pages/service/fixtures/offering.json"),
             Self::Feeds => include_str!("../../../modules/public_feeds/fixtures/offering.json"),
             Self::Discovery => include_str!("../../../modules/discovery/fixtures/offering.json"),
+            Self::Files => include_str!("../../../modules/file_sharing/fixtures/offering.json"),
         }
     }
 
@@ -151,6 +158,13 @@ impl Family {
                 "maximumLookupResults": 32,
                 "maximumListResults": 256,
             }),
+            // The finite File Sharing profile: one 16384-byte piece per download and manifests within the value budget.
+            Self::Files => json!({
+                "maximumManifestBytes": file_sharing::profile::MAXIMUM_MANIFEST_BYTES,
+                "maximumDownloadBytes": file_sharing::profile::MAXIMUM_DOWNLOAD_BYTES,
+                "maximumFiles": file_sharing::profile::MAXIMUM_FILES,
+                "maximumCatalogResults": file_sharing::profile::MAXIMUM_CATALOG_RESULTS,
+            }),
         }
     }
 
@@ -171,6 +185,9 @@ impl Family {
             }),
             // Pages, feeds and Discovery have fixed whole-credit prices, already profile-sized in their fixtures.
             Self::Pages | Self::Feeds | Self::Discovery => json!({}),
+            Self::Files => json!({
+                "manifestByteFactor": per_byte, "downloadByteFactor": per_byte,
+            }),
         }
     }
 
@@ -199,6 +216,7 @@ impl Family {
                 ("perKey", 16),
                 ("records", 4096),
             ],
+            Self::Files => vec![("shares", 64), ("bytes", 268_435_456)],
         }
     }
 }
@@ -342,6 +360,15 @@ impl Section {
             Family::Feeds => public_feeds::terms::Terms::parse(&offering).is_ok(),
             Family::Discovery => discovery::terms::Terms::parse(&offering, placeholder)
                 .is_ok_and(|t| t.maximum_index_bytes <= PROFILE_MAXIMUM_INDEX_BYTES),
+            Family::Files => {
+                file_sharing::terms::Terms::parse(&offering, placeholder).is_ok_and(|t| {
+                    t.maximum_manifest_bytes <= file_sharing::profile::MAXIMUM_MANIFEST_BYTES
+                        && t.maximum_download_bytes <= file_sharing::profile::MAXIMUM_DOWNLOAD_BYTES
+                        && t.maximum_files <= file_sharing::profile::MAXIMUM_FILES
+                        && t.maximum_catalog_results
+                            <= file_sharing::profile::MAXIMUM_CATALOG_RESULTS
+                })
+            }
         };
         accepted.then_some(()).ok_or_else(refused)
     }
@@ -556,7 +583,7 @@ mod tests {
         families.set(Family::Feeds, &Value::Null).unwrap();
         assert!(families.get(Family::Feeds).is_none());
         let json = families.to_json();
-        assert_eq!(json.len(), 5);
+        assert_eq!(json.len(), 6);
         assert!(json.iter().any(|(name, v)| *name == "pages" && v.is_null()));
         assert!(
             json.iter()
@@ -594,5 +621,34 @@ mod tests {
             "resolveIdentityPrice": 1, "locateSharePrice": 1, "findTrustPrice": 1, "listIdentitiesPrice": 2,
             "listTrustPrice": 2}});
         assert!(Section::parse(Family::Discovery, &priced).is_ok());
+    }
+
+    // An empty files section selects the finite profile; larger piece downloads or manifests than the value budget allows
+    // and unknown or zero capacities are refused.
+    #[test]
+    fn file_sections_stay_within_the_profile() {
+        let section = Section::parse(Family::Files, &json!({})).unwrap().unwrap();
+        assert_eq!(section.capacity("shares"), Some(64));
+        let offering = section.offering(IdentityId([1; 32])).unwrap();
+        assert_eq!(offering.source["info"]["maximumDownloadBytes"], 16_384);
+        for too_large in [
+            json!({"info": {"maximumDownloadBytes": 16_385}}),
+            json!({"info": {"maximumManifestBytes": 32_769}}),
+            json!({"info": {"maximumFiles": 257}}),
+            json!({"info": {"maximumCatalogResults": 65}}),
+        ] {
+            assert!(matches!(
+                Section::parse(Family::Files, &too_large),
+                Err(SectionError::Value(_))
+            ));
+        }
+        assert!(matches!(
+            Section::parse(Family::Files, &json!({"capacity": {"disks": 1}})),
+            Err(SectionError::Member(_))
+        ));
+        assert!(matches!(
+            Section::parse(Family::Files, &json!({"capacity": {"bytes": 0}})),
+            Err(SectionError::Value(_))
+        ));
     }
 }

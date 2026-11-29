@@ -157,10 +157,32 @@ const ACTIONS: &[(&str, &[&str], &[&str])] = &[
         &["--max-spend"],
         &["--identity", "--share", "--subject", "--via", "--queries"],
     ),
+    ("files", &[], &[]),
+    ("files-share", &["--path"], &[]),
+    ("files-withdraw", &["--share"], &["--via", "--max-spend"]),
+    ("files-publish", &["--share", "--via", "--max-spend"], &[]),
+    (
+        "files-catalog",
+        &["--via", "--max-spend"],
+        &["--after", "--limit"],
+    ),
+    ("files-manifest", &["--share", "--via", "--max-spend"], &[]),
+    (
+        "files-download",
+        &["--share", "--max-spend"],
+        &[
+            "--output",
+            "--via",
+            "--locate",
+            "--indexers",
+            "--queries",
+            "--max-per-host",
+        ],
+    ),
 ];
 
 /// Options that are switches and take no value.
-const SWITCHES: &[&str] = &["--unknown", "--own-feed"];
+const SWITCHES: &[&str] = &["--unknown", "--own-feed", "--locate"];
 /// Most files one page may carry, and the largest one, matching the node's page bounds.
 const MAXIMUM_SITE_FILES: usize = 32;
 const MAXIMUM_SITE_FILE_BYTES: u64 = 16384;
@@ -221,6 +243,19 @@ pub(super) fn parse(words: &[String]) -> Result<Ctl, String> {
             );
         }
     }
+    if action == "files-download"
+        && !options.contains_key("--via")
+        && !options.contains_key("--locate")
+    {
+        return Err("files-download requires --via or --locate".into());
+    }
+    if action == "files-withdraw"
+        && options.contains_key("--via") != options.contains_key("--max-spend")
+    {
+        return Err(
+            "files-withdraw needs both --via and --max-spend to announce the withdrawal".into(),
+        );
+    }
     if action == "discovery-lookup"
         && ["--identity", "--share", "--subject"]
             .iter()
@@ -260,6 +295,7 @@ pub(super) fn parse(words: &[String]) -> Result<Ctl, String> {
                 | "--lifetime-seconds"
                 | "--limit"
                 | "--queries"
+                | "--max-per-host"
         );
         if numeric && value.parse::<u64>().is_err() {
             return Err(format!("{name} must be an unsigned integer"));
@@ -283,9 +319,21 @@ pub(super) fn execute(ctl: &Ctl) -> Result<String, String> {
     let request = build(ctl)?;
     let timeout = std::time::Duration::from_secs(3700);
     match call(&Layout::new(&ctl.root).control(), &request, timeout)? {
-        Reply::Error { code, message } => Err(format!("{code}: {message}")),
+        Reply::Error { code, message } => {
+            if ctl.action == "files-download"
+                && let Some(path) = ctl.options.get("--output")
+            {
+                // Only an empty directory this command created is removed; anything extracted stays.
+                let _ = std::fs::remove_dir(path);
+            }
+            Err(format!("{code}: {message}"))
+        }
         Reply::Ok(mut result) => {
-            if let Some(path) = ctl.options.get("--output") {
+            if let Some(path) = ctl
+                .options
+                .get("--output")
+                .filter(|_| ctl.action != "files-download")
+            {
                 if ctl.action == "page-get" {
                     write_site(path, &mut result)?;
                 } else {
@@ -333,6 +381,7 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         ("--after-evaluator", "afterEvaluator"),
         ("--after-subject", "afterSubject"),
         ("--after-record", "afterRecord"),
+        ("--indexers", "indexers"),
     ] {
         if let Some(v) = o.get(flag) {
             set(key, json!(v));
@@ -352,6 +401,7 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         ("--lifetime-seconds", "lifetimeSeconds"),
         ("--limit", "limit"),
         ("--queries", "queries"),
+        ("--max-per-host", "maximumPerHost"),
     ] {
         if let Some(v) = number(flag) {
             set(key, json!(v));
@@ -359,6 +409,19 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
     }
     if o.contains_key("--unknown") {
         set("unknownOnly", json!(true));
+    }
+    if o.contains_key("--locate") {
+        set("locate", json!(true));
+    }
+    if let Some(path) = o.get("--path") {
+        set("path", json!(absolute(path)?));
+    }
+    // The node extracts a download itself into a fresh directory only this user may read.
+    if let Some(directory) = o.get("--output")
+        && ctl.action == "files-download"
+    {
+        create_output(directory)?;
+        set("output", json!(absolute(directory)?));
     }
     if o.contains_key("--own-feed") {
         set("direct", json!(true));
@@ -420,6 +483,28 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         );
     }
     Ok(request)
+}
+
+// The absolute form of an operator path, since the node resolves it from its own directory.
+fn absolute(path: &str) -> Result<String, String> {
+    std::path::absolute(path)
+        .ok()
+        .and_then(|p| p.into_os_string().into_string().ok())
+        .ok_or_else(|| "the path must be valid text".to_string())
+}
+
+// Create the new owner-only directory a download is extracted into; an existing path is refused.
+fn create_output(path: &str) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(path)
+            .map_err(|_| "the output directory must be new and creatable".to_string())
+    }
+    #[cfg(not(unix))]
+    Err("downloads are only supported on Unix".into())
 }
 
 // Resolve the private expected byte locally: from the original file at a sampled or given offset, or explicit hex.
@@ -704,6 +789,15 @@ mod tests {
             "--node-root r discovery-trust-list --via s --max-spend 2 --after-evaluator e --after-subject p --after-record h",
             "--node-root r discovery-check --placement h --via s",
             "--node-root r discovery-lookup --identity p --max-spend 9 --via s --queries 3",
+            "--node-root r files",
+            "--node-root r files-share --path d",
+            "--node-root r files-withdraw --share h",
+            "--node-root r files-withdraw --share h --via s --max-spend 2",
+            "--node-root r files-publish --share h --via s --max-spend 2",
+            "--node-root r files-catalog --via s --max-spend 2 --after h --limit 3",
+            "--node-root r files-manifest --share h --via s --max-spend 2",
+            "--node-root r files-download --share h --via s,t --max-spend 9 --output o --max-per-host 4",
+            "--node-root r files-download --share h --locate --indexers s --max-spend 9",
         ] {
             assert!(parse(&words(ok)).is_ok(), "{ok}");
         }
@@ -715,6 +809,12 @@ mod tests {
             "--node-root r discovery-lookup --max-spend 9",
             "--node-root r discovery-lookup --identity p --subject q --max-spend 9",
             "--node-root r discovery-identities --via s --max-spend 2 --subject p",
+            "--node-root r files-share",
+            "--node-root r files-withdraw --share h --via s",
+            "--node-root r files-download --share h --max-spend 9",
+            "--node-root r files-download --share h --via s",
+            "--node-root r files-catalog --via s",
+            "--node-root r files-manifest --via s --max-spend 1",
         ] {
             assert!(parse(&words(bad)).is_err(), "{bad}");
         }
