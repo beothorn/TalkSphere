@@ -5,6 +5,9 @@
 //! [the module guide](README.md).
 pub mod check;
 
+#[cfg(target_os = "linux")]
+pub mod download;
+
 pub mod error;
 
 #[cfg(target_os = "linux")]
