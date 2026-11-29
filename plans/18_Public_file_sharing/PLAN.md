@@ -66,8 +66,11 @@ The node's Services values are bounded at 65536 bytes, while the specification a
 the profile: piece size 16384 bytes (the specification's minimum), `maximumDownloadBytes` 16384 (one piece per invocation) and
 `maximumManifestBytes` within the budget, which bounds a share to roughly 1000 pieces (about 16 MiB). Record the decision and
 its reason in the module README; check first whether Peer Protocol detached bodies let a larger download value pass, and
-widen the limits only if every layer is shown to carry them. Offerings from other hosts with larger limits remain valid; this
-node simply requests ranges that fit its own bound.
+widen the limits only if every layer is shown to carry them. Offerings from other hosts with larger limits remain valid, and
+this node requests ranges that fit its own bound, but a piece can never be split: a share built elsewhere with pieces larger
+than this node's download bound cannot be downloaded by it at all. That is an accepted known limit for compatibility; it is
+reported as such (a refused range, never a partial download), documented in the module README and help, and listed in the
+step 25 known limits.
 
 ### 3. Validate File Sharing offerings and their exact fractional prices
 
@@ -210,5 +213,6 @@ walkthrough generated from a real run.
 
 ### 25. Publish acceptance evidence and the remaining-milestone handoff
 
-Map FS-01 to FS-14 to tests and commands, report measured coverage, list known limits (including the step 2 profile), and note what Computation, Node API and the full-feature PoC need from File Sharing. Mark roadmap milestone 19
+Map FS-01 to FS-14 to tests and commands, report measured coverage, list known limits (including the step 2 profile and that shares with pieces above this node's download bound cannot
+be downloaded), and note what Computation, Node API and the full-feature PoC need from File Sharing. Mark roadmap milestone 19
 complete only then.
