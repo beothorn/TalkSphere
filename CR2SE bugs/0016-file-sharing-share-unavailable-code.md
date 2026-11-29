@@ -1,10 +1,10 @@
 # 0016: Public File Sharing shareUnavailable has no wire failure code
 
-- Status: reported upstream
+- Status: resolved
 - Affected CR2SE module(s): Public File Sharing, Peer Protocol
 - Upstream revision: [554246b](https://github.com/beothorn/CR2SE/tree/554246ba529f6f25e5a7d18350715f1d4d1ae69b)
 - Specification/contract/pseudocode/vector sections: [File Sharing section 8](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/README.md#L449-L462), [section 20](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/README.md#L1112-L1114), [Peer Protocol failure codes](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/peer-protocol/README.md#L266-L281), [FS-04](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/acceptanceTests/README.md)
-- Upstream issue/fix: [#21](https://github.com/beothorn/CR2SE/issues/21)
+- Upstream issue/fix: [#21](https://github.com/beothorn/CR2SE/issues/21); fixed in [cbe4e31](https://github.com/beothorn/CR2SE/commit/cbe4e31056b98311f0e2b05075057038373a9062)
 
 ## Problem and evidence
 
@@ -58,4 +58,4 @@ change.
 
 ## Resolution
 
-Not yet resolved.
+Fixed upstream in [cbe4e31](https://github.com/beothorn/CR2SE/commit/cbe4e31056b98311f0e2b05075057038373a9062): `share_unavailable` is the uncharged pre-acceptance code for a share the provider does not host; a host may still conceal with `not_available`, which never asserts absence (FS-04). TalkSphere implements the code.

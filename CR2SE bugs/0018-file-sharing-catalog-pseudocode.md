@@ -1,10 +1,10 @@
 # 0018: File Sharing catalog pseudocode omits expiry, availability and more
 
-- Status: reported upstream
+- Status: resolved
 - Affected CR2SE module(s): Public File Sharing
 - Upstream revision: [554246b](https://github.com/beothorn/CR2SE/tree/554246ba529f6f25e5a7d18350715f1d4d1ae69b)
 - Specification/contract/pseudocode/vector sections: [section 14](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/README.md#L779-L802), [pseudocode section 5](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/pseudocode/README.md#L128-L152), [FS-10, FS-11](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/acceptanceTests/README.md)
-- Upstream issue/fix: [#23](https://github.com/beothorn/CR2SE/issues/23)
+- Upstream issue/fix: [#23](https://github.com/beothorn/CR2SE/issues/23); fixed in [d2b54e3](https://github.com/beothorn/CR2SE/commit/d2b54e3f6ae1299cb5b474cbfa82cd3c7a96cd0b)
 
 ## Problem and evidence
 
@@ -47,4 +47,4 @@ TalkSphere follows section 14.
 
 ## Resolution
 
-Not yet resolved.
+Fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/commit/d2b54e3f6ae1299cb5b474cbfa82cd3c7a96cd0b): the catalog pseudocode requires available, current, host-signed records and returns `more`.

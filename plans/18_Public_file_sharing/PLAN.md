@@ -2,20 +2,22 @@
 
 Roadmap milestone 19. This plan is proposed for review; no step is implemented yet.
 
-Use the pinned [Public File Sharing specification](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/README.md),
-[input contract](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/inputs/README.md), [output contract](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/outputs/README.md),
-[pseudocode](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/pseudocode/README.md) and [FS acceptance cases](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/acceptanceTests/README.md)
-at [554246b](https://github.com/beothorn/CR2SE/tree/554246ba529f6f25e5a7d18350715f1d4d1ae69b), together with the
-[Discovery share records](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/discovery/README.md#6-share-records)
+Use the pinned [Public File Sharing specification](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/README.md),
+[input contract](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/inputs/README.md), [output contract](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/outputs/README.md),
+[pseudocode](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/pseudocode/README.md) and [FS acceptance cases](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/acceptanceTests/README.md)
+at [cbe4e31](https://github.com/beothorn/CR2SE/tree/cbe4e31056b98311f0e2b05075057038373a9062), together with the
+[Discovery share records](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/discovery/README.md#6-share-records)
 and the TalkSphere [Discovery handoff](../../src/modules/discovery/HANDOFF.md). The 70-byte canonical manifest vector and its
-share ID `8faf21bb...fbd1` were recomputed independently and match. Planning found three defects, reported as
+share ID `8faf21bb...fbd1` were recomputed independently and match. Planning against 554246b found three defects, reported as
 [0016](../../CR2SE%20bugs/0016-file-sharing-share-unavailable-code.md) ([#21](https://github.com/beothorn/CR2SE/issues/21)),
 [0017](../../CR2SE%20bugs/0017-file-sharing-download-pseudocode-order.md) ([#22](https://github.com/beothorn/CR2SE/issues/22)) and
-[0018](../../CR2SE%20bugs/0018-file-sharing-catalog-pseudocode.md) ([#23](https://github.com/beothorn/CR2SE/issues/23)).
+[0018](../../CR2SE%20bugs/0018-file-sharing-catalog-pseudocode.md) ([#23](https://github.com/beothorn/CR2SE/issues/23));
+all three are fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/commit/d2b54e3f6ae1299cb5b474cbfa82cd3c7a96cd0b) and
+[cbe4e31](https://github.com/beothorn/CR2SE/commit/cbe4e31056b98311f0e2b05075057038373a9062), the pinned revision.
 
 ## Checklist
 
-- [ ] **1.** Settle the three reported File Sharing defects upstream and pin the resulting revision.
+- [x] **1.** Settle the three reported File Sharing defects upstream and pin the resulting revision.
 - [ ] **2.** Choose the finite profile limits that fit the Services value budget.
 - [ ] **3.** Validate File Sharing offerings and their exact fractional prices.
 - [ ] **4.** Validate canonical path components and the canonical file order.
@@ -52,10 +54,11 @@ also get cross-module tests.
 
 ### 1. Settle the three reported File Sharing defects upstream and pin the resulting revision
 
-Report 0016 needs a protocol decision: a distinct `share_unavailable` failure code, which section 8 already relies on, or an
-explicit statement that hosts cannot be told apart from concealed refusals. Reports 0017 and 0018 are pseudocode corrections
-that change no wire value. After the CR2SE owner decides, record the fix revision, re-pin this plan, close the issues and mark
-the reports resolved. If #21 stays open, every refusal is treated as unknown and the limit is listed in step 25.
+Done. Reports 0017 and 0018 were pseudocode corrections with no wire change (d2b54e3): a download locates the share and its
+stored manifest before any reservation, a manifest request needs the 70-byte bound, and catalog pages hold only current,
+available, host-signed records and carry `more`. Report 0016 was settled with the Peer Protocol code `share_unavailable` for a
+share the host does not hold; a host may still conceal with `not_available`, which never asserts absence (cbe4e31). The three
+issues are closed and the reports marked resolved.
 
 ### 2. Choose the finite profile limits that fit the Services value budget
 
@@ -152,7 +155,7 @@ journaled staged result per operation key, as Discovery queries do, and inject f
 ### 16. Bind File Sharing invocations to Peer Protocol with the unavailability code
 
 Carry the three operations as invoke-mode exchanges with the `manifestBytes` and `downloadBytes` pricing inputs Peer Protocol
-already names, and send the code settled in step 1 for a share the host does not hold. Add a `Remote` that plans each
+already names, and send `share_unavailable` for a share the host does not hold; a requester treats only that code as absence. Add a `Remote` that plans each
 operation at the requester's exact price. Test over authenticated in-process endpoints, including truncated data.
 
 ### 17. Keep verified pieces durably so downloads resume
@@ -207,6 +210,5 @@ walkthrough generated from a real run.
 
 ### 25. Publish acceptance evidence and the remaining-milestone handoff
 
-Map FS-01 to FS-14 to tests and commands, report measured coverage, list known limits (including the step 2 profile and #21
-if open), and note what Computation, Node API and the full-feature PoC need from File Sharing. Mark roadmap milestone 19
+Map FS-01 to FS-14 to tests and commands, report measured coverage, list known limits (including the step 2 profile), and note what Computation, Node API and the full-feature PoC need from File Sharing. Mark roadmap milestone 19
 complete only then.

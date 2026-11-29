@@ -25,9 +25,9 @@ Confirmed reports:
 - [0013: Discovery record validation pseudocode accepts issuedAt equal to expiresAt](0013-discovery-record-time-validation.md) — resolved upstream as [#18](https://github.com/beothorn/CR2SE/issues/18).
 - [0014: Discovery candidate pseudocode drops equivocating address records](0014-discovery-candidate-deduplication.md) — resolved upstream as [#19](https://github.com/beothorn/CR2SE/issues/19).
 - [0015: Discovery retention check has no distinct report for an absent placement](0015-discovery-absent-placement-report.md) — resolved upstream as [#20](https://github.com/beothorn/CR2SE/issues/20).
-- [0016: Public File Sharing shareUnavailable has no wire failure code](0016-file-sharing-share-unavailable-code.md) — reported upstream as [#21](https://github.com/beothorn/CR2SE/issues/21).
-- [0017: File Sharing pseudocode checks share availability after reserving payment](0017-file-sharing-download-pseudocode-order.md) — reported upstream as [#22](https://github.com/beothorn/CR2SE/issues/22).
-- [0018: File Sharing catalog pseudocode omits expiry, availability and more](0018-file-sharing-catalog-pseudocode.md) — reported upstream as [#23](https://github.com/beothorn/CR2SE/issues/23).
+- [0016: Public File Sharing shareUnavailable has no wire failure code](0016-file-sharing-share-unavailable-code.md) — resolved upstream as [#21](https://github.com/beothorn/CR2SE/issues/21).
+- [0017: File Sharing pseudocode checks share availability after reserving payment](0017-file-sharing-download-pseudocode-order.md) — resolved upstream as [#22](https://github.com/beothorn/CR2SE/issues/22).
+- [0018: File Sharing catalog pseudocode omits expiry, availability and more](0018-file-sharing-catalog-pseudocode.md) — resolved upstream as [#23](https://github.com/beothorn/CR2SE/issues/23).
 
 Use filenames such as `0001-short-description.md`, choosing the next unused
 number, and copy [TEMPLATE.md](TEMPLATE.md). Link the exact upstream revision

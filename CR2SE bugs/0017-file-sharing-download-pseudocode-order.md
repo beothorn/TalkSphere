@@ -1,10 +1,10 @@
 # 0017: File Sharing pseudocode checks share availability after reserving payment
 
-- Status: reported upstream
+- Status: resolved
 - Affected CR2SE module(s): Public File Sharing
 - Upstream revision: [554246b](https://github.com/beothorn/CR2SE/tree/554246ba529f6f25e5a7d18350715f1d4d1ae69b)
 - Specification/contract/pseudocode/vector sections: [section 8](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/README.md#L449-L452), [section 12](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/README.md#L641-L657), [pseudocode sections 3 and 4](https://github.com/beothorn/CR2SE/blob/554246ba529f6f25e5a7d18350715f1d4d1ae69b/modules/file-sharing/pseudocode/README.md#L70-L126)
-- Upstream issue/fix: [#22](https://github.com/beothorn/CR2SE/issues/22)
+- Upstream issue/fix: [#22](https://github.com/beothorn/CR2SE/issues/22); fixed in [d2b54e3](https://github.com/beothorn/CR2SE/commit/d2b54e3f6ae1299cb5b474cbfa82cd3c7a96cd0b)
 
 ## Problem and evidence
 
@@ -54,4 +54,4 @@ TalkSphere follows sections 8 and 12.
 
 ## Resolution
 
-Not yet resolved.
+Fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/commit/d2b54e3f6ae1299cb5b474cbfa82cd3c7a96cd0b): the download pseudocode locates the share and its stored manifest before reserving, and the manifest pseudocode requires the 70-byte bound.

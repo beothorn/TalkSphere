@@ -171,8 +171,8 @@ TalkSphere. Implement each independently and register only complete capabilities
 - [ ] **19. [Public File Sharing module](18_Public_file_sharing/PLAN.md).** Add canonical manifests, signed
   catalogs, paid ranges, resumable multi-host retrieval, safe paths and
   piece/file verification; reuse Discovery record formats through contracts. Planned in 25 steps against
-  [554246b](https://github.com/beothorn/CR2SE/tree/554246ba529f6f25e5a7d18350715f1d4d1ae69b); three defects found while
-  planning are reported as [#21](https://github.com/beothorn/CR2SE/issues/21) to [#23](https://github.com/beothorn/CR2SE/issues/23).
+  [cbe4e31](https://github.com/beothorn/CR2SE/tree/cbe4e31056b98311f0e2b05075057038373a9062), which fixes the three defects
+  found while planning ([#21](https://github.com/beothorn/CR2SE/issues/21) to [#23](https://github.com/beothorn/CR2SE/issues/23)).
 - [ ] **20. Computation module.** Add an explicitly authorized, bounded runtime,
   exact metered pricing/reservations, timeout/error results and local checking.
 - [ ] **21. Node API module.** Add authenticated local client access, versioned
