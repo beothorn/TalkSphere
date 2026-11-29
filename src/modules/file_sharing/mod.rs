@@ -1,0 +1,6 @@
+//! Public File Sharing: canonical manifests, hosted immutable shares, signed catalogs, paid piece downloads and verified
+//! multi-host retrieval (CR2SE Public File Sharing service version 1).
+//!
+//! Callers: node composition, Services registration, the requester's `node-ctl` commands and Discovery publication. See
+//! [the module guide](README.md).
+pub mod profile;

@@ -1,6 +1,6 @@
 # Public File Sharing plan
 
-Roadmap milestone 19. This plan is proposed for review; no step is implemented yet.
+Roadmap milestone 19. Implementation is in progress; checked steps are complete.
 
 Use the pinned [Public File Sharing specification](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/README.md),
 [input contract](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/inputs/README.md), [output contract](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/outputs/README.md),
@@ -18,7 +18,7 @@ all three are fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/comm
 ## Checklist
 
 - [x] **1.** Settle the three reported File Sharing defects upstream and pin the resulting revision.
-- [ ] **2.** Choose the finite profile limits that fit the Services value budget.
+- [x] **2.** Choose the finite profile limits that fit the Services value budget.
 - [ ] **3.** Validate File Sharing offerings and their exact fractional prices.
 - [ ] **4.** Validate canonical path components and the canonical file order.
 - [ ] **5.** Compute piece layouts with checked arithmetic.
