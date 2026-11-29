@@ -1,9 +1,8 @@
-//! Reading and building Services object values for Discovery requests, results and checks.
+//! Reading and building Services object values.
 //!
-//! Callers: the request, response and check codecs of this module. Objects must have unique field names; every accessor
+//! Callers: the request, response and check codecs of the standard service families (Discovery, Public File Sharing). Objects must have unique field names; every accessor
 //! requires the exact logical type, and fixed-size byte fields their exact length.
-use super::error::Error;
-use crate::modules::services::value::Value;
+use super::{Error, value::Value};
 
 /// The fields of one object value with unique names.
 pub(crate) struct Fields<'a>(pub(crate) &'a [(String, Value)]);

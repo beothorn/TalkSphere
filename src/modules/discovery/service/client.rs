@@ -15,15 +15,8 @@ use crate::modules::{
         offering::{Direction, Offering},
     },
     discovery::{
-        check,
-        codec::RecordId,
-        currency::Window,
-        error::Error as DiscoveryError,
-        fields::{Fields, Out},
-        index::store::IndexId,
-        request::Request,
-        response::Response,
-        standard::Catalogue,
+        check, codec::RecordId, currency::Window, error::Error as DiscoveryError,
+        index::store::IndexId, request::Request, response::Response, standard::Catalogue,
         terms::Terms,
     },
     identity::api::IdentityId,
@@ -32,6 +25,7 @@ use crate::modules::{
         Error,
         checks::{Invocation as CheckInvocation, Mode, Rules, Timing},
         contract::OperationKey,
+        fields::{Fields, Out},
         handler::{Blob, Check, Invocation, Requester},
         pricing::Price,
         validation::{self, Semantics},
@@ -186,7 +180,7 @@ impl Semantics for Client {
 
 // The requester-owned logical check conclusion: an outcome and, for a retention check, the returned bytes.
 fn check_output(value: &Value) -> Result<(), Error> {
-    let f = Fields::new(value).map_err(map)?;
+    let f = Fields::new(value)?;
     let outcome_ok = matches!(f.text("outcome"), Ok("pass" | "fail" | "inconclusive"));
     let record_ok = !f.has("record") || f.bytes("record").is_ok();
     if outcome_ok && record_ok {
@@ -361,7 +355,7 @@ impl Rules for Client {
     // Evidence must answer exactly this challenge; its correctness is judged by `outcome`.
     fn evidence(&self, challenge: &Value, evidence: &Value) -> Result<(), Error> {
         let challenge = CheckInput::parse(challenge).map_err(map)?;
-        let f = Fields::new(evidence).map_err(map)?;
+        let f = Fields::new(evidence)?;
         let matches = f.array::<32>("indexId").ok() == Some(challenge.index_id.0)
             && f.array::<32>("recordId").ok() == Some(challenge.record_id.0)
             && f.bytes("record").is_ok_and(|b| !b.is_empty())

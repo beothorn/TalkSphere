@@ -53,6 +53,8 @@ pub enum Error {
     Unavailable,
 }
 
+pub(crate) mod fields;
+
 #[cfg(test)]
 mod test_support;
 

@@ -3,15 +3,14 @@
 //! Callers: the indexer producing a result, the provider adapter staging it, and the requester client and local checks reading
 //! it. Every result carries its operation and exact price; record arrays hold exact encoded record bytes, which are only
 //! structurally decoded here; their signatures, currency and ordering are judged by the local check.
-use super::{
-    codec::RecordId,
-    error::Error,
-    fields::{Fields, Out},
-    index::store::IndexId,
-    terms::Operation,
-};
+use super::{codec::RecordId, error::Error, index::store::IndexId, terms::Operation};
 use crate::modules::{
-    discovery::codec::ShareId, identity::api::IdentityId, services::value::Value,
+    discovery::codec::ShareId,
+    identity::api::IdentityId,
+    services::{
+        fields::{Fields, Out},
+        value::Value,
+    },
 };
 
 /// One placement entry of an index result.

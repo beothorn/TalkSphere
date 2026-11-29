@@ -8,10 +8,15 @@
 use super::{
     codec::{RecordId, ShareId},
     error::Error,
-    fields::{Fields, Out},
     terms::{Operation, Terms},
 };
-use crate::modules::{identity::api::IdentityId, services::value::Value};
+use crate::modules::{
+    identity::api::IdentityId,
+    services::{
+        fields::{Fields, Out},
+        value::Value,
+    },
+};
 
 /// Every known input field of the shared schema.
 const KNOWN: [&str; 12] = [
