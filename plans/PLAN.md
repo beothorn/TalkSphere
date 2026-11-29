@@ -168,11 +168,16 @@ TalkSphere. Implement each independently and register only complete capabilities
   SV-09 recovery, bounded iterative lookup, a `discovery` section in node roots, `node-ctl` Discovery commands and
   process tests; see the [acceptance evidence](../src/modules/discovery/ACCEPTANCE.md) and
   [File Sharing handoff](../src/modules/discovery/HANDOFF.md).
-- [ ] **19. [Public File Sharing module](18_Public_file_sharing/PLAN.md).** Add canonical manifests, signed
+- [x] **19. [Public File Sharing module](18_Public_file_sharing/PLAN.md).** Add canonical manifests, signed
   catalogs, paid ranges, resumable multi-host retrieval, safe paths and
-  piece/file verification; reuse Discovery record formats through contracts. Planned in 25 steps against
+  piece/file verification; reuse Discovery record formats through contracts. Completed in 25 steps against
   [cbe4e31](https://github.com/beothorn/CR2SE/tree/cbe4e31056b98311f0e2b05075057038373a9062), which fixes the three defects
-  found while planning ([#21](https://github.com/beothorn/CR2SE/issues/21) to [#23](https://github.com/beothorn/CR2SE/issues/23)).
+  found while planning ([#21](https://github.com/beothorn/CR2SE/issues/21) to [#23](https://github.com/beothorn/CR2SE/issues/23)):
+  canonical manifests with the pinned vector, link-safe building, a verified share store and signed catalog, paid
+  manifest, download and catalog operations with local checks and recovery, `share_unavailable` over Peer Protocol,
+  resumable multi-host downloads, safe extraction, a `files` section in node roots, `node-ctl` file commands and process
+  tests; see the [acceptance evidence](../src/modules/file_sharing/ACCEPTANCE.md) and
+  [handoff](../src/modules/file_sharing/HANDOFF.md). Shares with pieces above 16 KiB cannot be downloaded.
 - [ ] **20. Computation module.** Add an explicitly authorized, bounded runtime,
   exact metered pricing/reservations, timeout/error results and local checking.
 - [ ] **21. Node API module.** Add authenticated local client access, versioned

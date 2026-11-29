@@ -27,7 +27,7 @@ Its [acceptance matrix](src/modules/peer_protocol/ACCEPTANCE.md) includes indepe
 wire vectors, real-node/process exchanges, third-party settlement and protected
 issuer restart, with clear standard-family and timeout limits. A runnable custom
 two-node example uses real module owners with explicitly volatile service resources.
-Paid Storage is complete, and the minimum useful node composes it with every required module: `node-init`, `serve --node-root` and `node-ctl` run a paid Storage node on Linux. Node roots also provide Messaging, Hosted Publications, pages, feeds and a Discovery indexer when `node.json` names them, and `node-ctl` drives the client journey (messages, pages, feeds) from clients that only connect outward. Plain `serve --identity-store` still installs no application protocol.
+Paid Storage is complete, and the minimum useful node composes it with every required module: `node-init`, `serve --node-root` and `node-ctl` run a paid Storage node on Linux. Node roots also provide Messaging, Hosted Publications, pages, feeds, a Discovery indexer and public file sharing when `node.json` names them, and `node-ctl` drives the client journey (messages, pages, feeds) from clients that only connect outward. Plain `serve --identity-store` still installs no application protocol.
 The [Public Feeds module](src/modules/public_feeds/README.md) adds signed public messages with attachments, fixed-price paid pages, hosted feed posts and local merging; it is exercised by `cargo run --locked --example feeds -- run` and not yet installed by `serve`.
 This is the minimum profile only, not the full-feature PoC. See the
 [roadmap](plans/PLAN.md), [Peer Protocol plan](plans/8_Peer_Protocol_module/PLAN.md) and [module guide](src/modules/peer_protocol/README.md), [Services plan](plans/7_Services_module/PLAN.md),
@@ -308,6 +308,24 @@ cargo test --locked --test discovery_process
 The indexers need credits for each other and for the client (`grant`, or earned). The full walkthrough is in
 [docs/discovery](docs/discovery/WALKTHROUGH.md) and the evidence in the
 [Discovery acceptance](src/modules/discovery/ACCEPTANCE.md).
+
+## Public file sharing
+
+A node root whose `node.json` has `"files":{}` hosts immutable public shares; any node downloads them, verifying every piece
+(see `talksphere help files`):
+
+```sh
+echo '{"version":1,"files":{}}' > host.json
+cargo run --locked -- node-init --node-root /tmp/ts-host --config host.json
+cargo run --locked -- serve --node-root /tmp/ts-host --listen 127.0.0.1:7301 &
+cargo run --locked -- node-ctl --node-root /tmp/ts-host files-share --path ./my-folder
+cargo run --locked -- node-ctl --node-root /tmp/ts-client files-download --share <SHARE-ID> --via <HOST-ID> --max-spend 500 --output ./downloaded
+cargo test --locked --test files_process
+```
+
+The downloader needs credits at the host (`grant`, or earned). Shares are public, bounded to about 16 MiB here, and pieces
+above 16 KiB cannot be downloaded. See the [walkthrough](docs/files/WALKTHROUGH.md) and
+[acceptance evidence](src/modules/file_sharing/ACCEPTANCE.md).
 
 ## Native Storage exercise
 

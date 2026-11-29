@@ -1,6 +1,6 @@
 # Public File Sharing plan
 
-Roadmap milestone 19. Implementation is in progress; checked steps are complete.
+Roadmap milestone 19. All 25 steps are implemented; see the [acceptance evidence](../../src/modules/file_sharing/ACCEPTANCE.md).
 
 Use the pinned [Public File Sharing specification](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/README.md),
 [input contract](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/inputs/README.md), [output contract](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/outputs/README.md),
@@ -40,8 +40,8 @@ all three are fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/comm
 - [x] **21.** Publish hosted shares to Discovery indexers and locate hosts for a share.
 - [x] **22.** Add `node-ctl` commands to share, catalog, fetch and download files.
 - [x] **23.** Exercise File Sharing between authenticated server and client processes.
-- [ ] **24.** Document the module and expose discoverable help.
-- [ ] **25.** Publish acceptance evidence and the remaining-milestone handoff.
+- [x] **24.** Document the module and expose discoverable help.
+- [x] **25.** Publish acceptance evidence and the remaining-milestone handoff.
 
 ## Details
 

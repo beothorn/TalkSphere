@@ -13,7 +13,9 @@ authenticated runtime composition. Storage exports validated assessment and
 durable participant/admission primitives; paid lease creation and a complete
 Storage provider remain unfinished. Messaging, Hosted Publications, Pages and Public
 Feeds export the TalkSphere-required families; Discovery exports signed record codecs,
-the indexer, Services bindings and the bounded iterative lookup.
+the indexer, Services bindings and the bounded iterative lookup. Public File Sharing
+exports canonical manifests, the verified share and piece stores, retrieval operations
+and safe extraction.
 
 Modules use explicit public contracts; composition selects adapters and grants
 trusted authority. Exporting a module neither opens a listener nor advertises a

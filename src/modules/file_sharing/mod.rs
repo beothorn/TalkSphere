@@ -2,7 +2,7 @@
 //! multi-host retrieval (CR2SE Public File Sharing service version 1).
 //!
 //! Callers: node composition, Services registration, the requester's `node-ctl` commands and Discovery publication. See
-//! [the module guide](README.md).
+//! [the module guide](mod.md).
 pub mod check;
 
 #[cfg(target_os = "linux")]
