@@ -26,9 +26,9 @@ all three are fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/comm
 - [x] **7.** Build manifests from local files and directory trees without following links.
 - [x] **8.** Validate operation inputs and download range arithmetic.
 - [x] **9.** Import shares into a durable host store only after complete verification.
-- [ ] **10.** Answer manifest requests with exact length quotes.
-- [ ] **11.** Answer consecutive piece downloads from immutable share snapshots.
-- [ ] **12.** Sign and page the host's catalog of positive share records.
+- [x] **10.** Answer manifest requests with exact length quotes.
+- [x] **11.** Answer consecutive piece downloads from immutable share snapshots.
+- [x] **12.** Sign and page the host's catalog of positive share records.
 - [ ] **13.** Check manifest, download and catalog results locally on the requester.
 - [ ] **14.** Serve paid File Sharing operations through Services and Ledger.
 - [ ] **15.** Recover File Sharing operations across coordination failures.
