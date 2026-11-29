@@ -5,6 +5,8 @@
 //! [the module guide](README.md).
 pub mod error;
 
+pub mod manifest;
+
 pub use error::Error;
 
 pub mod profile;
