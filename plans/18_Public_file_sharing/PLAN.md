@@ -24,7 +24,7 @@ all three are fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/comm
 - [x] **5.** Compute piece layouts with checked arithmetic.
 - [x] **6.** Encode, decode and validate canonical manifests.
 - [x] **7.** Build manifests from local files and directory trees without following links.
-- [ ] **8.** Validate operation inputs and download range arithmetic.
+- [x] **8.** Validate operation inputs and download range arithmetic.
 - [ ] **9.** Import shares into a durable host store only after complete verification.
 - [ ] **10.** Answer manifest requests with exact length quotes.
 - [ ] **11.** Answer consecutive piece downloads from immutable share snapshots.

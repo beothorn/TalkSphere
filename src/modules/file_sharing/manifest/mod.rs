@@ -7,6 +7,6 @@ pub mod codec;
 pub mod path;
 pub mod piece;
 
-pub use codec::{FileRecord, Limits, Manifest, ManifestId};
+pub use codec::{FileRecord, Limits, Manifest};
 pub use path::FilePath;
 pub use piece::PieceSize;

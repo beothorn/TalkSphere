@@ -11,6 +11,10 @@ pub use error::Error;
 
 pub mod profile;
 
+pub mod request;
+
+pub mod response;
+
 pub mod standard;
 
 pub mod terms;

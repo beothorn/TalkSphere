@@ -4,20 +4,18 @@
 //! `"CR2SEPFS" || u8(1) || u32be(pieceSize) || u32be(fileCount) || records`, each record
 //! `u32be(componentCount) || text(component)... || u64be(fileSize) || u32be(pieceCount) || pieceHash... || fileHash`, with no
 //! padding, optional field or trailing byte. A [`Manifest`] exists only after every rule holds and its canonical bytes are
-//! reproduced; its share ID is SHA-256 of exactly those bytes. Decoding checks every declared count against the bytes
+//! reproduced; its share ID (the Discovery share-record type) is SHA-256 of exactly those bytes. Decoding checks every declared count against the bytes
 //! present before allocating, under the caller's byte and file limits.
 use super::{path, path::FilePath, piece::PieceSize};
-use crate::modules::{cryptography::primitives::hash, file_sharing::error::Error};
+use crate::modules::{
+    cryptography::primitives::hash, discovery::codec::ShareId, file_sharing::error::Error,
+};
 use std::sync::Arc;
 
 /// The magic bytes that start every manifest.
 pub const MAGIC: &[u8; 8] = b"CR2SEPFS";
 /// The only manifest format version.
 pub const FORMAT_VERSION: u8 = 1;
-
-/// SHA-256 of a manifest's canonical bytes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ManifestId(pub [u8; 32]);
 
 /// One file of a share.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,7 +45,7 @@ pub struct Manifest {
     piece: PieceSize,
     files: Vec<FileRecord>,
     encoded: Arc<[u8]>,
-    id: ManifestId,
+    id: ShareId,
 }
 
 impl Manifest {
@@ -67,7 +65,7 @@ impl Manifest {
             }
         }
         let encoded = encode(piece, &files)?;
-        let id = ManifestId(hash::sha256(&encoded, encoded.len()).map_err(|_| Error::Invalid)?);
+        let id = ShareId(hash::sha256(&encoded, encoded.len()).map_err(|_| Error::Invalid)?);
         Ok(Self {
             piece,
             files,
@@ -128,7 +126,7 @@ impl Manifest {
     }
 
     /// The share ID.
-    pub fn id(&self) -> ManifestId {
+    pub fn id(&self) -> ShareId {
         self.id
     }
 }
