@@ -5,6 +5,9 @@
 //! [the module guide](README.md).
 pub mod error;
 
+#[cfg(target_os = "linux")]
+pub mod host;
+
 pub mod manifest;
 
 pub use error::Error;
