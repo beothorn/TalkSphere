@@ -3,4 +3,12 @@
 //!
 //! Callers: node composition, Services registration, the requester's `node-ctl` commands and Discovery publication. See
 //! [the module guide](README.md).
+pub mod error;
+
+pub use error::Error;
+
 pub mod profile;
+
+pub mod standard;
+
+pub mod terms;

@@ -1,0 +1,31 @@
+{
+  "id": "public-files",
+  "service": "cr2se.public-file-sharing",
+  "serviceVersion": 1,
+  "description": "List signed public-share claims and return canonical manifests and hash-verified pieces of hosted immutable files.",
+  "creditIssuer": "PROVIDER_ID",
+  "pricing": {
+    "model": "cr2se.public-file-sharing.v1",
+    "minimumPrice": 1,
+    "manifestByteFactor": {
+      "numerator": 1,
+      "denominator": 1000000
+    },
+    "downloadByteFactor": {
+      "numerator": 1,
+      "denominator": 1000000
+    },
+    "catalogPrice": 1
+  },
+  "info": {
+    "maximumManifestBytes": 16777216,
+    "maximumDownloadBytes": 16777216,
+    "maximumFiles": 100000,
+    "maximumCatalogResults": 1000,
+    "maximumCatalogRecordLifetimeSeconds": 2592000,
+    "maximumCatalogClockSkewSeconds": 300
+  },
+  "preconditions": [
+    "cr2se.identity"
+  ]
+}

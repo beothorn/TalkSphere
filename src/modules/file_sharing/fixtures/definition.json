@@ -1,0 +1,195 @@
+{
+  "id": "public-files",
+  "service": "cr2se.public-file-sharing",
+  "serviceVersion": 1,
+  "description": "List signed public-share claims and return canonical manifests and hash-verified pieces of hosted immutable files.",
+  "input": {
+    "type": "object",
+    "fields": {
+      "operation": {
+        "type": "string",
+        "description": "Operation: manifest, download, or catalog."
+      },
+      "shareId": {
+        "type": "bytes",
+        "description": "Exact 32-byte SHA-256 hash of the canonical manifest.",
+        "optional": true
+      },
+      "maximumManifestBytes": {
+        "type": "uint64",
+        "description": "Largest manifest byte length accepted by the requester for a manifest operation.",
+        "optional": true
+      },
+      "fileIndex": {
+        "type": "uint32",
+        "description": "Zero-based canonical file-record index selected by a download operation.",
+        "optional": true
+      },
+      "firstPiece": {
+        "type": "uint32",
+        "description": "Zero-based first piece selected by a download operation.",
+        "optional": true
+      },
+      "pieceCount": {
+        "type": "uint32",
+        "description": "Positive number of consecutive pieces selected by a download operation.",
+        "optional": true
+      },
+      "afterShareId": {
+        "type": "bytes",
+        "description": "Exclusive 32-byte share-ID cursor for a catalog operation.",
+        "optional": true
+      },
+      "limit": {
+        "type": "uint32",
+        "description": "Maximum share records requested by a catalog operation.",
+        "optional": true
+      }
+    }
+  },
+  "output": {
+    "type": "object",
+    "fields": {
+      "operation": {
+        "type": "string",
+        "description": "Completed operation: manifest, download, or catalog."
+      },
+      "shareId": {
+        "type": "bytes",
+        "description": "Exact 32-byte share ID selected by a retrieval invocation.",
+        "optional": true
+      },
+      "manifest": {
+        "type": "bytes",
+        "description": "Canonical version 1 manifest returned by a manifest operation.",
+        "optional": true
+      },
+      "fileIndex": {
+        "type": "uint32",
+        "description": "Zero-based file-record index returned by a download operation.",
+        "optional": true
+      },
+      "firstPiece": {
+        "type": "uint32",
+        "description": "Zero-based first returned piece index.",
+        "optional": true
+      },
+      "pieceCount": {
+        "type": "uint32",
+        "description": "Number of consecutive pieces represented by data.",
+        "optional": true
+      },
+      "data": {
+        "type": "bytes",
+        "description": "Concatenated complete piece bytes returned by a download operation.",
+        "optional": true
+      },
+      "catalogAt": {
+        "type": "uint64",
+        "description": "Provider time when a catalog page was constructed.",
+        "optional": true
+      },
+      "shareRecords": {
+        "type": "array",
+        "description": "Canonical signed Discovery share records returned by a catalog operation.",
+        "items": {
+          "type": "bytes"
+        },
+        "optional": true
+      },
+      "more": {
+        "type": "bool",
+        "description": "Whether another catalog entry existed when the page was produced.",
+        "optional": true
+      },
+      "price": {
+        "type": "uint64",
+        "description": "Exact credits charged for the successful operation."
+      }
+    }
+  },
+  "check": {
+    "description": "For manifest, validate canonical encoding and share ID; for download, validate metadata, lengths, and piece hashes; for catalog, validate provider-signed Discovery share records, time limits, cursor, and ordering.",
+    "input": {
+      "type": "object",
+      "fields": {
+        "operation": {
+          "type": "string",
+          "description": "Checked operation: manifest, download, or catalog."
+        },
+        "shareId": {
+          "type": "bytes",
+          "description": "Requested 32-byte share ID for a retrieval check.",
+          "optional": true
+        },
+        "manifest": {
+          "type": "bytes",
+          "description": "Returned or previously validated canonical manifest.",
+          "optional": true
+        },
+        "fileIndex": {
+          "type": "uint32",
+          "description": "Checked zero-based file-record index for download.",
+          "optional": true
+        },
+        "firstPiece": {
+          "type": "uint32",
+          "description": "Checked zero-based first piece index for download.",
+          "optional": true
+        },
+        "pieceCount": {
+          "type": "uint32",
+          "description": "Checked number of consecutive pieces for download.",
+          "optional": true
+        },
+        "data": {
+          "type": "bytes",
+          "description": "Complete returned piece data checked for download.",
+          "optional": true
+        },
+        "providerId": {
+          "type": "bytes",
+          "description": "Authenticated 32-byte provider identity checked for catalog record signatures.",
+          "optional": true
+        },
+        "afterShareId": {
+          "type": "bytes",
+          "description": "Original exclusive catalog cursor when supplied.",
+          "optional": true
+        },
+        "limit": {
+          "type": "uint32",
+          "description": "Original catalog page limit.",
+          "optional": true
+        },
+        "catalogAt": {
+          "type": "uint64",
+          "description": "Provider time returned with the catalog page.",
+          "optional": true
+        },
+        "shareRecords": {
+          "type": "array",
+          "description": "Complete catalog share-record array to check.",
+          "items": {
+            "type": "bytes"
+          },
+          "optional": true
+        },
+        "more": {
+          "type": "bool",
+          "description": "Catalog continuation indicator returned with the checked page.",
+          "optional": true
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "outcome": {
+          "type": "string",
+          "description": "Requester-computed verification result: pass, fail, or inconclusive."
+        }
+      }
+    }
+  }
+}

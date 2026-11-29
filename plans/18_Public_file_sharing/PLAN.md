@@ -19,7 +19,7 @@ all three are fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/comm
 
 - [x] **1.** Settle the three reported File Sharing defects upstream and pin the resulting revision.
 - [x] **2.** Choose the finite profile limits that fit the Services value budget.
-- [ ] **3.** Validate File Sharing offerings and their exact fractional prices.
+- [x] **3.** Validate File Sharing offerings and their exact fractional prices.
 - [ ] **4.** Validate canonical path components and the canonical file order.
 - [ ] **5.** Compute piece layouts with checked arithmetic.
 - [ ] **6.** Encode, decode and validate canonical manifests.
