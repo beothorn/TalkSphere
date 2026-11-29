@@ -491,7 +491,7 @@ fn absent_optional_families_are_refused_without_charge() {
         "a requester-only node advertises nothing"
     );
     let before = number(&balance(&a, &b), "owned");
-    for family in ["compute", "message", "discover", "files", "feeds", "pages"] {
+    for family in ["compute", "message", "discover", "file", "feeds", "pages"] {
         let out = Command::new(BIN)
             .args(["node-ctl", "--node-root", a.root.to_str().unwrap(), family])
             .output()
