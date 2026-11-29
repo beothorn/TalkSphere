@@ -30,8 +30,8 @@ all three are fixed upstream in [d2b54e3](https://github.com/beothorn/CR2SE/comm
 - [x] **11.** Answer consecutive piece downloads from immutable share snapshots.
 - [x] **12.** Sign and page the host's catalog of positive share records.
 - [x] **13.** Check manifest, download and catalog results locally on the requester.
-- [ ] **14.** Serve paid File Sharing operations through Services and Ledger.
-- [ ] **15.** Recover File Sharing operations across coordination failures.
+- [x] **14.** Serve paid File Sharing operations through Services and Ledger.
+- [x] **15.** Recover File Sharing operations across coordination failures.
 - [ ] **16.** Bind File Sharing invocations to Peer Protocol with the unavailability code.
 - [ ] **17.** Keep verified pieces durably so downloads resume.
 - [ ] **18.** Download one share from several hosts under per-host spending bounds.

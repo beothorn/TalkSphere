@@ -20,6 +20,9 @@ pub mod request;
 
 pub mod response;
 
+#[cfg(target_os = "linux")]
+pub mod service;
+
 pub mod standard;
 
 pub mod terms;
