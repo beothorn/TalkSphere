@@ -23,14 +23,19 @@ pub const MAXIMUM_CATALOG_RESULTS: u32 = 64;
 mod tests {
     use super::*;
 
-    // The profile stays inside the value budget and within the specification's piece and offering ranges.
+    // The profile stays inside the value budget and within the specification's piece and offering ranges; each bound is a
+    // constant, so a bad value fails to compile.
     #[test]
     fn the_profile_fits_the_value_budget() {
-        assert!(PIECE_SIZE.is_power_of_two() && (16_384..=4_194_304).contains(&PIECE_SIZE));
-        assert!(MAXIMUM_DOWNLOAD_BYTES >= 16_384);
-        assert!(u64::from(PIECE_SIZE) <= MAXIMUM_DOWNLOAD_BYTES);
-        assert!(MAXIMUM_DOWNLOAD_BYTES + 512 < VALUE_BYTES as u64);
-        assert!(MAXIMUM_MANIFEST_BYTES + 512 < VALUE_BYTES as u64);
-        assert!(u64::from(MAXIMUM_CATALOG_RESULTS) * 256 < VALUE_BYTES as u64);
+        const {
+            assert!(
+                PIECE_SIZE.is_power_of_two() && PIECE_SIZE >= 16_384 && PIECE_SIZE <= 4_194_304
+            );
+            assert!(MAXIMUM_DOWNLOAD_BYTES >= 16_384);
+            assert!(PIECE_SIZE as u64 <= MAXIMUM_DOWNLOAD_BYTES);
+            assert!(MAXIMUM_DOWNLOAD_BYTES + 512 < VALUE_BYTES as u64);
+            assert!(MAXIMUM_MANIFEST_BYTES + 512 < VALUE_BYTES as u64);
+            assert!((MAXIMUM_CATALOG_RESULTS as u64) * 256 < VALUE_BYTES as u64);
+        }
     }
 }
