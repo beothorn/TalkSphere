@@ -79,15 +79,19 @@ impl<P: Persistence> Coordinator<P> {
             return self.retain_check(&bounded, &mut state, op, evidence);
         }
         let invocation = op.invocation(self.config.limits)?;
-        op.phase = Phase::Executing;
-        self.save(context, &mut state, op)?;
-        state
+        let provider = state
             .pins
             .get(&key)
             .ok_or(Error::Unavailable)?
-            .provider()?
-            .execute(&invocation, &input)
-            .map(|_| ())
+            .provider
+            .clone()
+            .ok_or(Error::Unsupported)?;
+        op.phase = Phase::Executing;
+        self.save(context, &mut state, op)?;
+        // The durable Executing marker already refuses a second dispatch, so the coordinator's lock is released before the
+        // handler runs: a long execution (a computation runs for up to its time limit) must not stall every other operation.
+        drop(state);
+        provider.execute(&invocation, &input).map(|_| ())
     }
     /// Recover a staged completion, validate it against immutable terms and retain its full bytes durably.
     /// No service execution is retried and no settlement occurs in this stage.

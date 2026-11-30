@@ -1158,6 +1158,50 @@ fn concurrent_dispatch_and_decisions() {
     );
     assert_eq!(f.executions.load(Ordering::SeqCst), 1);
 }
+// A long execution does not hold the coordinator: while the handler is still running, another caller can read the
+// operation's status, and the operation then stages normally.
+#[test]
+fn execution_runs_outside_the_coordinator_lock() {
+    use std::sync::mpsc;
+    let (entered, running) = mpsc::channel::<()>();
+    let (release, released) = mpsc::channel::<()>();
+    let released = std::sync::Mutex::new(released);
+    let mut family = super::test_support::family::Echo::new();
+    family.during = Some(Box::new(move || {
+        let _ = entered.send(());
+        let _ = released.lock().unwrap().recv();
+    }));
+    let fixture = runtime_with_family(Arc::new(family));
+    let g = fixture
+        .a
+        .grant(IdentityId([2; 32]), Action::Coordinate, 1_000_000)
+        .unwrap();
+    let o = fixture
+        .a
+        .grant(IdentityId([2; 32]), Action::Observe, 1_000_000)
+        .unwrap();
+    let accepted = accepted(fixture.a.clone(), &fixture.r, 1, 1);
+    let key = accepted.assessed().authorized.peer.key;
+    fixture
+        .runtime
+        .admit(&context(&g), accepted, Payment::default())
+        .unwrap();
+    fixture
+        .runtime
+        .supply_input(&context(&g), key, Value::String("input".into()))
+        .unwrap();
+    std::thread::scope(|scope| {
+        let worker = scope.spawn(|| fixture.runtime.start(&context(&g), key));
+        running.recv().unwrap();
+        assert_eq!(
+            fixture.runtime.status(&context(&o), key),
+            Ok(Some(Phase::Executing))
+        );
+        release.send(()).unwrap();
+        assert_eq!(worker.join().unwrap(), Ok(()));
+    });
+    fixture.runtime.stage(&context(&g), key).unwrap();
+}
 // Literal upstream Computation records settle actual owned credits, releasing unused maximum without installing a runtime.
 #[test]
 fn metered_and_negative_completions_settle_real_ledger() {

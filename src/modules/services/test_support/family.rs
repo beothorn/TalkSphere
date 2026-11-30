@@ -14,6 +14,8 @@ pub(in crate::modules::services) struct Echo {
     configured: Option<(Value, u64)>,
     state: Mutex<BTreeMap<OperationKey, (Completion, Status)>>,
     pub(in crate::modules::services) executions: std::sync::atomic::AtomicUsize,
+    /// Called at the start of every execution, before anything is staged.
+    pub(in crate::modules::services) during: Option<Box<dyn Fn() + Send + Sync>>,
 }
 // Construct complete literal custom contracts through Board's public parsers.
 pub(in crate::modules::services) fn offering(wanted: bool) -> Offering {
@@ -46,6 +48,7 @@ impl Echo {
             definition: Definition::parse(raw, &offering(false), Limits::default()).unwrap(),
             state: Mutex::new(BTreeMap::new()),
             executions: std::sync::atomic::AtomicUsize::new(0),
+            during: None,
         }
     }
 }
@@ -117,6 +120,9 @@ impl Provider for Echo {
     }
     // Execution stages exactly one result; duplicate dispatch is detected rather than hidden.
     fn execute(&self, i: &Invocation, input: &Value) -> Result<Completion, Error> {
+        if let Some(during) = &self.during {
+            during();
+        }
         let mut state = self.state.lock().unwrap();
         if state.contains_key(&i.key) {
             return Err(Error::Conflict);
