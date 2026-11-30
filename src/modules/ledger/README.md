@@ -79,8 +79,10 @@ uint64 headroom against all competing changes.
 Local default limits are 4096 accounts per view/operations, 65536 transfer/claim records,
 64 live quotes and 16777216 state bytes. These are local policy, not peer wire limits.
 Configure deliberately before opening; smaller incompatible limits refuse existing
-state. All operation bindings are conservatively retained until a coordinator retention
-proof exists; transfers and terminal claims retain replay guards for Ledger lifetime.
+state. An operation binding is removed by `forget` once the Services coordinator has
+released its settled operation, and its key is retired and refused afterwards
+([compaction.md](compaction.md)); third-party payment bindings, transfers, terminal
+claims and early-release records retain replay guards for Ledger lifetime.
 Maintenance removes only zero balance entries; exhaustion refuses new admission.
 
 ## Persistence and recovery

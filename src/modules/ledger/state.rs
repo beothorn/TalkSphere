@@ -23,6 +23,9 @@ pub(super) struct State {
     pub operations: BTreeMap<super::contract::OperationKey, super::reservation::Operation>,
     /// Issuances recorded once per Services operation (early-release credits), kept for the ledger's lifetime.
     pub releases: BTreeMap<super::contract::OperationKey, (IdentityId, u64)>,
+    /// Keys of settled operations removed by compaction, oldest first and bounded by the operations limit, so a removed key
+    /// is refused instead of being reserved again.
+    pub retired: std::collections::VecDeque<super::contract::OperationKey>,
 }
 pub(super) struct Inner<P> {
     pub state: State,
@@ -371,6 +374,13 @@ impl State {
         if !self.releases.is_empty() {
             image["releases"] = super::release::encode(&self.releases);
         }
+        // Absent when empty for the same reason: images written before compaction existed stay canonical.
+        if !self.retired.is_empty() {
+            if self.retired.len() > limits.operations {
+                return Err(Error::Limit);
+            }
+            image["retired"] = super::compaction::encode(&self.retired);
+        }
         let payload = serde_json::to_vec(&image).map_err(|_| Error::Invalid)?;
         if payload.len() > limits.state_bytes {
             return Err(Error::Limit);
@@ -402,6 +412,7 @@ impl State {
         s.transfers = super::transfer_state::decode(&v["transfers"], local, limits.transfers)?;
         s.operations = super::reservation::decode(&v["operations"], limits.operations)?;
         s.releases = super::release::decode(&v["releases"], limits.operations)?;
+        s.retired = super::compaction::decode(&v["retired"], limits.operations)?;
         s.accounts.owned = map(&v["owned"], limits.accounts)?;
         s.accounts.issued = map(&v["issued"], limits.accounts)?;
         for (id, n) in map(&v["trust"], limits.accounts)? {

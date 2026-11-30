@@ -67,6 +67,9 @@ impl<P: Persistence> Ledger<P> {
             return Err(Error::Invalid);
         }
         self.change(context, Action::Coordinate, |s| {
+            if s.retired.contains(&key) {
+                return Err(Error::Conflict);
+            }
             if let Some(op) = s.operations.get(&key) {
                 if op.terms != terms {
                     return Err(Error::Conflict);
