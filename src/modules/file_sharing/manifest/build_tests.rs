@@ -186,10 +186,29 @@ fn a_changed_file_is_refused() {
         limits: LIMITS,
         pieces: 0,
         files: 0,
+        tree_version: false,
     };
     assert!(hash_file(&file, record.clone(), p(), &mut budget).is_ok());
     // The change detector compares the stamp taken before reading with the one after.
     let before = stamp(&file).unwrap();
     std::fs::write(&path, vec![2; 101]).unwrap();
     assert_ne!(stamp(&file).unwrap(), before);
+}
+
+// FS-15: building version 2 records each file's piece root and keeps its piece hashes beside the manifest, which stays the
+// same size however large the file is.
+#[test]
+fn version_2_builds_record_roots() {
+    let scratch = Scratch::new("build-v2");
+    let content = fixture(&scratch);
+    let built = build_version(&scratch.0, p(), LIMITS, super::super::codec::TREE_VERSION).unwrap();
+    assert_eq!(built.manifest.version(), 2);
+    let files = built.manifest.files();
+    let pieces: Vec<[u8; 32]> = content.chunks(16_384).map(digest).collect();
+    assert_eq!(built.piece_hashes, vec![pieces.clone(), vec![]]);
+    assert_eq!(files[0].root, Some(super::super::tree::Tree::build(&pieces).root()));
+    assert_eq!(files[1].root, Some(super::super::tree::empty_root()));
+    assert!(files.iter().all(|f| f.pieces.is_empty()));
+    assert_eq!(built.stamps.len(), 2);
+    assert_eq!(build_version(&scratch.0, p(), LIMITS, 9).err(), Some(Error::Invalid));
 }

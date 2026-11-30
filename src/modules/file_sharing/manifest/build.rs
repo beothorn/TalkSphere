@@ -39,6 +39,43 @@ pub struct Built {
     pub manifest: Manifest,
     /// The source its files can be read from again.
     pub tree: Tree,
+    /// The identity of each file while it was hashed, in manifest order, so a host serving the files in place can tell
+    /// that they are still the bytes the manifest describes.
+    pub stamps: Vec<Stamp>,
+    /// For a version 2 manifest, each file's piece hashes in manifest order, from which the host builds the piece trees it
+    /// serves proofs from; empty for version 1, whose manifest lists them.
+    pub piece_hashes: Vec<Vec<[u8; 32]>>,
+}
+
+/// What identifies a file's exact content without reading it: device, inode, size and change times.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Stamp {
+    /// Device of the file system.
+    pub device: u64,
+    /// Inode within it.
+    pub inode: u64,
+    /// Length in bytes.
+    pub size: u64,
+    /// Modification time, seconds and nanoseconds.
+    pub modified: (i64, i64),
+    /// Status change time, seconds and nanoseconds.
+    pub changed: (i64, i64),
+}
+
+impl Stamp {
+    /// The stamp of an open file.
+    /// # Errors
+    /// `Storage` when its metadata cannot be read.
+    pub fn of(file: &File) -> Result<Self, Error> {
+        let m = file.metadata().map_err(|_| Error::Storage)?;
+        Ok(Self {
+            device: m.dev(),
+            inode: m.ino(),
+            size: m.len(),
+            modified: (m.mtime(), m.mtime_nsec()),
+            changed: (m.ctime(), m.ctime_nsec()),
+        })
+    }
 }
 
 impl Tree {
@@ -74,7 +111,20 @@ impl Tree {
 /// nesting deeper than [`MAXIMUM_DEPTH`] or a file that changed while it was read; `Limit` for more files or a larger
 /// manifest than allowed; `Storage` when something cannot be read.
 pub fn build(source: &Path, piece: PieceSize, limits: Limits) -> Result<Built, Error> {
+    build_version(source, piece, limits, super::codec::FORMAT_VERSION)
+}
+
+/// Like [`build`], producing a manifest of format `version`: [`super::codec::FORMAT_VERSION`] lists piece hashes,
+/// [`super::codec::TREE_VERSION`] records one piece root per file and returns the piece hashes beside it.
+/// # Errors
+/// As for [`build`], and `Invalid` for an unknown version.
+pub fn build_version(source: &Path, piece: PieceSize, limits: Limits, version: u8) -> Result<Built, Error> {
     tracing::trace!("Building a share manifest from local files");
+    let tree_version = match version {
+        super::codec::FORMAT_VERSION => false,
+        super::codec::TREE_VERSION => true,
+        _ => return Err(Error::Invalid),
+    };
     let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NONBLOCK;
     let opened =
         File::from(fs::openat(CWD, source, flags, Mode::empty()).map_err(|_| Error::Invalid)?);
@@ -83,6 +133,7 @@ pub fn build(source: &Path, piece: PieceSize, limits: Limits) -> Result<Built, E
         limits,
         pieces: 0,
         files: 0,
+        tree_version,
     };
     let (root, mut files) = if metadata.is_file() {
         let name = source.file_name().ok_or(Error::Invalid)?;
@@ -96,14 +147,31 @@ pub fn build(source: &Path, piece: PieceSize, limits: Limits) -> Result<Built, E
     } else {
         return Err(Error::Invalid);
     };
-    files.sort_by(|a, b| a.path.cmp(&b.path));
-    let manifest = Manifest::new(piece, files)?;
+    files.sort_by(|a, b| a.0.path.cmp(&b.0.path));
+    let (mut files, stamps): (Vec<_>, Vec<_>) = files.into_iter().unzip();
+    let mut piece_hashes = Vec::new();
+    if tree_version {
+        for file in &mut files {
+            let hashes = std::mem::take(&mut file.pieces);
+            let mut root = super::tree::Root::default();
+            hashes.iter().for_each(|h| root.push(h));
+            file.root = Some(root.finish());
+            piece_hashes.push(hashes);
+        }
+    }
+    let manifest = if tree_version {
+        Manifest::new_v2(piece, files)?
+    } else {
+        Manifest::new(piece, files)?
+    };
     if manifest.bytes().len() as u64 > limits.bytes {
         return Err(Error::Limit);
     }
     Ok(Built {
         manifest,
         tree: Tree { root },
+        stamps,
+        piece_hashes,
     })
 }
 
@@ -112,17 +180,20 @@ struct Budget {
     limits: Limits,
     pieces: u64,
     files: u32,
+    // A version 2 manifest does not grow with pieces, so only files bound it.
+    tree_version: bool,
 }
 
 impl Budget {
-    // Account one more file of `count` pieces; each piece adds at least its 32-byte hash to the manifest.
+    // Account one more file of `count` pieces; in version 1 each piece adds at least its 32-byte hash to the manifest.
     fn add(&mut self, count: u32) -> Result<(), Error> {
         self.files = self.files.checked_add(1).ok_or(Error::Limit)?;
         self.pieces = self
             .pieces
             .checked_add(u64::from(count))
             .ok_or(Error::Limit)?;
-        if self.files > self.limits.files || self.pieces.saturating_mul(32) > self.limits.bytes {
+        let listed = if self.tree_version { 0 } else { self.pieces.saturating_mul(32) };
+        if self.files > self.limits.files || listed > self.limits.bytes {
             return Err(Error::Limit);
         }
         Ok(())
@@ -135,7 +206,7 @@ fn walk(
     prefix: &mut Vec<String>,
     piece: PieceSize,
     budget: &mut Budget,
-    files: &mut Vec<FileRecord>,
+    files: &mut Vec<(FileRecord, Stamp)>,
 ) -> Result<(), Error> {
     if prefix.len() >= MAXIMUM_DEPTH {
         return Err(Error::Invalid);
@@ -207,16 +278,8 @@ fn regular(file: File) -> Result<File, Error> {
 }
 
 // What must not change while a file is read.
-fn stamp(file: &File) -> Result<(u64, u64, i64, i64, i64, i64), Error> {
-    let m = file.metadata().map_err(|_| Error::Storage)?;
-    Ok((
-        m.ino(),
-        m.len(),
-        m.mtime(),
-        m.mtime_nsec(),
-        m.ctime(),
-        m.ctime_nsec(),
-    ))
+fn stamp(file: &File) -> Result<Stamp, Error> {
+    Stamp::of(file)
 }
 
 // Read one file once, hashing each piece and the whole file, and refuse it if it changed meanwhile.
@@ -225,9 +288,9 @@ fn hash_file(
     path: FilePath,
     piece: PieceSize,
     budget: &mut Budget,
-) -> Result<FileRecord, Error> {
+) -> Result<(FileRecord, Stamp), Error> {
     let before = stamp(file)?;
-    let size = before.1;
+    let size = before.size;
     let count = piece.count(size)?;
     budget.add(count)?;
     let mut reader = file;
@@ -248,12 +311,16 @@ fn hash_file(
     if reader.read(&mut extra).map_err(|_| Error::Storage)? != 0 || stamp(file)? != before {
         return Err(Error::Invalid);
     }
-    Ok(FileRecord {
-        path,
-        size,
-        pieces,
-        hash: whole.finish(),
-    })
+    Ok((
+        FileRecord {
+            path,
+            size,
+            pieces,
+            root: None,
+            hash: whole.finish(),
+        },
+        before,
+    ))
 }
 
 #[cfg(test)]
