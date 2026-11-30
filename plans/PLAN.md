@@ -191,8 +191,11 @@ TalkSphere. Implement each independently and register only complete capabilities
   - a multi-gigabyte crash-and-resume test across two hosts.
 
   See the [acceptance evidence](../src/modules/file_sharing/ACCEPTANCE.md).
-- [ ] **21. Computation module.** Add an explicitly authorized, bounded runtime,
-  exact metered pricing/reservations, timeout/error results and local checking.
+- [ ] **21. [Computation module](20_Computation_module/PLAN.md).** Add an explicitly authorized, bounded runtime,
+  exact metered pricing/reservations, timeout/error results and local checking. Planned in 17 steps against
+  [42213c7](https://github.com/beothorn/CR2SE/tree/42213c7764ef7e29c8512741ad25269a9d754a03): JavaScript evaluated by a
+  pinned pure-Rust engine in a self-limiting worker process, for trusted identities only. Planning found two defects,
+  reported as [#25](https://github.com/beothorn/CR2SE/issues/25) and [#26](https://github.com/beothorn/CR2SE/issues/26).
 - [ ] **22. Node API module.** Add authenticated local client access, versioned
   JSON-line messages, bounded blobs, session-scoped handles, cancellation and
   explicit spending/issuer authority. Test isolation and out-of-order replies.

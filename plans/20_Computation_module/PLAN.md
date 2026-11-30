@@ -1,0 +1,258 @@
+# Computation plan
+
+Roadmap milestone 21. Planned only; no step is implemented yet.
+
+**Goal.** A node can offer paid, time-bounded evaluation of JavaScript source to peers it trusts, and any node can buy it,
+check the result by running it again locally and adjust its trust. Use the pinned
+[Computation specification](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/README.md), [input contract](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/inputs/README.md),
+[output contract](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/outputs/README.md), [pseudocode](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/pseudocode/README.md) and
+[CO acceptance cases](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/acceptanceTests/README.md) at
+[42213c7](https://github.com/beothorn/CR2SE/tree/42213c7764ef7e29c8512741ad25269a9d754a03).
+
+**What already exists.** Services admits the metered `Price::Computation` (maximum price reserved, final price settled
+from the billed duration). Its tests already settle literal upstream Computation records against a real Ledger. Peer
+Protocol, Board, Ledger, trust policy and the family installation pattern are the same as for File Sharing.
+
+**Defects found while planning.** Two, reported as
+[0020](../../CR2SE%20bugs/0020-computation-result-conversion-timing.md) ([#25](https://github.com/beothorn/CR2SE/issues/25))
+and [0021](../../CR2SE%20bugs/0021-computation-unbounded-result-size.md) ([#26](https://github.com/beothorn/CR2SE/issues/26)):
+
+- the specification excludes result conversion from the billed interval, while the pseudocode includes it;
+- results have no advertised size bound, and an oversized one becomes free computation.
+
+**Safety stance.** CR2SE requires no sandbox and leaves every security decision to the provider (§16). TalkSphere
+layers its own:
+
+- a JavaScript engine with no file, network or process facilities;
+- a separate worker process per evaluation, which limits its own CPU time, memory and open files before evaluating;
+- termination at the deadline;
+- execution only for identities the operator trusts.
+
+None of this is claimed as a sandbox against a determined attacker.
+
+## Checklist
+
+- [ ] **1.** Settle the two reported Computation defects upstream and pin the resulting revision.
+- [ ] **2.** Choose and pin the JavaScript engine and record why.
+- [ ] **3.** Validate Computation offerings and their exact metered prices.
+- [ ] **4.** Validate invocation inputs and runtime pairs before acceptance.
+- [ ] **5.** Evaluate one source in a separate worker process that limits itself first.
+- [ ] **6.** Time the execution interval on a monotonic clock and choose the outcome.
+- [ ] **7.** Bound result and diagnostic text as settled upstream.
+- [ ] **8.** Encode, decode and validate completion records.
+- [ ] **9.** Check completions locally by independent re-execution.
+- [ ] **10.** Serve Computation through Services with a reserved maximum and a metered final price.
+- [ ] **11.** Recover accepted computations without ever executing one twice.
+- [ ] **12.** Bind Computation invocations to Peer Protocol requester plans.
+- [ ] **13.** Admit computation only from identities the operator trusts.
+- [ ] **14.** Add a computation section to node configuration, the registry and the Board.
+- [ ] **15.** Add node-ctl compute and compute-check commands with their help.
+- [ ] **16.** Exercise computation between two node processes.
+- [ ] **17.** Document Computation, record acceptance evidence and measure coverage.
+
+## Details
+
+### 1. Settle the two reported Computation defects upstream and pin the resulting revision
+
+- **[#25](https://github.com/beothorn/CR2SE/issues/25):** proposes the pseudocode's rule. Conversion is inside the
+  timed interval, so a conversion error is `executionError` and a conversion that reaches the limit is
+  `timeLimitReached`. It also changes §3, §7 and CO-04.
+- **[#26](https://github.com/beothorn/CR2SE/issues/26):** proposes an advertised `maximumResultBytes`, with an
+  oversized result ending as a billable `executionError`.
+
+Settle both in CR2SE (specification, pseudocode, contracts, acceptance cases and a decision entry), close the issues,
+mark the reports resolved and pin the revision here. Steps 6 to 8 depend on this. Steps 2 to 5 and the step 3 offering
+codec do not, except for the new info field, which step 3 adds once settled.
+
+### 2. Choose and pin the JavaScript engine and record why
+
+The crate forbids `unsafe` code and keeps dependencies deliberate, so the engine must be a safe Rust API. The proposal
+is [Boa](https://github.com/boa-dev/boa) (`boa_engine`):
+
+- **Fits the crate:** pure Rust, with no C toolchain.
+- **No host facilities:** ECMAScript only. With no runtime extensions there are no file, network, timer or process APIs.
+- **Matches the specification:** it returns the completion value of a script and implements the ECMAScript `String`
+  conversion that §2 requires.
+
+Pin an exact version. Advertise the pair `("javascript", "ECMAScript 2024")` only if the engine passes the
+conformance subset this plan relies on: evaluation values, `String` conversion, errors, and empty source evaluating to
+`undefined`. Otherwise advertise a version string naming the engine. Record the decision, the binary-size cost and the
+alternatives (QuickJS or Lua bindings needing C, an external interpreter process) in the module README.
+
+**Review point:** this adds the largest dependency so far.
+
+### 3. Validate Computation offerings and their exact metered prices
+
+Add `src/modules/computation/` with `terms`:
+
+- exact service, version and model;
+- no fixed `price` and no `checkPrice`;
+- every pricing and `info` field;
+- minimum execution time no greater than the maximum;
+- a non-empty runtime list with valid language identifiers and no duplicate pairs;
+- the maximum price at the advertised maximum time must fit in `uint64`.
+
+Prices use exact ceiling arithmetic. Pin the specification's example offering as a fixture and the CO-02 vectors as
+tests: 60000 ms gives 60, 1201 ms gives 2, and rate 0 with minimum 3 gives 3. Also test a zero denominator, a zero
+minimum and overflow.
+
+### 4. Validate invocation inputs and runtime pairs before acceptance
+
+Parse the four input fields:
+
+- **Language:** must match the identifier syntax, compared byte for byte; a different case is a different language.
+- **Runtime pair:** must be advertised and installed.
+- **Source:** valid UTF-8, no larger than the offering's limit and the local one. Empty source is allowed only when the
+  runtime defines a value for it.
+- **Time limit:** within the offering's range.
+- **Maximum price:** must fit.
+
+Nothing runs during validation. Test every CO-01 refusal.
+
+### 5. Evaluate one source in a separate worker process that limits itself first
+
+Add a hidden `talksphere compute-worker` entry. It reads one request from stdin and, before evaluating, sets its own
+limits with `setrlimit`: CPU seconds slightly above the time limit, address space, open files and no core dumps. It
+then evaluates with the engine, converts the completion value with `String` and writes one bounded framed reply.
+
+The parent starts the worker without a shell, with an empty environment and a private working directory, and kills it
+at the deadline. A worker that dies, writes garbage or cannot start is an infrastructure failure, never a language
+error. Test:
+
+- a value, an exception, a syntax error and an infinite loop killed at the deadline;
+- exhausting memory, and a worker that exits early;
+- that no environment variable or file is visible.
+
+### 6. Time the execution interval on a monotonic clock and choose the outcome
+
+The parent's clock starts immediately before the worker is given the source and stops at the worker's reply or at the
+deadline. The billed time is the measured time rounded up, at least 1 ms, and no more than the limit. The limit wins
+unless the reply was observed strictly before it. Late output never changes the outcome or the price.
+
+Worker startup is inside the interval (§3 counts runtime startup), so it is billed. Keep it short, and measure it in
+step 16.
+
+Test the CO-04 and CO-06 rules with a controllable clock and runtime: coarse zero readings, a reply exactly at the limit,
+and delayed termination.
+
+### 7. Bound result and diagnostic text as settled upstream
+
+Apply the settled #26 rule. The offering advertises the result bound the node can carry within its Services value
+budget, and an oversized result ends as the settled billable outcome. Diagnostics are optional, truncated at a UTF-8
+boundary and never parsed. Test the bound exactly, one byte over, invalid UTF-8 from the worker, and diagnostic
+truncation.
+
+### 8. Encode, decode and validate completion records
+
+Encode the three outcomes with their allowed fields. The requester validates:
+
+- the field combinations;
+- billed time within 1 and the limit;
+- the exact recalculated price, no more than the accepted maximum;
+- `timeLimitReached` billing the limit at the maximum price.
+
+Test every CO-07 mutation and an empty result.
+
+### 9. Check completions locally by independent re-execution
+
+`check(input, completion, deterministic)` re-runs the source with the local worker under the same pair and limit.
+
+- `pass` when both results are equal byte for byte;
+- `fail` only when they differ and the requester declared the source deterministic;
+- `inconclusive` otherwise, including errors, time limits and an unavailable runtime.
+
+It never contacts the provider and never refunds. Feed the outcome to local trust: a `fail` lowers it through the
+existing policy event. Test the CO-10 matrix.
+
+### 10. Serve Computation through Services with a reserved maximum and a metered final price
+
+Add the provider adapter and requester client:
+
+- **Assessment:** quotes the exact maximum price. The requester's own calculation must match it.
+- **Execution:** journals the attempt before starting the worker, runs it once and stages the completion record.
+- **Settlement:** Services settles the final price and releases the rest of the reservation.
+
+Reuse the Services computation fixture and test Ledger settlement for each outcome: CO-03 settles 2 of 60 and releases
+58.
+
+### 11. Recover accepted computations without ever executing one twice
+
+The participant journal records an attempt before the worker starts.
+
+- **After a crash:**
+  - an attempt with a recorded completion is resumed from that completion;
+  - an attempt that started without one becomes an uncharged service failure.
+
+  Neither is executed again (CO-09).
+- **Lost reply:** the outcome is unknown, as for every other service.
+- **Withdrawn runtime:** a runtime removed before execution makes the accepted attempt an uncharged failure.
+
+Run the Services SV-09 cuts. Test an external counter that must increment exactly once.
+
+### 12. Bind Computation invocations to Peer Protocol requester plans
+
+Add `wire`, the requester's `Remote::invoke(input, bound)`. It plans one invocation with the maximum price
+calculated locally from the offering and the spending bound. Add an endpoint test between two engines for each outcome
+and for refusals before acceptance.
+
+### 13. Admit computation only from identities the operator trusts
+
+Running code is the riskiest service a node offers. By default:
+
+- **Untrusted identities:** a node refuses computation from them before acceptance, uncharged, as `resource_limit`.
+  Paying is not enough.
+- **Trusted identities:** limited to one running computation per identity and a node-wide concurrency bound (default 2).
+- **Operator setting:** the trust needed is configurable as `minimumTrust` in the computation section. The operator
+  may lower it, but zero is refused.
+
+Test refusal of an untrusted peer with no charge, the per-identity and node-wide bounds, and a trusted peer being
+admitted.
+
+### 14. Add a computation section to node configuration, the registry and the Board
+
+`node.json` gets an optional `computation` section with:
+
+- pricing;
+- time limits;
+- source and result bounds;
+- runtimes from the installed set;
+- `minimumTrust`;
+- capacity.
+
+Defaults: 1 credit per second, minimum price 1, 1 ms to 10 s, and 64 KiB of source. A node with the section publishes the
+offering after checking it can run every advertised pair (pseudocode §3). Every node registers the requester client.
+Test configuration validation, publication and a node without the section.
+
+### 15. Add node-ctl compute and compute-check commands with their help
+
+- **`compute`:** `--via CONTACT`, `--language L`, `--language-version V`, `--file FILE` (or `--source TEXT`),
+  `--max-ms N` and `--max-spend N`. It reserves, invokes, prints the completion record with its price and keeps the
+  input and record for checks.
+- **`compute-check`:** `--operation ID` and `[--deterministic]`. It re-runs locally and prints the check outcome.
+
+Result and diagnostic text are printed as JSON strings, never interpreted. Update the overview, `help compute`, the
+option topics and the CLI tests together.
+
+### 16. Exercise computation between two node processes
+
+A host with a computation section and a trusted client run:
+
+- `1+1` (result `2`, price from billed time);
+- a thrown error (`executionError`);
+- an infinite loop (`timeLimitReached` at the maximum price);
+- an oversized result;
+- a local `compute-check` that passes.
+
+Also:
+
+- an untrusted client is refused without charge;
+- a crash of the host mid-run never executes the source twice;
+- logs never contain the source or result text.
+
+Measure worker startup and record it.
+
+### 17. Document Computation, record acceptance evidence and measure coverage
+
+Write the module README (purpose, dependencies, the engine decision, the safety layers and what they do not protect
+against), the companion documents, ACCEPTANCE (CO-01 to CO-11), HANDOFF, a walkthrough, the root README section and the
+roadmap. Run every command required by AGENTS.md and measure production coverage.
