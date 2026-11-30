@@ -45,11 +45,12 @@ pub struct Limits {
 }
 
 impl Default for Limits {
-    /// 64 shares and 256 MiB with the profile's manifest bound and file count.
+    /// 64 shares and no byte bound beyond the free disk space (checked when a download begins), with the profile's manifest
+    /// bound and file count.
     fn default() -> Self {
         Self {
             shares: 64,
-            bytes: 256 * 1024 * 1024,
+            bytes: u64::MAX,
             manifest: ManifestLimits {
                 bytes: profile::MAXIMUM_MANIFEST_BYTES,
                 files: profile::MAXIMUM_FILES,
@@ -67,6 +68,19 @@ pub struct Gap {
     pub first: u32,
     /// How many consecutive pieces are missing from `first`.
     pub count: u32,
+}
+
+/// How far a download has come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Progress {
+    /// Pieces stored and verified.
+    pub stored_pieces: u64,
+    /// Pieces of every file.
+    pub total_pieces: u64,
+    /// Bytes of the stored pieces.
+    pub stored_bytes: u64,
+    /// Bytes of every file.
+    pub total_bytes: u64,
 }
 
 /// The verified pieces this node holds.
@@ -141,7 +155,8 @@ impl Pieces {
 
     /// Keep a verified manifest so its pieces can be stored; keeping it again changes nothing.
     /// # Errors
-    /// `Limit` above the store bounds; `Storage` on a failed write.
+    /// `Limit` above the store bounds or when the disk holding the store has less free space than the share's bytes not yet
+    /// stored by other downloads; `Storage` on a failed write.
     pub fn begin(&self, manifest: &Manifest) -> Result<Arc<Manifest>, Error> {
         tracing::trace!("Keeping a downloaded manifest");
         let id = manifest.id();
@@ -156,6 +171,18 @@ impl Pieces {
             || held.saturating_add(total(manifest)) > self.limits.bytes
         {
             return Err(Error::Limit);
+        }
+        // Sparse files reserve nothing, so a download that cannot fit would fail hours later; refuse it now instead.
+        if let Ok(space) = rustix::fs::statvfs(&self.directory) {
+            let free = space.f_bavail.saturating_mul(space.f_frsize);
+            if total(manifest) > free {
+                tracing::warn!(
+                    needed = total(manifest),
+                    free,
+                    "Not enough free disk space for a download"
+                );
+                return Err(Error::Limit);
+            }
         }
         let directory = self.share_dir(id);
         create_dir(&directory).map_err(|_| Error::Storage)?;
@@ -291,6 +318,34 @@ impl Pieces {
         let shares = self.lock();
         let held = shares.get(&share).ok_or(Error::NotAvailable)?;
         Ok(held.present.iter().map(Bits::missing).sum())
+    }
+
+    /// Stored and total pieces and bytes of a share.
+    /// # Errors
+    /// `NotAvailable` for an unknown share.
+    pub fn progress(&self, share: ShareId) -> Result<Progress, Error> {
+        let shares = self.lock();
+        let held = shares.get(&share).ok_or(Error::NotAvailable)?;
+        let size = held.manifest.piece_size();
+        let mut progress = Progress {
+            stored_pieces: 0,
+            total_pieces: 0,
+            stored_bytes: 0,
+            total_bytes: total(&held.manifest),
+        };
+        for (record, bits) in held.manifest.files().iter().zip(&held.present) {
+            progress.total_pieces += u64::from(bits.len);
+            progress.stored_pieces += u64::from(bits.len) - bits.missing();
+            // Every stored piece is full except possibly the file's last one.
+            let last = bits.len.checked_sub(1);
+            if let Some(index) = last.filter(|i| bits.get(*i)) {
+                progress.stored_bytes += size.bounds(record.size, index).map_or(0, |(_, l)| l);
+            }
+            let full =
+                u64::from(bits.len) - bits.missing() - u64::from(last.is_some_and(|i| bits.get(i)));
+            progress.stored_bytes += full * u64::from(size.bytes());
+        }
+        Ok(progress)
     }
 
     /// The runs of consecutive missing pieces, in file and piece order, at most `limit` of them.

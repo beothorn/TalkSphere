@@ -323,7 +323,13 @@ pub(super) fn execute(ctl: &Ctl) -> Result<String, String> {
     };
     tracing::trace!("Executing a node-ctl command");
     let request = build(ctl)?;
-    let timeout = std::time::Duration::from_secs(3700);
+    // A download runs until it is complete or every host stops, which for a large share can be hours; other commands get an
+    // hour, longer than any node-side request deadline.
+    let timeout = if ctl.action == "files-download" {
+        std::time::Duration::from_secs(30 * 86_400)
+    } else {
+        std::time::Duration::from_secs(3700)
+    };
     match call(&Layout::new(&ctl.root).control(), &request, timeout)? {
         Reply::Error { code, message } => {
             if ctl.action == "files-download"

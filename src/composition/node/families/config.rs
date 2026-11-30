@@ -192,8 +192,11 @@ impl Family {
             }),
             // Pages, feeds and Discovery have fixed whole-credit prices, already profile-sized in their fixtures.
             Self::Pages | Self::Feeds | Self::Discovery => json!({}),
+            // One credit per MiB moved (and at least one per request): a 43 GB share costs about 41000 credits, within a
+            // node's default issuance, while every request still pays something.
             Self::Files => json!({
-                "manifestByteFactor": per_byte, "downloadByteFactor": per_byte,
+                "manifestByteFactor": {"numerator": 1, "denominator": 1_048_576},
+                "downloadByteFactor": {"numerator": 1, "denominator": 1_048_576},
             }),
         }
     }
@@ -681,7 +684,7 @@ mod tests {
         for too_large in [
             json!({"info": {"maximumDownloadBytes": 4_194_305}}),
             json!({"info": {"maximumManifestBytes": 4_194_305}}),
-            json!({"info": {"maximumFiles": 257}}),
+            json!({"info": {"maximumFiles": 16_385}}),
             json!({"info": {"maximumCatalogResults": 65}}),
         ] {
             assert!(matches!(

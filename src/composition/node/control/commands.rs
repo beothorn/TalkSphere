@@ -69,6 +69,8 @@ pub struct Handler {
     pub(super) listen: SocketAddr,
     timeout: Duration,
     granted: Mutex<VecDeque<Granted>>,
+    /// Shares a `files-download` is fetching now; a second download of the same share waits for none and is refused.
+    pub(super) downloading: Mutex<std::collections::BTreeSet<[u8; 32]>>,
 }
 
 impl Handler {
@@ -92,6 +94,7 @@ impl Handler {
             listen,
             timeout,
             granted: Mutex::new(VecDeque::new()),
+            downloading: Mutex::new(Default::default()),
         })
     }
 

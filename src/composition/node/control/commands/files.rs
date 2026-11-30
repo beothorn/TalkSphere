@@ -264,13 +264,17 @@ impl Handler {
                 "no host is known for this share; give --via or --locate",
             ));
         }
+        // One download per share at a time: a second command (for example after the first one's terminal was closed while
+        // the node kept downloading) would pay twice for the same pieces.
+        let _running = Running::start(&self.downloading, share).ok_or_else(|| {
+            refused("this share is already being downloaded; node-ctl files shows its progress")
+        })?;
         let pieces = self.owners.client.files.clone();
         let mut hosts = NodeHosts {
             handler: self,
             request,
             contacts: contacts.clone(),
             remotes: contacts.iter().map(|_| [None, None]).collect(),
-            start,
         };
         let bounds = Bounds {
             per_host,
@@ -362,9 +366,15 @@ impl Handler {
             .shares()
             .into_iter()
             .map(|id| {
+                let progress = pieces.progress(id).ok();
                 json!({
                     "share": hex(&id.0),
                     "missingPieces": pieces.missing_count(id).ok(),
+                    "storedPieces": progress.map(|p| p.stored_pieces),
+                    "totalPieces": progress.map(|p| p.total_pieces),
+                    "storedBytes": progress.map(|p| p.stored_bytes),
+                    "totalBytes": progress.map(|p| p.total_bytes),
+                    "active": self.downloading.lock().is_ok_and(|d| d.contains(&id.0)),
                 })
             })
             .collect();
@@ -416,7 +426,6 @@ struct NodeHosts<'a> {
     contacts: Vec<Contact>,
     /// Each host's remote per service version: index 0 for version 1, 1 for version 2.
     remotes: Vec<[Option<Remote>; 2]>,
-    start: Instant,
 }
 
 impl NodeHosts<'_> {
@@ -427,7 +436,7 @@ impl NodeHosts<'_> {
             let contact = self.contacts[host];
             let remote = self
                 .handler
-                .files_remote_version(&contact, version, self.start)
+                .files_remote_version(&contact, version, Instant::now())
                 .map_err(|_| file_sharing::Error::Unavailable)?;
             self.remotes[host][slot] = Some(remote);
         }
@@ -448,10 +457,12 @@ impl NodeHosts<'_> {
     ) -> Result<(Response, u64), file_sharing::Error> {
         let probe = version == TREE_VERSION && manifest.is_none();
         let contact = self.contacts[host];
-        let (handler, request, start) = (self.handler, self.request, self.start);
+        let (handler, request) = (self.handler, self.request);
         let remote = self.remote(host, version)?;
+        // Each paid request has the control request time to finish, so a download of any size is not cut off by a deadline
+        // counted from the command's start.
         handler
-            .files_call(&contact, remote, query, manifest, bound, start)
+            .files_call(&contact, remote, query, manifest, bound, Instant::now())
             .map_err(|error| {
                 let unknown = error.code == Code::UnknownOutcome;
                 let unavailable = error.message == SHARE_UNAVAILABLE;
@@ -505,6 +516,35 @@ impl Hosts for NodeHosts<'_> {
             }
             other => other,
         }
+    }
+}
+
+// A share marked as being downloaded until dropped, also when the command fails.
+struct Running<'a> {
+    set: &'a std::sync::Mutex<std::collections::BTreeSet<[u8; 32]>>,
+    share: [u8; 32],
+}
+
+impl<'a> Running<'a> {
+    // Mark `share`, or `None` when it is already being downloaded.
+    fn start(
+        set: &'a std::sync::Mutex<std::collections::BTreeSet<[u8; 32]>>,
+        share: ShareId,
+    ) -> Option<Self> {
+        let mut shares = set.lock().unwrap_or_else(|p| p.into_inner());
+        shares.insert(share.0).then_some(Self {
+            set,
+            share: share.0,
+        })
+    }
+}
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        self.set
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(&self.share);
     }
 }
 

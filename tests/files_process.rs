@@ -7,7 +7,8 @@ mod support;
 use std::time::Duration;
 use support::{Dir, Node, balance, free_port, fund, number, text};
 
-const HOST: &str = r#"{"version":1,"files":{}}"#;
+// One piece per download, so a share of a few pieces still spreads its requests over both hosts.
+const HOST: &str = r#"{"version":1,"files":{"info":{"maximumDownloadBytes":16384}}}"#;
 const INDEXER: &str = r#"{"version":1,"discovery":{}}"#;
 const CLIENT: &str = r#"{"version":1}"#;
 // A marker repeated through the shared file, which no log may contain.
@@ -90,7 +91,8 @@ fn a_share_is_located_downloaded_from_two_hosts_and_extracted() {
         .unwrap();
     assert_eq!(listed["shares"][0]["share"], share.as_str(), "{listed}");
 
-    // The first run pays at most for the manifest and one piece, then stops at its bound.
+    // The first run pays for the lookups (3), the manifest and one piece (one credit per MiB, at least one per request),
+    // then stops at its bound.
     let ixc = ix.id.clone();
     let first = k
         .ctl(&[
@@ -101,16 +103,28 @@ fn a_share_is_located_downloaded_from_two_hosts_and_extracted() {
             "--indexers",
             &ixc,
             "--max-spend",
-            "80",
+            "5",
         ])
         .unwrap();
     assert_eq!(first["complete"], false, "{first}");
     assert_eq!(number(&first, "storedPieces"), 1, "{first}");
-    assert!(number(&first, "spent") <= 80);
+    assert!(number(&first, "spent") <= 5);
     assert_eq!(first["hosts"].as_array().unwrap().len(), 2);
+    // Progress is visible without contacting anyone: pieces and bytes stored of the total, and no download running now.
     let state = k.ctl(&["files"]).unwrap();
+    let download = &state["downloads"][0];
+    assert_eq!(number(download, "missingPieces"), 3, "{state}");
+    assert_eq!(
+        (
+            number(download, "storedPieces"),
+            number(download, "totalPieces")
+        ),
+        (1, 4),
+        "{state}"
+    );
+    assert_eq!(number(download, "totalBytes"), 40_000 + 10, "{state}");
     assert!(
-        number(&state["downloads"][0], "missingPieces") > 0,
+        number(download, "storedBytes") > 0 && download["active"] == false,
         "{state}"
     );
 

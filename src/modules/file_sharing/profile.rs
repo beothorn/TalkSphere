@@ -14,8 +14,8 @@ pub const PIECE_SIZE: u32 = 16_384;
 pub const MAXIMUM_DOWNLOAD_BYTES: u64 = 4_194_304;
 /// Largest manifest this node serves or accepts, in bytes.
 pub const MAXIMUM_MANIFEST_BYTES: u64 = 4_194_304;
-/// Most files of one share.
-pub const MAXIMUM_FILES: u32 = 256;
+/// Most files of one share: a version 2 record is about 100 bytes plus its path, so 16384 files fit the manifest bound.
+pub const MAXIMUM_FILES: u32 = 16_384;
 /// Most share records of one catalog page; each record is about 220 bytes.
 pub const MAXIMUM_CATALOG_RESULTS: u32 = 64;
 
