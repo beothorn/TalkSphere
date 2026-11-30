@@ -91,3 +91,14 @@ Public File Sharing (see `talksphere help files`), each paid step bounded by the
   pieces from the hosts given or found by a bounded Discovery lookup (each host's address resolved separately), reports spending
   and dropped hosts per host, journals unknown outcomes and extracts a complete share into `output`.
 - `files` shows hosted shares and downloads without contacting anyone.
+
+Computation (see `talksphere help computation`):
+- `compute {via, source, maxMilliseconds, maximum, language?, languageVersion?}` runs source once at one provider. It is
+  refused before anything is sent when the provider's maximum price at `maxMilliseconds` exceeds `maximum`; otherwise
+  that maximum is reserved and the metered price settled. The reply is the record (`outcome`, `billedMilliseconds`,
+  `result` or `diagnostic` as untrusted strings), the settled `price`, the `maximumPrice` and an `operation` identifier;
+  the input and record are kept for checks. The language defaults to `javascript`, `ECMAScript 2024`.
+- `compute-check {operation, deterministic?}` runs a kept computation again with this node's own worker and the same
+  language and limit, and returns `pass`, `fail` (different results and `deterministic`) or `inconclusive`, with the
+  local outcome and result. The provider is not contacted, paid or refunded; a pass or fail becomes a local trust
+  observation of the provider.

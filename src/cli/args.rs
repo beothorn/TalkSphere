@@ -27,6 +27,8 @@ pub(super) enum Command {
         root: std::path::PathBuf,
     },
     NodeCtl(super::node_ctl::Ctl),
+    /// The hidden one-evaluation worker a node starts for each computation.
+    ComputeWorker,
 }
 
 // Match supported forms and reject unknown or extra arguments with a usage error.
@@ -139,9 +141,15 @@ pub(super) fn parse(arguments: &[String]) -> Result<Command, String> {
         [command, tail @ ..] if command == "serve" && tail.len() > 1 => {
             super::server_args::parse(tail).map(Command::ServeConfigured)
         }
+        [command, option]
+            if command == "compute-worker" && matches!(option.as_str(), "--help" | "-h") =>
+        {
+            Ok(Command::Help(Topic::Computation))
+        }
         [] => Ok(Command::Help(Topic::Overview)),
         [argument] => match argument.as_str() {
             "help" | "--help" | "-h" => Ok(Command::Help(Topic::Overview)),
+            "compute-worker" => Ok(Command::ComputeWorker),
             "--version" | "-V" => Ok(Command::Version),
             "serve" => super::server_args::parse(&[]).map(Command::ServeConfigured),
             _ => Err(format!("unknown command or option {argument:?}")),
@@ -264,6 +272,17 @@ mod tests {
                 Ok(Command::Help(Topic::Node))
             );
         }
+    }
+
+    // The worker takes no arguments; its help is the Computation topic.
+    #[test]
+    fn the_compute_worker_takes_no_arguments() {
+        assert_eq!(parse_words(&["compute-worker"]), Ok(Command::ComputeWorker));
+        assert_eq!(
+            parse_words(&["compute-worker", "--help"]),
+            Ok(Command::Help(Topic::Computation))
+        );
+        assert!(parse_words(&["compute-worker", "extra"]).is_err());
     }
 
     #[test]

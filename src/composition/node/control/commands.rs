@@ -40,6 +40,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+mod compute;
 mod discovery;
 mod families;
 mod files;
@@ -540,6 +541,7 @@ impl Execute for Handler {
             | "discovery-lookup" => self.discovery_operation(request),
             "files" | "files-share" | "files-withdraw" | "files-publish" | "files-catalog"
             | "files-manifest" | "files-download" => self.files_operation(request),
+            "compute" | "compute-check" => self.compute_operation(request),
             _ => Err(ControlError::new(
                 Code::Unsupported,
                 "unsupported operation",

@@ -132,6 +132,10 @@ fn limit(request: &Request) -> Result<(), String> {
     set(Resource::Cpu, request.cpu_seconds.max(1))?;
     set(Resource::As, request.memory_bytes)?;
     set(Resource::Core, 0)?;
+    // A core-dump helper configured as a pipe ignores the core size limit, so the process is also marked non-dumpable:
+    // a crashed evaluation leaves no copy of the requester's source or data behind.
+    rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)
+        .map_err(|_| "the process could not be made non-dumpable".to_string())?;
     set(Resource::Nofile, 3)
 }
 

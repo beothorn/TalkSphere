@@ -36,7 +36,7 @@ None of this is claimed as a sandbox against a determined attacker.
 - [x] **2.** Choose and pin the JavaScript engine and record why.
 - [x] **3.** Validate Computation offerings and their exact metered prices.
 - [x] **4.** Validate invocation inputs and runtime pairs before acceptance.
-- [ ] **5.** Evaluate one source in a separate worker process that limits itself first.
+- [x] **5.** Evaluate one source in a separate worker process that limits itself first.
 - [x] **6.** Time the execution interval on a monotonic clock and choose the outcome.
 - [x] **7.** Bound result and diagnostic text as settled upstream.
 - [x] **8.** Encode, decode and validate completion records.
@@ -46,7 +46,7 @@ None of this is claimed as a sandbox against a determined attacker.
 - [x] **12.** Bind Computation invocations to Peer Protocol requester plans.
 - [x] **13.** Admit computation only from identities the operator trusts.
 - [x] **14.** Add a computation section to node configuration, the registry and the Board.
-- [ ] **15.** Add node-ctl compute and compute-check commands with their help.
+- [x] **15.** Add node-ctl compute and compute-check commands with their help.
 - [ ] **16.** Exercise computation between two node processes.
 - [ ] **17.** Document Computation, record acceptance evidence and measure coverage.
 
@@ -119,6 +119,9 @@ Parse the four input fields:
 Nothing runs during validation. Test every CO-01 refusal.
 
 ### 5. Evaluate one source in a separate worker process that limits itself first
+
+**Done** in `runtime/worker.rs` and `runtime/launcher.rs`, with the hidden `talksphere compute-worker`. The worker is also marked non-dumpable, because a core-dump helper configured as a pipe ignores the core size limit. `tests/cli.rs` runs the real binary on a value, an error, an oversized result, memory exhaustion and an endless loop.
+
 
 Add a hidden `talksphere compute-worker` entry. It reads one request from stdin and, before evaluating, sets its own
 limits with `setrlimit`: CPU seconds slightly above the time limit, address space, open files and no core dumps. It
@@ -260,6 +263,9 @@ offering after checking it can run every advertised pair (pseudocode §3). Every
 Test configuration validation, publication and a node without the section.
 
 ### 15. Add node-ctl compute and compute-check commands with their help
+
+**Done.** Each validated input and record is kept in `client/computations` for checks; a check's `pass` or `fail` is recorded as a local trust observation of the provider. Help topic: `talksphere help computation`.
+
 
 - **`compute`:** `--via CONTACT`, `--language L`, `--language-version V`, `--file FILE` (or `--source TEXT`),
   `--max-ms N` and `--max-spend N`. It reserves, invokes, prints the completion record with its price and keeps the

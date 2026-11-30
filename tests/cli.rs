@@ -264,3 +264,86 @@ fn journey_help_lists_family_sections_and_commands() {
     }
     assert!(successful_stdout(&["help", "node-init"]).contains("hostedPublications"));
 }
+
+// The Computation topic is reachable under every spelling, node-ctl help names both actions, and the hidden worker
+// rejects arguments as a usage error.
+#[test]
+fn computation_help_is_discoverable() {
+    let topic = successful_stdout(&["help", "computation"]);
+    for name in [
+        "compute",
+        "compute-check",
+        "compute-worker",
+        "--max-ms",
+        "--source",
+        "--language",
+        "--language-version",
+        "--operation",
+        "--deterministic",
+    ] {
+        assert_eq!(successful_stdout(&["help", name]), topic, "{name}");
+    }
+    assert!(
+        topic.contains("minimumTrust") && topic.contains("plans/20_Computation_module/PLAN.md")
+    );
+    assert_eq!(successful_stdout(&["compute-worker", "--help"]), topic);
+    assert!(successful_stdout(&["--help"]).contains("help computation"));
+    let node_ctl = successful_stdout(&["help", "node-ctl"]);
+    assert!(node_ctl.contains("compute --via") && node_ctl.contains("compute-check --operation"));
+    let output = run(&["compute-worker", "extra"]);
+    assert_eq!(output.status.code(), Some(2));
+}
+
+// The worker evaluates one request read on stdin and writes one reply line on stdout: a value, a language error and a
+// result above the bound; a malformed request exits 1 with nothing on stdout. Its own limits stop a source that exhausts
+// its address space or loops past its CPU seconds, without a reply (the launcher's deadline usually comes first).
+#[cfg(target_os = "linux")]
+#[test]
+fn the_compute_worker_serves_one_request() {
+    use std::io::Write;
+    let serve = |request: &str| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_talksphere"))
+            .arg("compute-worker")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(request.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let request = |source: &str| {
+        serde_json::json!({"source": source, "resultBytes": 16, "memoryBytes": 268_435_456u64, "cpuSeconds": 5})
+            .to_string()
+    };
+    let output = serve(&request("6*7"));
+    assert!(output.status.success());
+    assert_eq!(output.stdout, b"{\"result\":\"42\"}\n");
+    let output = serve(&request("throw new Error('boom')"));
+    let reply: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(reply["error"].as_str().unwrap().contains("boom"));
+    assert_eq!(
+        serve(&request("'x'.repeat(17)")).stdout,
+        b"{\"tooLarge\":true}\n"
+    );
+    let output = serve("not json");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let limited = |source: &str, memory_bytes: u64, cpu_seconds: u64| {
+        serde_json::json!({"source": source, "resultBytes": 16, "memoryBytes": memory_bytes, "cpuSeconds": cpu_seconds})
+            .to_string()
+    };
+    for request in [
+        limited("let s = 'x'; for (;;) s = s + s;", 67_108_864, 30),
+        limited("for (;;) {}", 268_435_456, 1),
+    ] {
+        let output = serve(&request);
+        assert!(!output.status.success(), "{request}");
+        assert!(output.stdout.is_empty(), "{request}");
+    }
+}

@@ -138,6 +138,8 @@ pub struct Client {
     pub discovery: Arc<super::client::discovery::Discovery>,
     /// Verified manifests and pieces of shares this node is downloading.
     pub files: Arc<crate::modules::file_sharing::download::Pieces>,
+    /// Computations this node bought, kept for local checks.
+    pub computations: Arc<super::client::computations::Computations>,
 }
 
 /// Every recovered owner plus the validated offering, ready for composition.
@@ -341,6 +343,13 @@ pub fn open(
                 Default::default(),
             )
             .map_err(|_| "the downloaded files store could not be opened".to_string())?,
+        ),
+        computations: Arc::new(
+            super::client::computations::Computations::open(
+                &client_dir.join("computations"),
+                local,
+            )
+            .map_err(opened("kept computations"))?,
         ),
     };
     let sizes = Arc::new(super::client::placements::Sizes(client.placements.clone()));

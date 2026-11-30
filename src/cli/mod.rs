@@ -42,6 +42,8 @@ pub fn run(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
     }
 
     match command {
+        // The worker logs nothing (its stderr is closed) and writes only its one reply to stdout.
+        Ok(Command::ComputeWorker) => compute_worker(),
         Ok(Command::Help(topic)) => {
             print!("{}", help::render(topic));
             ExitCode::SUCCESS
@@ -141,4 +143,31 @@ pub fn run(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+// Serve one evaluation on standard input and output; a failure is an exit status the launcher reads as an infrastructure
+// failure, never a language error.
+#[cfg(target_os = "linux")]
+fn compute_worker() -> ExitCode {
+    use crate::modules::computation::runtime::worker;
+    /// Largest source a worker accepts: above any source this build's providers advertise, so a local check of another
+    /// implementation's larger bound still runs.
+    const MAXIMUM_SOURCE_BYTES: u64 = 4 * 1_048_576;
+    let served = worker::serve(
+        &mut std::io::stdin().lock(),
+        &mut std::io::stdout().lock(),
+        worker::request_bound(MAXIMUM_SOURCE_BYTES),
+    );
+    if served.is_ok() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+// Unsupported platforms run no computation.
+#[cfg(not(target_os = "linux"))]
+fn compute_worker() -> ExitCode {
+    eprintln!("error: computation is unsupported on this platform");
+    ExitCode::FAILURE
 }

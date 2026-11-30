@@ -183,10 +183,22 @@ const ACTIONS: &[(&str, &[&str], &[&str])] = &[
             "--max-per-host",
         ],
     ),
+    (
+        "compute",
+        &["--via", "--max-ms", "--max-spend"],
+        &["--file", "--source", "--language", "--language-version"],
+    ),
+    ("compute-check", &["--operation"], &["--deterministic"]),
 ];
 
 /// Options that are switches and take no value.
-const SWITCHES: &[&str] = &["--unknown", "--own-feed", "--locate", "--copy"];
+const SWITCHES: &[&str] = &[
+    "--unknown",
+    "--own-feed",
+    "--locate",
+    "--copy",
+    "--deterministic",
+];
 /// Most files one page may carry, and the largest one, matching the node's page bounds.
 const MAXIMUM_SITE_FILES: usize = 32;
 const MAXIMUM_SITE_FILE_BYTES: u64 = 16384;
@@ -253,6 +265,9 @@ pub(super) fn parse(words: &[String]) -> Result<Ctl, String> {
     {
         return Err("files-download requires --via or --locate".into());
     }
+    if action == "compute" && options.contains_key("--file") == options.contains_key("--source") {
+        return Err("compute requires exactly one of --file and --source".into());
+    }
     if action == "files-withdraw"
         && options.contains_key("--via") != options.contains_key("--max-spend")
     {
@@ -302,6 +317,7 @@ pub(super) fn parse(words: &[String]) -> Result<Ctl, String> {
                 | "--max-per-host"
                 | "--manifest-version"
                 | "--version"
+                | "--max-ms"
         );
         if numeric && value.parse::<u64>().is_err() {
             return Err(format!("{name} must be an unsigned integer"));
@@ -394,6 +410,10 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         ("--after-subject", "afterSubject"),
         ("--after-record", "afterRecord"),
         ("--indexers", "indexers"),
+        ("--source", "source"),
+        ("--language", "language"),
+        ("--language-version", "languageVersion"),
+        ("--operation", "operation"),
     ] {
         if let Some(v) = o.get(flag) {
             set(key, json!(v));
@@ -416,6 +436,7 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         ("--max-per-host", "maximumPerHost"),
         ("--manifest-version", "manifestVersion"),
         ("--version", "version"),
+        ("--max-ms", "maxMilliseconds"),
     ] {
         if let Some(v) = number(flag) {
             set(key, json!(v));
@@ -429,6 +450,9 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
     }
     if o.contains_key("--copy") {
         set("copy", json!(true));
+    }
+    if o.contains_key("--deterministic") {
+        set("deterministic", json!(true));
     }
     if let Some(path) = o.get("--path") {
         set("path", json!(absolute(path)?));
@@ -465,7 +489,15 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         }
         set("readers", Value::Array(credentials));
     }
-    if let Some(path) = o.get("--file") {
+    // Computation source is UTF-8 text, read on this machine and sent as it is.
+    if let Some(path) = o.get("--file").filter(|_| ctl.action == "compute") {
+        let source = std::fs::read(path)
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .ok_or_else(|| "the source file is unreadable or not UTF-8".to_string())?;
+        set("source", json!(source));
+    }
+    if let Some(path) = o.get("--file").filter(|_| ctl.action != "compute") {
         let data =
             std::fs::read(path).map_err(|_| "the file to store is unreadable".to_string())?;
         // A Discovery record file holds one exact signed record; every other file is content to store.
@@ -893,6 +925,76 @@ mod tests {
         .unwrap();
         assert_eq!(request["expectedByte"], "62");
         assert_eq!(request["offset"], 1);
+    }
+    // Compute takes one provider, a numeric limit and bound and exactly one of --file and --source; a source file is read
+    // locally as UTF-8 text, never as hex data; a check names an operation and may declare the source deterministic.
+    #[test]
+    fn compute_commands_build_their_requests() {
+        for ok in [
+            "--node-root r compute --via s --max-ms 100 --max-spend 2 --source 1+1",
+            "--node-root r compute --via s --max-ms 100 --max-spend 2 --source 1 --language javascript --language-version x",
+            "--node-root r compute-check --operation h",
+            "--node-root r compute-check --operation h --deterministic",
+        ] {
+            assert!(parse(&words(ok)).is_ok(), "{ok}");
+        }
+        for bad in [
+            "--node-root r compute --via s --max-ms 100 --max-spend 2",
+            "--node-root r compute --via s --max-ms 100 --max-spend 2 --source 1 --file f",
+            "--node-root r compute --via s --max-ms ten --max-spend 2 --source 1",
+            "--node-root r compute --max-ms 100 --max-spend 2 --source 1",
+            "--node-root r compute-check",
+            "--node-root r compute-check --operation h --deterministic yes",
+        ] {
+            assert!(parse(&words(bad)).is_err(), "{bad}");
+        }
+        let text = build(
+            &parse(&words(
+                "--node-root r compute --via s --max-ms 100 --max-spend 2 --source 6*7",
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            (
+                &text["source"],
+                &text["maxMilliseconds"],
+                &text["maximum"],
+                &text["via"]
+            ),
+            (&json!("6*7"), &json!(100), &json!(2), &json!("s"))
+        );
+        assert!(text.get("data").is_none());
+        let file = std::env::temp_dir().join(format!("ctl-source-{}", std::process::id()));
+        std::fs::write(&file, "\"é\".length\n").unwrap();
+        let from_file = build(
+            &parse(&words(&format!(
+                "--node-root r compute --via s --max-ms 1 --max-spend 1 --file {}",
+                file.display()
+            )))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(from_file["source"], "\"é\".length\n");
+        std::fs::write(&file, [0xff, 0xfe]).unwrap();
+        let invalid = parse(&words(&format!(
+            "--node-root r compute --via s --max-ms 1 --max-spend 1 --file {}",
+            file.display()
+        )))
+        .unwrap();
+        assert!(build(&invalid).is_err());
+        let _ = std::fs::remove_file(&file);
+        let check = build(
+            &parse(&words(
+                "--node-root r compute-check --operation h --deterministic",
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            (&check["operation"], &check["deterministic"]),
+            (&json!("h"), &json!(true))
+        );
     }
     // Retrieved bytes are written only to a new file and replaced by a count in the printed reply.
     #[test]
