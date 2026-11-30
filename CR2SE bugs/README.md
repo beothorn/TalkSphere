@@ -28,6 +28,7 @@ Confirmed reports:
 - [0016: Public File Sharing shareUnavailable has no wire failure code](0016-file-sharing-share-unavailable-code.md) — resolved upstream as [#21](https://github.com/beothorn/CR2SE/issues/21).
 - [0017: File Sharing pseudocode checks share availability after reserving payment](0017-file-sharing-download-pseudocode-order.md) — resolved upstream as [#22](https://github.com/beothorn/CR2SE/issues/22).
 - [0018: File Sharing catalog pseudocode omits expiry, availability and more](0018-file-sharing-catalog-pseudocode.md) — resolved upstream as [#23](https://github.com/beothorn/CR2SE/issues/23).
+- [0019: File Sharing manifests make share size depend on piece size and move in one unresumable transfer](0019-file-sharing-manifest-bounds-share-size.md) — reported upstream as [#24](https://github.com/beothorn/CR2SE/issues/24).
 
 Use filenames such as `0001-short-description.md`, choosing the next unused
 number, and copy [TEMPLATE.md](TEMPLATE.md). Link the exact upstream revision
