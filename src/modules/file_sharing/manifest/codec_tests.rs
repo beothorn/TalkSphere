@@ -154,7 +154,9 @@ fn mutated_manifests_are_refused() {
 
 // Decode lowercase hexadecimal.
 fn unhex(text: &str) -> Vec<u8> {
-    (0..text.len() / 2).map(|i| u8::from_str_radix(&text[i * 2..i * 2 + 2], 16).unwrap()).collect()
+    (0..text.len() / 2)
+        .map(|i| u8::from_str_radix(&text[i * 2..i * 2 + 2], 16).unwrap())
+        .collect()
 }
 
 // FS-15: the two pinned 102-byte version 2 manifests and their share IDs are reproduced, and decode back exactly.
@@ -176,13 +178,18 @@ fn version_2_vectors_are_reproduced() {
         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     ));
     assert_eq!(empty.bytes(), expected.as_slice());
-    assert_eq!(empty.id().0.to_vec(), unhex("2914caf318f3d621a5fffebd25c56a79065be1b81e9ceb803d8ee5b951c15bb8"));
+    assert_eq!(
+        empty.id().0.to_vec(),
+        unhex("2914caf318f3d621a5fffebd25c56a79065be1b81e9ceb803d8ee5b951c15bb8")
+    );
     let t = super::super::tree::tests::file_t();
     let t_manifest = Manifest::new_v2(
         PieceSize::new(16_384).unwrap(),
         vec![FileRecord {
             pieces: vec![],
-            root: Some(super::super::tree::Tree::build(&super::super::tree::tests::pieces_t()).root()),
+            root: Some(
+                super::super::tree::Tree::build(&super::super::tree::tests::pieces_t()).root(),
+            ),
             ..file(&["t"], &t)
         }],
     )
@@ -193,7 +200,10 @@ fn version_2_vectors_are_reproduced() {
         "16bf510d4cc11fdcbc77c4f12b7a0b7cae8c8494ba57d61d898a1d7e63274575"
     ));
     assert_eq!(t_manifest.bytes(), expected.as_slice());
-    assert_eq!(t_manifest.id().0.to_vec(), unhex("7904b23c085bdc24545f0acfbebccd9034c3288d849c2e04651d029e51e474ee"));
+    assert_eq!(
+        t_manifest.id().0.to_vec(),
+        unhex("7904b23c085bdc24545f0acfbebccd9034c3288d849c2e04651d029e51e474ee")
+    );
     let decoded = Manifest::decode(&expected, LIMITS).unwrap();
     assert_eq!(decoded, t_manifest);
     assert_eq!(decoded.version(), 2);
@@ -208,25 +218,59 @@ fn version_2_rules_are_enforced() {
     let t = super::super::tree::tests::file_t();
     let root = super::super::tree::Tree::build(&super::super::tree::tests::pieces_t()).root();
     let v2 = |record: FileRecord| Manifest::new_v2(p, vec![record]);
-    assert_eq!(v2(file(&["t"], &t)).err(), Some(Error::Invalid), "listed pieces");
-    assert_eq!(v2(FileRecord { pieces: vec![], ..file(&["t"], &t) }).err(), Some(Error::Invalid), "no root");
     assert_eq!(
-        v2(FileRecord { pieces: vec![], root: Some(root), ..file(&["e"], b"") }).err(),
+        v2(file(&["t"], &t)).err(),
+        Some(Error::Invalid),
+        "listed pieces"
+    );
+    assert_eq!(
+        v2(FileRecord {
+            pieces: vec![],
+            ..file(&["t"], &t)
+        })
+        .err(),
+        Some(Error::Invalid),
+        "no root"
+    );
+    assert_eq!(
+        v2(FileRecord {
+            pieces: vec![],
+            root: Some(root),
+            ..file(&["e"], b"")
+        })
+        .err(),
         Some(Error::Invalid),
         "empty file with a non-empty root"
     );
     assert_eq!(
-        Manifest::new(p, vec![FileRecord { root: Some(root), ..file(&["t"], &t) }]).err(),
+        Manifest::new(
+            p,
+            vec![FileRecord {
+                root: Some(root),
+                ..file(&["t"], &t)
+            }]
+        )
+        .err(),
         Some(Error::Invalid),
         "version 1 with a root"
     );
-    let good = v2(FileRecord { pieces: vec![], root: Some(root), ..file(&["t"], &t) }).unwrap();
+    let good = v2(FileRecord {
+        pieces: vec![],
+        root: Some(root),
+        ..file(&["t"], &t)
+    })
+    .unwrap();
     let bytes = good.bytes().to_vec();
     let mut wrong_count = bytes.clone();
     wrong_count[37] = 6;
     let mut version_3 = bytes.clone();
     version_3[8] = 3;
-    for bad in [[&bytes[..], &[0]].concat(), bytes[..bytes.len() - 1].to_vec(), wrong_count, version_3] {
+    for bad in [
+        [&bytes[..], &[0]].concat(),
+        bytes[..bytes.len() - 1].to_vec(),
+        wrong_count,
+        version_3,
+    ] {
         assert!(Manifest::decode(&bad, LIMITS).is_err());
     }
 }

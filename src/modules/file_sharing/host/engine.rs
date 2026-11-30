@@ -6,10 +6,20 @@
 //! verified bytes; a catalog page lists the current positive signed record of every hosted share after the cursor, and `more`
 //! tells whether another share followed the last returned one. Dependencies: the store, the catalog, the identity signer and a
 //! clock.
+//!
+//! One engine serves the offerings of both service versions: each request is judged under the terms of the offering it
+//! arrived through, and a share whose manifest has the other format version is `share_unavailable` there (CR2SE section
+//! 23.1). A version 2 download also returns the range proof of its pieces.
 use super::{catalog::Catalog, store::Store};
 use crate::modules::{
     discovery::codec::ShareId,
-    file_sharing::{error::Error, request::Request, response::Response, terms::Terms},
+    file_sharing::{
+        error::Error,
+        manifest::Manifest,
+        request::Request,
+        response::Response,
+        terms::{TREE_VERSION, Terms},
+    },
     identity::api::IdentityId,
     messaging::ports::{Clock, Signer},
 };
@@ -72,36 +82,40 @@ impl Engine {
     /// `Invalid` for limits or a range outside the offering or manifest; `ShareUnavailable` for a share not hosted; `Limit`
     /// when the manifest is longer than the requester's or the offering's bound.
     pub fn quote(&self, request: &Request) -> Result<Quote, Error> {
+        self.quote_for(&self.terms, request)
+    }
+
+    /// Judge a request before acceptance under the terms of the offering it arrived through.
+    /// # Errors
+    /// As [`Engine::quote`]; `ShareUnavailable` also for a share whose manifest has another version than `terms`.
+    pub fn quote_for(&self, terms: &Terms, request: &Request) -> Result<Quote, Error> {
         tracing::trace!("Quoting a File Sharing request before acceptance");
-        request.check_limits(&self.terms)?;
+        request.check_limits(terms)?;
         match request {
             Request::Manifest {
                 share_id,
                 maximum_manifest_bytes,
             } => {
-                let length = self.manifest_length(*share_id)?;
-                if length > *maximum_manifest_bytes || length > self.terms.maximum_manifest_bytes {
+                let length = self.hosted(*share_id, terms)?.bytes().len() as u64;
+                if length > *maximum_manifest_bytes || length > terms.maximum_manifest_bytes {
                     return Err(Error::Limit);
                 }
                 Ok(Quote {
                     factor: Some(("manifestBytes", length)),
-                    price: self.terms.manifest_price(length)?,
+                    price: terms.manifest_price(length)?,
                 })
             }
             Request::Download { share_id, range } => {
-                let manifest = self
-                    .store
-                    .manifest(*share_id)
-                    .ok_or(Error::ShareUnavailable)?;
-                let bytes = range.bytes(&manifest, &self.terms)?;
+                let manifest = self.hosted(*share_id, terms)?;
+                let bytes = range.bytes(&manifest, terms)?;
                 Ok(Quote {
                     factor: Some(("downloadBytes", bytes)),
-                    price: self.terms.download_price(bytes)?,
+                    price: terms.download_price(bytes)?,
                 })
             }
             Request::Catalog { .. } => Ok(Quote {
                 factor: None,
-                price: self.terms.catalog_price,
+                price: terms.catalog_price,
             }),
         }
     }
@@ -110,15 +124,19 @@ impl Engine {
     /// # Errors
     /// As [`Engine::quote`]; `Storage` for damaged or unreadable bytes; `Unavailable` without a clock or signer.
     pub fn answer(&self, request: &Request) -> Result<Response, Error> {
+        self.answer_for(&self.terms, request)
+    }
+
+    /// Produce the complete result of a request under the terms of the offering it arrived through.
+    /// # Errors
+    /// As [`Engine::answer`] and [`Engine::quote_for`].
+    pub fn answer_for(&self, terms: &Terms, request: &Request) -> Result<Response, Error> {
         tracing::trace!("Answering a File Sharing request");
-        let quote = self.quote(request)?;
+        let quote = self.quote_for(terms, request)?;
         let price = quote.price;
         Ok(match request {
             Request::Manifest { share_id, .. } => {
-                let manifest = self
-                    .store
-                    .manifest(*share_id)
-                    .ok_or(Error::ShareUnavailable)?;
+                let manifest = self.hosted(*share_id, terms)?;
                 Response::Manifest {
                     share_id: *share_id,
                     manifest: manifest.bytes().to_vec(),
@@ -127,20 +145,26 @@ impl Engine {
             }
             Request::Download { share_id, range } => {
                 let length = quote.factor.map(|(_, n)| n).ok_or(Error::Invalid)?;
+                let data = self.store.read(*share_id, range, length)?;
+                let proof = (terms.version == TREE_VERSION)
+                    .then(|| self.store.proof(*share_id, range))
+                    .transpose()?;
                 Response::Download {
                     share_id: *share_id,
                     range: *range,
-                    data: self.store.read(*share_id, range, length)?,
+                    data,
+                    proof,
                     price,
                 }
             }
-            Request::Catalog { after, limit } => self.catalog_page(*after, *limit, price)?,
+            Request::Catalog { after, limit } => self.catalog_page(terms, *after, *limit, price)?,
         })
     }
 
     // One page of current positive records strictly after the cursor.
     fn catalog_page(
         &self,
+        terms: &Terms,
         after: Option<ShareId>,
         limit: u32,
         price: u64,
@@ -150,7 +174,8 @@ impl Engine {
             .store
             .shares()
             .into_iter()
-            .filter(|id| after.is_none_or(|a| *id > a));
+            .filter(|id| after.is_none_or(|a| *id > a))
+            .filter(|id| self.hosted(*id, terms).is_ok());
         let mut records = Vec::new();
         for share in following.by_ref().take(limit as usize) {
             records.push(
@@ -194,11 +219,11 @@ impl Engine {
             .to_vec())
     }
 
-    // The length of a hosted share's manifest.
-    fn manifest_length(&self, share: ShareId) -> Result<u64, Error> {
+    // A hosted share's manifest, if it has the format version of `terms`.
+    fn hosted(&self, share: ShareId, terms: &Terms) -> Result<Arc<Manifest>, Error> {
         self.store
             .manifest(share)
-            .map(|m| m.bytes().len() as u64)
+            .filter(|m| u32::from(m.version()) == terms.version)
             .ok_or(Error::ShareUnavailable)
     }
 }

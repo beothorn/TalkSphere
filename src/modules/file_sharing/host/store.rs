@@ -13,12 +13,21 @@
 //! compared every time; a file that changed, moved or disappeared makes the store withdraw the share and fail the read,
 //! and pieces are still verified as they are read. In-place shares count toward the share limit but not the byte limit,
 //! which bounds the store's own copies.
+//!
+//! A version 2 share also keeps, per file, its piece tree in `tree-N` (every level, about 64 bytes per piece), checked
+//! against the manifest's piece root when it is written. Reads verify each piece against the tree's leaf, and range proofs
+//! are built from the file with a few positioned reads.
 use crate::modules::{
     cryptography::primitives::hash::{self, Sha256State},
     discovery::codec::ShareId,
     file_sharing::{
         error::Error,
-        manifest::{Limits as ManifestLimits, Manifest, build::Stamp},
+        manifest::{
+            Limits as ManifestLimits, Manifest,
+            build::Stamp,
+            codec::TREE_VERSION,
+            tree::{self, Levels, Tree},
+        },
         profile,
         request::Range,
     },
@@ -116,7 +125,9 @@ impl Store {
             };
             let Some(hosted) = load(&path, id, limits.manifest)? else {
                 // An in-place file changed while the node was stopped: the share is withdrawn, never served differently.
-                tracing::warn!("A share hosted in place no longer matches its files and was withdrawn");
+                tracing::warn!(
+                    "A share hosted in place no longer matches its files and was withdrawn"
+                );
                 std::fs::remove_dir_all(&path).map_err(|_| Error::Storage)?;
                 continue;
             };
@@ -184,11 +195,19 @@ impl Store {
 
     /// Host a share in place, reading its files where they are. `sources` gives, in manifest order, each file's absolute
     /// path and the stamp it had while the manifest was built; each is reopened without following links and must still
-    /// have that stamp and the manifest's size. Hosting a share already held changes nothing.
+    /// have that stamp and the manifest's size. A version 2 manifest also needs `piece_hashes`, each file's piece hashes in
+    /// manifest order, whose tree must have the manifest's piece root; version 1 takes none. Hosting a share already held
+    /// changes nothing.
     /// # Errors
     /// `Limit` above the manifest or share-count bounds; `Invalid` for a source that is missing, a link, another file or
-    /// changed; `Storage` for a write failure. On any error nothing is advertised.
-    pub fn import_in_place(&self, manifest: &Manifest, sources: Vec<Source>) -> Result<ShareId, Error> {
+    /// changed, or piece hashes that do not give the manifest's roots; `Storage` for a write failure. On any error nothing
+    /// is advertised.
+    pub fn import_in_place(
+        &self,
+        manifest: &Manifest,
+        sources: Vec<Source>,
+        piece_hashes: &[Vec<[u8; 32]>],
+    ) -> Result<ShareId, Error> {
         tracing::trace!("Hosting a share in place");
         let id = manifest.id();
         if manifest.bytes().len() as u64 > self.limits.manifest.bytes
@@ -204,6 +223,7 @@ impl Store {
                 return Err(Error::Invalid);
             }
         }
+        let trees = trees_from_hashes(manifest, piece_hashes)?;
         let mut shares = self.lock();
         if shares.contains_key(&id) {
             return Ok(id);
@@ -214,11 +234,25 @@ impl Store {
         let temporary = self.directory.join(format!(".tmp-{}", hex(&id.0)));
         let _ = std::fs::remove_dir_all(&temporary);
         create_dir(&temporary).map_err(|_| Error::Storage)?;
-        let written = write_atomic(&temporary.join("sources"), &encode_sources(&sources))
-            .and_then(|()| write_atomic(&temporary.join("manifest"), manifest.bytes()))
+        let written = write_trees(&temporary, &trees)
+            .and_then(|()| {
+                write_atomic(&temporary.join("sources"), &encode_sources(&sources))
+                    .map_err(|_| Error::Storage)
+            })
+            .and_then(|()| {
+                write_atomic(&temporary.join("manifest"), manifest.bytes())
+                    .map_err(|_| Error::Storage)
+            })
             .map_err(|_| Error::Storage)
-            .and_then(|()| File::open(&temporary).and_then(|d| d.sync_all()).map_err(|_| Error::Storage))
-            .and_then(|()| std::fs::rename(&temporary, self.directory.join(hex(&id.0))).map_err(|_| Error::Storage));
+            .and_then(|()| {
+                File::open(&temporary)
+                    .and_then(|d| d.sync_all())
+                    .map_err(|_| Error::Storage)
+            })
+            .and_then(|()| {
+                std::fs::rename(&temporary, self.directory.join(hex(&id.0)))
+                    .map_err(|_| Error::Storage)
+            });
         if let Err(error) = written {
             let _ = std::fs::remove_dir_all(&temporary);
             return Err(error);
@@ -289,12 +323,16 @@ impl Store {
                 )
                 .map_err(|_| Error::Storage)?,
                 Some(sources) => {
-                    let source = sources.get(range.file_index as usize).ok_or(Error::Invalid)?;
+                    let source = sources
+                        .get(range.file_index as usize)
+                        .ok_or(Error::Invalid)?;
                     match open_source(source) {
                         Ok(file) => file,
                         Err(_) => {
                             drop(shares);
-                            tracing::warn!("A file hosted in place changed; its share is withdrawn");
+                            tracing::warn!(
+                                "A file hosted in place changed; its share is withdrawn"
+                            );
                             let _ = self.withdraw(id);
                             return Err(Error::Storage);
                         }
@@ -320,15 +358,52 @@ impl Store {
             .iter()
             .skip(range.first_piece as usize)
             .take(range.piece_count as usize);
-        let verified = chunks.len() == range.piece_count as usize
-            && chunks
-                .zip(expected)
-                .all(|(chunk, hash)| hash::sha256(chunk, chunk.len()).is_ok_and(|h| h == *hash));
+        let verified = if manifest.version() == TREE_VERSION {
+            let leaves = self.tree_file(id, range.file_index, &manifest)?;
+            chunks.len() == range.piece_count as usize
+                && chunks.enumerate().all(|(i, chunk)| {
+                    let index = range.first_piece as usize + i;
+                    hash::sha256(chunk, chunk.len()).is_ok_and(|h| {
+                        leaves
+                            .hash(0, index)
+                            .is_ok_and(|leaf| leaf == tree::leaf(&h))
+                    })
+                })
+        } else {
+            chunks.len() == range.piece_count as usize
+                && chunks
+                    .zip(expected)
+                    .all(|(chunk, hash)| hash::sha256(chunk, chunk.len()).is_ok_and(|h| h == *hash))
+        };
         if verified {
             Ok(data)
         } else {
             Err(Error::Storage)
         }
+    }
+
+    /// The range proof of `range` of a hosted version 2 share, as concatenated hashes.
+    /// # Errors
+    /// `ShareUnavailable` when the share is not hosted; `Invalid` for a version 1 share or a range outside the file;
+    /// `Storage` when its tree cannot be read.
+    pub fn proof(&self, id: ShareId, range: &Range) -> Result<Vec<u8>, Error> {
+        tracing::trace!("Building a range proof from a hosted piece tree");
+        let manifest = self.manifest(id).ok_or(Error::ShareUnavailable)?;
+        if manifest.version() != TREE_VERSION {
+            return Err(Error::Invalid);
+        }
+        let levels = self.tree_file(id, range.file_index, &manifest)?;
+        Ok(tree::proof_of(&levels, range.first_piece, range.piece_count)?.concat())
+    }
+
+    // The stored piece tree of one file of a version 2 share.
+    fn tree_file(&self, id: ShareId, file: u32, manifest: &Manifest) -> Result<TreeFile, Error> {
+        let record = manifest.files().get(file as usize).ok_or(Error::Invalid)?;
+        let pieces = u64::from(record.piece_count(manifest.piece_size())?);
+        TreeFile::open(
+            &self.directory.join(hex(&id.0)).join(format!("tree-{file}")),
+            pieces,
+        )
     }
 
     // The share index, even after a panic elsewhere: it changes only after the filesystem did.
@@ -357,6 +432,21 @@ fn load(directory: &Path, id: ShareId, limits: ManifestLimits) -> Result<Option<
     if manifest.id() != id {
         return Err(Error::Storage);
     }
+    if manifest.version() == TREE_VERSION {
+        for (index, record) in manifest.files().iter().enumerate() {
+            let pieces = u64::from(
+                record
+                    .piece_count(manifest.piece_size())
+                    .map_err(|_| Error::Storage)?,
+            );
+            let length = std::fs::metadata(directory.join(format!("tree-{index}")))
+                .map_err(|_| Error::Storage)?
+                .len();
+            if length != tree::layout(pieces).1 {
+                return Err(Error::Storage);
+            }
+        }
+    }
     let sources_path = directory.join("sources");
     if sources_path.exists() {
         let sources = decode_sources(&std::fs::read(sources_path).map_err(|_| Error::Storage)?)?;
@@ -366,7 +456,9 @@ fn load(directory: &Path, id: ShareId, limits: ManifestLimits) -> Result<Option<
         let intact = sources
             .iter()
             .zip(manifest.files())
-            .all(|(source, record)| source.stamp.size == record.size && open_source(source).is_ok());
+            .all(|(source, record)| {
+                source.stamp.size == record.size && open_source(source).is_ok()
+            });
         return Ok(intact.then(|| Hosted {
             manifest: Arc::new(manifest),
             sources: Some(Arc::new(sources)),
@@ -383,6 +475,83 @@ fn load(directory: &Path, id: ShareId, limits: ManifestLimits) -> Result<Option<
         manifest: Arc::new(manifest),
         sources: None,
     }))
+}
+
+// The piece trees of a version 2 manifest from each file's piece hashes, each checked against its piece root; none for
+// version 1, whose manifest lists the hashes.
+fn trees_from_hashes(
+    manifest: &Manifest,
+    piece_hashes: &[Vec<[u8; 32]>],
+) -> Result<Vec<Tree>, Error> {
+    if manifest.version() != TREE_VERSION {
+        return Ok(Vec::new());
+    }
+    if piece_hashes.len() != manifest.files().len() {
+        return Err(Error::Invalid);
+    }
+    manifest
+        .files()
+        .iter()
+        .zip(piece_hashes)
+        .map(|(record, hashes)| {
+            let tree = Tree::build(hashes);
+            let count = record.piece_count(manifest.piece_size())?;
+            if tree.pieces() != u64::from(count) || Some(tree.root()) != record.root {
+                return Err(Error::Invalid);
+            }
+            Ok(tree)
+        })
+        .collect()
+}
+
+// Write each file's piece tree as `tree-N` in `directory`.
+fn write_trees(directory: &Path, trees: &[Tree]) -> Result<(), Error> {
+    for (index, tree) in trees.iter().enumerate() {
+        write_atomic(&directory.join(format!("tree-{index}")), &tree.encode())
+            .map_err(|_| Error::Storage)?;
+    }
+    Ok(())
+}
+
+// A stored piece tree read with positioned reads, one hash at a time.
+struct TreeFile {
+    file: File,
+    levels: Vec<(u64, usize)>,
+    pieces: u64,
+}
+
+impl TreeFile {
+    // Open the tree of a file of `pieces` pieces, requiring its exact length.
+    fn open(path: &Path, pieces: u64) -> Result<Self, Error> {
+        let file = File::open(path).map_err(|_| Error::Storage)?;
+        let (levels, total) = tree::layout(pieces);
+        if file.metadata().map_err(|_| Error::Storage)?.len() != total {
+            return Err(Error::Storage);
+        }
+        Ok(Self {
+            file,
+            levels,
+            pieces,
+        })
+    }
+}
+
+impl Levels for TreeFile {
+    fn pieces(&self) -> u64 {
+        self.pieces
+    }
+    fn hash(&self, level: usize, index: usize) -> Result<[u8; 32], Error> {
+        use std::os::unix::fs::FileExt;
+        let (offset, size) = self.levels.get(level).copied().ok_or(Error::Invalid)?;
+        if index >= size {
+            return Err(Error::Invalid);
+        }
+        let mut hash = [0; 32];
+        self.file
+            .read_exact_at(&mut hash, offset + index as u64 * tree::HASH_BYTES as u64)
+            .map_err(|_| Error::Storage)?;
+        Ok(hash)
+    }
 }
 
 // Open an in-place file by its absolute path without following any symbolic link, and require its recorded stamp.
@@ -430,7 +599,9 @@ fn decode_sources(bytes: &[u8]) -> Result<Vec<Source>, Error> {
     let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| Error::Storage)?;
     let number = |v: &serde_json::Value| v.as_u64().ok_or(Error::Storage);
     let signed = |v: &serde_json::Value| v.as_i64().ok_or(Error::Storage);
-    let pair = |v: &serde_json::Value| -> Result<(i64, i64), Error> { Ok((signed(&v[0])?, signed(&v[1])?)) };
+    let pair = |v: &serde_json::Value| -> Result<(i64, i64), Error> {
+        Ok((signed(&v[0])?, signed(&v[1])?))
+    };
     value
         .as_array()
         .ok_or(Error::Storage)?
@@ -462,8 +633,10 @@ fn copy_share(
 ) -> Result<(), Error> {
     let piece = manifest.piece_size();
     let mut buffer = vec![0; piece.bytes() as usize];
+    let mut trees = Vec::new();
     for (index, record) in manifest.files().iter().enumerate() {
         let mut input = source(index)?;
+        let mut hashes = Vec::new();
         let mut output = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -472,14 +645,15 @@ fn copy_share(
             .map_err(|_| Error::Storage)?;
         let size = usize::try_from(record.size).map_err(|_| Error::Limit)?;
         let mut whole = Sha256State::new(size);
-        for (piece_index, expected) in record.pieces.iter().enumerate() {
-            let index = u32::try_from(piece_index).map_err(|_| Error::Invalid)?;
-            let (_, length) = piece.bounds(record.size, index)?;
+        for piece_index in 0..record.piece_count(piece)? {
+            let (_, length) = piece.bounds(record.size, piece_index)?;
             let chunk = &mut buffer[..length as usize];
             input.read_exact(chunk).map_err(|_| Error::Invalid)?;
-            if hash::sha256(chunk, chunk.len()).map_err(|_| Error::Invalid)? != *expected {
+            let digest = hash::sha256(chunk, chunk.len()).map_err(|_| Error::Invalid)?;
+            if record.root.is_none() && record.pieces.get(piece_index as usize) != Some(&digest) {
                 return Err(Error::Invalid);
             }
+            hashes.push(digest);
             whole.update(chunk).map_err(|_| Error::Invalid)?;
             output.write_all(chunk).map_err(|_| Error::Storage)?;
         }
@@ -489,7 +663,9 @@ fn copy_share(
             return Err(Error::Invalid);
         }
         output.sync_all().map_err(|_| Error::Storage)?;
+        trees.push(hashes);
     }
+    write_trees(directory, &trees_from_hashes(manifest, &trees)?)?;
     write_atomic(&directory.join("manifest"), manifest.bytes()).map_err(|_| Error::Storage)?;
     File::open(directory)
         .and_then(|d| d.sync_all())

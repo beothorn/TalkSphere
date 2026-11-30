@@ -38,10 +38,112 @@ pub fn node(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {
     sha256(&input)
 }
 
-/// Every level of a file's piece tree: level `j` holds the hashes of the aligned perfect subtrees of `2^j` pieces.
+/// Stored hashes of a piece tree: level `j` holds the hashes of the aligned perfect subtrees of `2^j` pieces, so level 0
+/// holds the leaves. A [`Tree`] keeps them in memory; a host reads them from a file.
+pub trait Levels {
+    /// How many pieces the tree covers.
+    fn pieces(&self) -> u64;
+    /// The hash at `index` of `level`.
+    /// # Errors
+    /// `Invalid` outside the tree; `Storage` when stored hashes cannot be read.
+    fn hash(&self, level: usize, index: usize) -> Result<[u8; 32], Error>;
+}
+
+/// The piece root of stored levels.
+/// # Errors
+/// As [`Levels::hash`].
+pub fn root_of(levels: &impl Levels) -> Result<[u8; 32], Error> {
+    subtree(
+        levels,
+        0,
+        usize::try_from(levels.pieces()).map_err(|_| Error::Invalid)?,
+    )
+}
+
+/// The range proof of pieces `[first, first + count)` from stored levels.
+/// # Errors
+/// `Invalid` for an empty range or one past the last piece; as [`Levels::hash`].
+pub fn proof_of(levels: &impl Levels, first: u32, count: u32) -> Result<Vec<[u8; 32]>, Error> {
+    tracing::trace!("Building a File Sharing range proof");
+    let pieces = levels.pieces();
+    let (a, b) = (u64::from(first), u64::from(first) + u64::from(count));
+    if count == 0 || b > pieces {
+        return Err(Error::Invalid);
+    }
+    let mut out = Vec::new();
+    collect(levels, 0, pieces as usize, a as usize, b as usize, &mut out)?;
+    Ok(out)
+}
+
+/// The byte offset of each level in a tree's durable form, and its total length, for a file of `pieces` pieces.
+pub fn layout(pieces: u64) -> (Vec<(u64, usize)>, u64) {
+    let mut levels = Vec::new();
+    let (mut size, mut offset) = (pieces, 0u64);
+    loop {
+        levels.push((offset, size as usize));
+        offset += size * HASH_BYTES as u64;
+        if size <= 1 {
+            break;
+        }
+        size /= 2;
+    }
+    (levels, offset)
+}
+
+// RFC 9162 MTH over pieces [lo, hi): a stored perfect aligned subtree, or the split at the largest power of two below.
+fn subtree(levels: &impl Levels, lo: usize, hi: usize) -> Result<[u8; 32], Error> {
+    let n = hi - lo;
+    if n == 0 {
+        return Ok(empty_root());
+    }
+    if n.is_power_of_two() && lo.is_multiple_of(n) {
+        return levels.hash(n.trailing_zeros() as usize, lo / n);
+    }
+    let k = largest_power_below(n);
+    Ok(node(
+        &subtree(levels, lo, lo + k)?,
+        &subtree(levels, lo + k, hi)?,
+    ))
+}
+
+// Append the proof hashes of [lo, hi) for the returned range [a, b), left to right.
+fn collect(
+    levels: &impl Levels,
+    lo: usize,
+    hi: usize,
+    a: usize,
+    b: usize,
+    out: &mut Vec<[u8; 32]>,
+) -> Result<(), Error> {
+    if b <= lo || hi <= a {
+        out.push(subtree(levels, lo, hi)?);
+        return Ok(());
+    }
+    if a <= lo && hi <= b {
+        return Ok(());
+    }
+    let k = largest_power_below(hi - lo);
+    collect(levels, lo, lo + k, a, b, out)?;
+    collect(levels, lo + k, hi, a, b, out)
+}
+
+/// Every level of a file's piece tree, in memory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tree {
     levels: Vec<Vec<[u8; 32]>>,
+}
+
+impl Levels for Tree {
+    fn pieces(&self) -> u64 {
+        self.levels.first().map_or(0, |l| l.len() as u64)
+    }
+    fn hash(&self, level: usize, index: usize) -> Result<[u8; 32], Error> {
+        self.levels
+            .get(level)
+            .and_then(|l| l.get(index))
+            .copied()
+            .ok_or(Error::Invalid)
+    }
 }
 
 impl Tree {
@@ -62,30 +164,16 @@ impl Tree {
         Self { levels }
     }
 
-    /// How many pieces the tree covers.
-    pub fn pieces(&self) -> u64 {
-        self.levels.first().map_or(0, |l| l.len() as u64)
-    }
-
     /// The piece root.
     pub fn root(&self) -> [u8; 32] {
-        let count = self.levels.first().map_or(0, Vec::len);
-        self.subtree(0, count)
+        root_of(self).unwrap_or_else(|_| empty_root())
     }
 
     /// The range proof of pieces `[first, first + count)`.
     /// # Errors
     /// `Invalid` for an empty range or one past the last piece.
     pub fn proof(&self, first: u32, count: u32) -> Result<Vec<[u8; 32]>, Error> {
-        tracing::trace!("Building a File Sharing range proof");
-        let pieces = self.pieces();
-        let (a, b) = (u64::from(first), u64::from(first) + u64::from(count));
-        if count == 0 || b > pieces {
-            return Err(Error::Invalid);
-        }
-        let mut out = Vec::new();
-        self.collect(0, pieces as usize, a as usize, b as usize, &mut out);
-        Ok(out)
+        proof_of(self, first, count)
     }
 
     /// The hash of the leaf at `index`, the input a requester rebuilds from piece bytes.
@@ -106,51 +194,18 @@ impl Tree {
     /// # Errors
     /// `Invalid` when the length is not exactly that of such a tree.
     pub fn decode(bytes: &[u8], pieces: u64) -> Result<Self, Error> {
-        let mut sizes = vec![usize::try_from(pieces).map_err(|_| Error::Invalid)?];
-        while sizes.last().is_some_and(|n| *n > 1) {
-            let next = sizes.last().map_or(0, |n| n / 2);
-            sizes.push(next);
-        }
-        let total: usize = sizes.iter().sum();
-        if bytes.len() != total.checked_mul(HASH_BYTES).ok_or(Error::Invalid)? {
+        let (sizes, total) = layout(pieces);
+        if bytes.len() as u64 != total {
             return Err(Error::Invalid);
         }
         let hashes = bytes.as_chunks::<32>().0;
         let mut levels = Vec::with_capacity(sizes.len());
         let mut start = 0;
-        for size in sizes {
+        for (_, size) in sizes {
             levels.push(hashes[start..start + size].to_vec());
             start += size;
         }
         Ok(Self { levels })
-    }
-
-    // RFC 9162 MTH over pieces [lo, hi): a stored perfect aligned subtree, or the split at the largest power of two below.
-    fn subtree(&self, lo: usize, hi: usize) -> [u8; 32] {
-        let n = hi - lo;
-        if n == 0 {
-            return empty_root();
-        }
-        if n.is_power_of_two() && lo.is_multiple_of(n) {
-            let level = n.trailing_zeros() as usize;
-            return self.levels[level][lo / n];
-        }
-        let k = largest_power_below(n);
-        node(&self.subtree(lo, lo + k), &self.subtree(lo + k, hi))
-    }
-
-    // Append the proof hashes of [lo, hi) for the returned range [a, b), left to right.
-    fn collect(&self, lo: usize, hi: usize, a: usize, b: usize, out: &mut Vec<[u8; 32]>) {
-        if b <= lo || hi <= a {
-            out.push(self.subtree(lo, hi));
-            return;
-        }
-        if a <= lo && hi <= b {
-            return;
-        }
-        let k = largest_power_below(hi - lo);
-        self.collect(lo, lo + k, a, b, out);
-        self.collect(lo + k, hi, a, b, out);
     }
 }
 

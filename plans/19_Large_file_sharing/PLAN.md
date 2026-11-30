@@ -38,14 +38,14 @@ format and remove the dependency on piece size. Steps 19 to 23 make long transfe
 - [x] **9.** Keep result hashes and piece references in journals instead of piece data.
 - [x] **10.** Raise the download bound to 4 MiB so shares with any valid piece size download.
 - [x] **11.** Raise the manifest bound to 4 MiB for version 1 shares.
-- [ ] **12.** Serve hosted shares from their original files instead of copying them.
-- [ ] **13.** Compute piece hash trees and range proofs that match the pinned vectors.
-- [ ] **14.** Encode, decode and build version 2 manifests that match the pinned vectors.
-- [ ] **15.** Keep each hosted file's hash tree on disk so hosts build proofs quickly.
-- [ ] **16.** Return range proofs with version 2 downloads and verify them before storing pieces.
-- [ ] **17.** Offer File Sharing version 2 beside version 1 in offerings, the Board and Discovery.
-- [ ] **18.** Build version 2 shares with 16 KiB pieces by default while still downloading version 1 shares.
-- [ ] **19.** Move verified files into the destination instead of copying them when possible.
+- [x] **12.** Serve hosted shares from their original files instead of copying them.
+- [x] **13.** Compute piece hash trees and range proofs that match the pinned vectors.
+- [x] **14.** Encode, decode and build version 2 manifests that match the pinned vectors.
+- [x] **15.** Keep each hosted file's hash tree on disk so hosts build proofs quickly.
+- [x] **16.** Return range proofs with version 2 downloads and verify them before storing pieces.
+- [x] **17.** Offer File Sharing version 2 beside version 1 in offerings, the Board and Discovery.
+- [x] **18.** Build version 2 shares with 16 KiB pieces by default while still downloading version 1 shares.
+- [x] **19.** Move verified files into the destination instead of copying them when possible.
 - [ ] **20.** Report download progress and keep long downloads running until finished or stopped.
 - [ ] **21.** Choose default prices and host capacity that suit multi-gigabyte shares.
 - [ ] **22.** Download a multi-gigabyte share from two hosts across an interruption in a process test.

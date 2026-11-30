@@ -175,7 +175,11 @@ fn sources(source: &Scratch, built: &build::Built) -> Vec<Source> {
         .iter()
         .zip(&built.stamps)
         .map(|(record, stamp)| Source {
-            path: record.path.components().iter().fold(source.0.clone(), |p, c| p.join(c)),
+            path: record
+                .path
+                .components()
+                .iter()
+                .fold(source.0.clone(), |p, c| p.join(c)),
             stamp: *stamp,
         })
         .collect()
@@ -184,25 +188,68 @@ fn sources(source: &Scratch, built: &build::Built) -> Vec<Source> {
 // A share hosted in place serves its files where they are, copies nothing, takes no byte capacity and survives reopening.
 #[test]
 fn shares_are_served_in_place() {
-    let (dir, source) = (Scratch::new("store-in-place"), Scratch::new("store-in-place-src"));
+    let (dir, source) = (
+        Scratch::new("store-in-place"),
+        Scratch::new("store-in-place-src"),
+    );
     let content = fixture(&source);
     let built = build::build(&source.0, PieceSize::new(16_384).unwrap(), LIMITS).unwrap();
-    let store = Store::open(&dir.0, Limits { bytes: 1, ..limits() }).unwrap();
-    let id = store.import_in_place(&built.manifest, sources(&source, &built)).unwrap();
+    let store = Store::open(
+        &dir.0,
+        Limits {
+            bytes: 1,
+            ..limits()
+        },
+    )
+    .unwrap();
+    let id = store
+        .import_in_place(
+            &built.manifest,
+            sources(&source, &built),
+            &built.piece_hashes,
+        )
+        .unwrap();
     assert!(store.in_place(id));
     assert_eq!(store.bytes(), 0);
     assert_eq!(store.read(id, &range(0, 2), 16_385), Ok(content.clone()));
     assert!(!dir.0.join(hex(&id.0)).join("file-0").exists());
     drop(store);
-    let store = Store::open(&dir.0, Limits { bytes: 1, ..limits() }).unwrap();
-    assert_eq!(store.read(id, &range(1, 1), 1), Ok(content[16_384..].to_vec()));
+    let store = Store::open(
+        &dir.0,
+        Limits {
+            bytes: 1,
+            ..limits()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        store.read(id, &range(1, 1), 1),
+        Ok(content[16_384..].to_vec())
+    );
     // Repeating the import changes nothing; a wrong number of sources or a wrong stamp is refused.
-    assert_eq!(store.import_in_place(&built.manifest, sources(&source, &built)), Ok(id));
+    assert_eq!(
+        store.import_in_place(
+            &built.manifest,
+            sources(&source, &built),
+            &built.piece_hashes
+        ),
+        Ok(id)
+    );
     let mut wrong = sources(&source, &built);
     wrong[0].stamp.inode ^= 1;
-    let other = Manifest::new(PieceSize::new(16_384).unwrap(), vec![built.manifest.files()[1].clone()]).unwrap();
-    assert_eq!(store.import_in_place(&other, wrong.clone()), Err(Error::Invalid));
-    assert_eq!(store.import_in_place(&built.manifest, wrong), Err(Error::Invalid));
+    let other = Manifest::new(
+        PieceSize::new(16_384).unwrap(),
+        vec![built.manifest.files()[1].clone()],
+    )
+    .unwrap();
+    assert_eq!(
+        store.import_in_place(&other, wrong.clone(), &[]),
+        Err(Error::Invalid)
+    );
+    assert_eq!(
+        store.import_in_place(&built.manifest, wrong, &[]),
+        Err(Error::Invalid)
+    );
 }
 
 // A file hosted in place that is modified, replaced by a link or deleted makes the read fail and the share withdrawn, and a
@@ -210,11 +257,20 @@ fn shares_are_served_in_place() {
 #[test]
 fn changed_in_place_files_withdraw_the_share() {
     for change in ["modify", "link", "delete", "offline"] {
-        let (dir, source) = (Scratch::new(&format!("store-change-{change}")), Scratch::new(&format!("store-change-src-{change}")));
+        let (dir, source) = (
+            Scratch::new(&format!("store-change-{change}")),
+            Scratch::new(&format!("store-change-src-{change}")),
+        );
         fixture(&source);
         let built = build::build(&source.0, PieceSize::new(16_384).unwrap(), LIMITS).unwrap();
         let store = Store::open(&dir.0, limits()).unwrap();
-        let id = store.import_in_place(&built.manifest, sources(&source, &built)).unwrap();
+        let id = store
+            .import_in_place(
+                &built.manifest,
+                sources(&source, &built),
+                &built.piece_hashes,
+            )
+            .unwrap();
         let file = source.0.join("a.bin");
         match change {
             "modify" | "offline" => {
@@ -234,7 +290,11 @@ fn changed_in_place_files_withdraw_the_share() {
             assert!(!dir.0.join(hex(&id.0)).exists(), "{change}");
             continue;
         }
-        assert_eq!(store.read(id, &range(0, 1), 16_384), Err(Error::Storage), "{change}");
+        assert_eq!(
+            store.read(id, &range(0, 1), 16_384),
+            Err(Error::Storage),
+            "{change}"
+        );
         assert!(store.shares().is_empty(), "{change}");
     }
 }
@@ -253,7 +313,86 @@ fn sources_round_trip() {
             changed: (6, 7),
         },
     };
-    assert_eq!(decode_sources(&encode_sources(std::slice::from_ref(&source))), Ok(vec![source]));
+    assert_eq!(
+        decode_sources(&encode_sources(std::slice::from_ref(&source))),
+        Ok(vec![source])
+    );
     assert_eq!(decode_sources(b"{}"), Err(Error::Storage));
     assert_eq!(decode_sources(br#"[{"path":"zz"}]"#), Err(Error::Storage));
+}
+
+// A version 2 share hosted either way keeps one piece tree per file, serves verified reads and gives the same range proofs
+// as the in-memory tree; piece hashes that do not give the manifest's roots are refused.
+#[test]
+fn version_2_shares_keep_trees_and_serve_proofs() {
+    use crate::modules::file_sharing::manifest::{codec::TREE_VERSION, tree};
+    for in_place in [false, true] {
+        let (dir, source) = (
+            Scratch::new(&format!("store-v2-{in_place}")),
+            Scratch::new(&format!("store-v2-src-{in_place}")),
+        );
+        let content = fixture(&source);
+        let built = build::build_version(
+            &source.0,
+            PieceSize::new(16_384).unwrap(),
+            LIMITS,
+            TREE_VERSION,
+        )
+        .unwrap();
+        let store = Store::open(&dir.0, limits()).unwrap();
+        let id = if in_place {
+            assert_eq!(
+                store.import_in_place(&built.manifest, sources(&source, &built), &[vec![], vec![]]),
+                Err(Error::Invalid)
+            );
+            store
+                .import_in_place(
+                    &built.manifest,
+                    sources(&source, &built),
+                    &built.piece_hashes,
+                )
+                .unwrap()
+        } else {
+            import(&store, &built)
+        };
+        assert_eq!(store.read(id, &range(0, 2), 16_385), Ok(content.clone()));
+        let expected = tree::Tree::build(&built.piece_hashes[0]);
+        assert_eq!(
+            store.proof(id, &range(1, 1)),
+            Ok(expected.proof(1, 1).unwrap().concat())
+        );
+        assert_eq!(store.proof(id, &range(0, 2)), Ok(vec![]));
+        assert_eq!(store.proof(id, &range(1, 2)), Err(Error::Invalid));
+        drop(store);
+        let store = Store::open(&dir.0, limits()).unwrap();
+        assert_eq!(
+            store.read(id, &range(1, 1), 1),
+            Ok(content[16_384..].to_vec())
+        );
+        // A damaged tree makes reads fail rather than serve unverified bytes.
+        let tree_path = dir.0.join(hex(&id.0)).join("tree-0");
+        let mut bytes = std::fs::read(&tree_path).unwrap();
+        bytes[0] ^= 1;
+        std::fs::write(&tree_path, bytes).unwrap();
+        assert_eq!(
+            store.read(id, &range(0, 1), 16_384),
+            Err(Error::Storage),
+            "in place {in_place}"
+        );
+    }
+}
+
+// Version 1 shares have no tree, so asking for a proof is refused.
+#[test]
+fn version_1_shares_have_no_proofs() {
+    let (dir, source) = (
+        Scratch::new("store-v1-proof"),
+        Scratch::new("store-v1-proof-src"),
+    );
+    let (store, id, _) = hosted(&dir, &source);
+    assert_eq!(store.proof(id, &range(0, 1)), Err(Error::Invalid));
+    assert_eq!(
+        store.proof(ShareId([3; 32]), &range(0, 1)),
+        Err(Error::ShareUnavailable)
+    );
 }

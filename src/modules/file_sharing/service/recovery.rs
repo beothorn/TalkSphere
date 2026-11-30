@@ -5,7 +5,7 @@
 //! durable record: a recorded commit is delivered together with its retained decision time, a recorded abort is released, and an
 //! operation the participant never saw is aborted. Nothing is executed again and nothing is decided here.
 use crate::modules::{
-    file_sharing::terms::{SERVICE, VERSION},
+    file_sharing::terms::{SERVICE, TREE_VERSION, VERSION},
     services::{
         Error,
         contract::{Context, OperationKey},
@@ -26,9 +26,12 @@ pub fn resume<P: Persistence>(
 ) -> Result<usize, Error> {
     tracing::trace!("Resuming unfinished File Sharing operations through Services");
     let mut finished = 0;
-    for key in coordinator.pending_provider(context, SERVICE, VERSION)? {
-        if resume_one(coordinator, context, provider, key)? {
-            finished += 1;
+    // Both service versions share one participant, so its status answers for either.
+    for version in [VERSION, TREE_VERSION] {
+        for key in coordinator.pending_provider(context, SERVICE, version)? {
+            if resume_one(coordinator, context, provider, key, version)? {
+                finished += 1;
+            }
         }
     }
     Ok(finished)
@@ -40,9 +43,10 @@ fn resume_one<P: Persistence>(
     context: &Context<'_>,
     provider: &dyn Provider,
     key: OperationKey,
+    version: u32,
 ) -> Result<bool, Error> {
     let phase = match provider.status(key)? {
-        Status::Absent => coordinator.recover_absent_provider(context, key, SERVICE, VERSION)?,
+        Status::Absent => coordinator.recover_absent_provider(context, key, SERVICE, version)?,
         _ => coordinator.resume(context, key)?,
     };
     Ok(matches!(phase, Phase::Committed | Phase::Aborted))

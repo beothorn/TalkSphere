@@ -16,10 +16,14 @@ use crate::modules::{
 use serde_json::Value;
 use std::io::{self, Write};
 
-/// Locally installed File Sharing version-one catalogue, bounded independently of definitions supplied by callers.
-/// Source: [CR2SE section 14](https://github.com/beothorn/CR2SE/blob/53f12451859e0ad207ade9b8a23be20ceb404495/modules/hosted-publications/README.md#service-definition), embedded at build time.
+/// Locally installed File Sharing catalogue of versions 1 and 2, bounded independently of definitions supplied by callers.
+/// Sources: CR2SE Public File Sharing
+/// [section 16](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/file-sharing/README.md#16-required-service-definition)
+/// and [section 23.6](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/file-sharing/README.md#236-check-and-service-definition),
+/// embedded at build time.
 pub struct Catalogue {
     template: Document,
+    tree_template: Document,
     limits: Limits,
 }
 impl Catalogue {
@@ -32,7 +36,23 @@ impl Catalogue {
         let template = Document::parse(include_bytes!("fixtures/definition.json"), limits)
             .map_err(document_error)?;
         base(template.value())?;
-        Ok(Self { template, limits })
+        let tree_template = Document::parse(include_bytes!("fixtures/definition-v2.json"), limits)
+            .map_err(document_error)?;
+        base(tree_template.value())?;
+        Ok(Self {
+            template,
+            tree_template,
+            limits,
+        })
+    }
+
+    // The pinned template of one service version.
+    fn template_of(&self, version: u64) -> Result<&Document, Error> {
+        match version {
+            1 => Ok(&self.template),
+            2 => Ok(&self.tree_template),
+            _ => Err(Error::Unsupported),
+        }
     }
 
     /// Construct the pinned complete logical definition bound to this offering's own ID and description.
@@ -43,15 +63,16 @@ impl Catalogue {
         tracing::trace!(
             "Constructing offering-bound File Sharing definition without installing executable code"
         );
-        if offering.service != "cr2se.public-file-sharing" || offering.version != 1 {
+        if offering.service != "cr2se.public-file-sharing" {
             return Err(Error::Unsupported);
         }
+        let template = self.template_of(u64::from(offering.version))?;
         if offering.id.len() > self.limits.string_bytes
             || offering.description.len() > self.limits.string_bytes
         {
             return Err(Error::Limit);
         }
-        let mut value = self.template.value().clone();
+        let mut value = template.value().clone();
         value["id"] = Value::String(offering.id.clone());
         value["description"] = Value::String(offering.description.clone());
         let mut writer = Bounded {
@@ -82,7 +103,11 @@ impl Standards for Catalogue {
         if definition.support != Support::Known {
             return Err(Error::Unsupported);
         }
-        let expected = self.template.value();
+        let version = actual
+            .get("serviceVersion")
+            .and_then(integer)
+            .ok_or(Error::Unsupported)?;
+        let expected = self.template_of(version)?.value();
         for (a, b) in [
             (&actual["input"], &expected["input"]),
             (&actual["output"], &expected["output"]),
@@ -101,7 +126,7 @@ fn base(value: &Value) -> Result<(), Error> {
         "Checking complete pinned File Sharing definition identity and descriptor support"
     );
     if value["service"] != "cr2se.public-file-sharing"
-        || value.get("serviceVersion").and_then(integer) != Some(1)
+        || !matches!(value.get("serviceVersion").and_then(integer), Some(1 | 2))
     {
         return Err(Error::Unsupported);
     }
@@ -213,15 +238,25 @@ mod tests {
         assert_eq!(text["service"], "cr2se.public-file-sharing");
     }
 
-    // Another service or version is unsupported, and an oversized id or description is a limit failure.
+    // Another service or a version other than 1 and 2 is unsupported, version 2 has its own definition with the proof field,
+    // and an oversized id or description is a limit failure.
     #[test]
     fn other_families_and_oversized_fields_are_refused() {
         let catalogue = Catalogue::new(Limits::default()).unwrap();
         let mut other = offering();
         other.service = "cr2se.storage".into();
         assert_eq!(catalogue.definition(&other).err(), Some(Error::Unsupported));
+        let mut tree = offering();
+        tree.version = 2;
+        let definition = catalogue.definition(&tree).unwrap();
+        assert!(
+            definition.document.value()["output"]["fields"]
+                .get("proof")
+                .is_some()
+        );
+        assert_eq!(catalogue.validate(&definition), Ok(()));
         let mut newer = offering();
-        newer.version = 2;
+        newer.version = 3;
         assert_eq!(catalogue.definition(&newer).err(), Some(Error::Unsupported));
         let mut long = offering();
         long.description = "x".repeat(Limits::default().string_bytes + 1);

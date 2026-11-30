@@ -47,7 +47,10 @@ fn downloads_resume_and_assemble() {
     let store = Pieces::open(&dir.0, limits()).unwrap();
     store.begin(&m).unwrap();
     assert_eq!(store.missing(m.id()), Ok(vec![(0, 0), (0, 1)]));
-    assert_eq!(store.record(m.id(), &range(0, 1), &data[..16_384]), Ok(1));
+    assert_eq!(
+        store.record(m.id(), &range(0, 1), &data[..16_384], None),
+        Ok(1)
+    );
     assert_eq!(
         store.assemble(m.id(), 0, |_| Ok(())),
         Err(Error::NotAvailable)
@@ -55,7 +58,10 @@ fn downloads_resume_and_assemble() {
     drop(store);
     let store = Pieces::open(&dir.0, limits()).unwrap();
     assert_eq!(store.missing(m.id()), Ok(vec![(0, 1)]));
-    assert_eq!(store.record(m.id(), &range(1, 1), &data[16_384..]), Ok(1));
+    assert_eq!(
+        store.record(m.id(), &range(1, 1), &data[16_384..], None),
+        Ok(1)
+    );
     assert!(store.missing(m.id()).unwrap().is_empty());
     let mut assembled = Vec::new();
     store
@@ -78,13 +84,21 @@ fn only_verified_pieces_are_kept() {
     let mut bad = data.clone();
     bad[16_384] ^= 1;
     assert_eq!(
-        store.record(m.id(), &range(0, 2), &bad),
+        store.record(m.id(), &range(0, 2), &bad, None),
         Err(Error::Invalid)
     );
     assert_eq!(store.missing(m.id()), Ok(vec![(0, 1)]));
-    assert_eq!(store.record(m.id(), &range(1, 1), b""), Err(Error::Invalid));
     assert_eq!(
-        store.record(m.id(), &range(1, 1), &[&data[16_384..], &[0]].concat()),
+        store.record(m.id(), &range(1, 1), b"", None),
+        Err(Error::Invalid)
+    );
+    assert_eq!(
+        store.record(
+            m.id(),
+            &range(1, 1),
+            &[&data[16_384..], &[0]].concat(),
+            None
+        ),
         Err(Error::Invalid)
     );
     // The matching piece of an over-long answer is still kept, so both pieces are now stored.
@@ -102,7 +116,7 @@ fn only_verified_pieces_are_kept() {
     );
     assert_eq!(store.missing(m.id()), Ok(vec![(0, 0)]));
     assert_eq!(
-        store.record(ShareId([1; 32]), &range(0, 1), &data),
+        store.record(ShareId([1; 32]), &range(0, 1), &data, None),
         Err(Error::NotAvailable)
     );
 }
@@ -122,7 +136,7 @@ fn a_wrong_file_hash_is_not_complete() {
     .unwrap();
     let store = Pieces::open(&dir.0, limits()).unwrap();
     store.begin(&wrong).unwrap();
-    store.record(wrong.id(), &range(0, 2), &data).unwrap();
+    store.record(wrong.id(), &range(0, 2), &data, None).unwrap();
     assert_eq!(
         store.assemble(wrong.id(), 0, |_| Ok(())),
         Err(Error::Invalid)
@@ -142,7 +156,7 @@ fn shares_are_separate_and_bounded() {
     let store = Pieces::open(&dir.0, limits()).unwrap();
     store.begin(&m).unwrap();
     store.begin(&other).unwrap();
-    store.record(m.id(), &range(0, 2), &data).unwrap();
+    store.record(m.id(), &range(0, 2), &data, None).unwrap();
     assert_eq!(store.missing(other.id()).unwrap().len(), 2);
     assert_eq!(store.remove(m.id()), Ok(true));
     assert_eq!(store.remove(m.id()), Ok(false));
@@ -176,8 +190,8 @@ fn bytes_without_recorded_hashes_are_missing() {
     drop(store);
     let store = Pieces::open(&dir.0, limits()).unwrap();
     assert_eq!(store.missing_count(m.id()), Ok(2));
-    assert_eq!(store.record(m.id(), &range(0, 2), &data), Ok(2));
-    assert_eq!(store.record(m.id(), &range(0, 2), &data), Ok(0));
+    assert_eq!(store.record(m.id(), &range(0, 2), &data, None), Ok(2));
+    assert_eq!(store.record(m.id(), &range(0, 2), &data, None), Ok(0));
     assert_eq!(store.missing_count(m.id()), Ok(0));
 }
 
@@ -194,7 +208,7 @@ fn gaps_list_runs_of_missing_pieces() {
     let store = Pieces::open(&dir.0, limits()).unwrap();
     store.begin(&m).unwrap();
     store
-        .record(m.id(), &range(2, 1), &data[2 * 16_384..3 * 16_384])
+        .record(m.id(), &range(2, 1), &data[2 * 16_384..3 * 16_384], None)
         .unwrap();
     let gap = |file, first, count| Gap { file, first, count };
     assert_eq!(
@@ -239,4 +253,67 @@ fn piece_flags_track_runs_across_words() {
     assert_eq!(bits.gaps().collect::<Vec<_>>(), vec![(5, 1), (128, 2)]);
     assert_eq!(bits.missing(), 3);
     assert_eq!(Bits::new(0).gaps().count(), 0);
+}
+
+// FS-16, FS-17: a version 2 range is stored only with a proof that checks against the file's root; a missing, wrong or
+// misplaced proof stores nothing; proven pieces from separate ranges assemble the exact file, also after reopening.
+#[test]
+fn version_2_ranges_need_their_proofs() {
+    use crate::modules::file_sharing::manifest::tree::{self, Tree};
+    let dir = Scratch::new("pieces-v2");
+    let data = tree::tests::file_t();
+    let hashes = tree::tests::pieces_t();
+    let tree = Tree::build(&hashes);
+    let m = Manifest::new_v2(
+        PieceSize::new(16_384).unwrap(),
+        vec![FileRecord {
+            pieces: vec![],
+            root: Some(tree.root()),
+            ..file(&["t"], &data)
+        }],
+    )
+    .unwrap();
+    let store = Pieces::open(&dir.0, limits()).unwrap();
+    store.begin(&m).unwrap();
+    let first = &data[..2 * 16_384];
+    let proof = |a: u32, n: u32| tree.proof(a, n).unwrap().concat();
+    assert_eq!(
+        store.record(m.id(), &range(0, 2), first, None),
+        Err(Error::Invalid)
+    );
+    assert_eq!(
+        store.record(m.id(), &range(0, 2), first, Some(&proof(2, 2))),
+        Err(Error::Invalid)
+    );
+    let mut flipped = proof(0, 2);
+    flipped[0] ^= 1;
+    assert_eq!(
+        store.record(m.id(), &range(0, 2), first, Some(&flipped)),
+        Err(Error::Invalid)
+    );
+    assert_eq!(store.missing_count(m.id()), Ok(5));
+    assert_eq!(
+        store.record(m.id(), &range(0, 2), first, Some(&proof(0, 2))),
+        Ok(2)
+    );
+    drop(store);
+    let store = Pieces::open(&dir.0, limits()).unwrap();
+    assert_eq!(store.missing_count(m.id()), Ok(3));
+    assert_eq!(
+        store.record(
+            m.id(),
+            &range(2, 3),
+            &data[2 * 16_384..],
+            Some(&proof(2, 3))
+        ),
+        Ok(3)
+    );
+    let mut assembled = Vec::new();
+    store
+        .assemble(m.id(), 0, |chunk| {
+            assembled.extend_from_slice(chunk);
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(assembled, data);
 }

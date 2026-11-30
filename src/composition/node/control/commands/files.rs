@@ -28,7 +28,7 @@ use crate::{
             profile,
             request::Request as Query,
             response::Response,
-            terms::Terms,
+            terms::{TREE_VERSION, Terms, VERSION},
             wire::Remote,
         },
         identity::{api::Contact, api::IdentityId, text},
@@ -78,7 +78,19 @@ impl Handler {
             files: engine.terms().maximum_files,
         };
         let root = Path::new(path);
-        let built = build::build(root, piece, limits).map_err(files_error)?;
+        // Version 2 by default: its manifest does not grow with the files. `--manifest-version 1` builds a share that
+        // version 1 downloaders can fetch.
+        let version = match request.optional_u64("manifestVersion")? {
+            None | Some(2) => crate::modules::file_sharing::manifest::codec::TREE_VERSION,
+            Some(1) => crate::modules::file_sharing::manifest::codec::FORMAT_VERSION,
+            Some(_) => {
+                return Err(ControlError::new(
+                    Code::Invalid,
+                    "manifest version must be 1 or 2",
+                ));
+            }
+        };
+        let built = build::build_version(root, piece, limits, version).map_err(files_error)?;
         // In place by default: the host reads the files where they are. A copy suits removable or changing sources.
         let copy = request.params.get("copy").is_some();
         let id = if copy {
@@ -99,19 +111,24 @@ impl Handler {
                     path: if single {
                         root.to_path_buf()
                     } else {
-                        record.path.components().iter().fold(root.to_path_buf(), |p, c| p.join(c))
+                        record
+                            .path
+                            .components()
+                            .iter()
+                            .fold(root.to_path_buf(), |p, c| p.join(c))
                     },
                     stamp: *stamp,
                 })
                 .collect();
             engine
                 .store()
-                .import_in_place(&built.manifest, sources)
+                .import_in_place(&built.manifest, sources, &built.piece_hashes)
                 .map_err(files_error)?
         };
         Ok(json!({
             "share": hex(&id.0), "manifestBytes": built.manifest.bytes().len(),
             "files": file_list(&built.manifest), "inPlace": !copy,
+            "manifestVersion": built.manifest.version(),
         }))
     }
 
@@ -145,7 +162,13 @@ impl Handler {
     // One paid, locally checked catalog page at one host.
     fn files_catalog(&self, request: &Request, start: Instant) -> Result<Value, ControlError> {
         let host = one(self.contacts(request, "via")?)?;
-        let remote = self.files_remote(&host, start)?;
+        // Each version's offering lists its own shares; `--version 1` asks the version 1 offering.
+        let version = match request.optional_u64("version")? {
+            None | Some(2) => TREE_VERSION,
+            Some(1) => VERSION,
+            Some(_) => return Err(ControlError::new(Code::Invalid, "version must be 1 or 2")),
+        };
+        let remote = self.files_remote_version(&host, version, start)?;
         let limit = request
             .optional_u64("limit")?
             .map_or(Ok(DEFAULT_PAGE), u32::try_from)
@@ -180,17 +203,28 @@ impl Handler {
     fn files_manifest(&self, request: &Request, start: Instant) -> Result<Value, ControlError> {
         let host = one(self.contacts(request, "via")?)?;
         let share = ShareId(fixed(request, "share")?);
-        let remote = self.files_remote(&host, start)?;
         let pieces = &self.owners.client.files;
-        let query = Query::Manifest {
-            share_id: share,
-            maximum_manifest_bytes: pieces
-                .manifest_limits()
-                .bytes
-                .min(remote.terms().maximum_manifest_bytes),
-        };
-        let (response, price) =
-            self.files_call(&host, &remote, &query, None, request.u64("maximum")?, start)?;
+        // A share ID does not say its version: ask the version 2 offering first, then version 1 after an uncharged
+        // share_unavailable or when the host has no version 2 offering (CR2SE section 23.1).
+        let mut outcome = Err(refused("the host offers no File Sharing"));
+        for version in [TREE_VERSION, VERSION] {
+            let Ok(remote) = self.files_remote_version(&host, version, start) else {
+                continue;
+            };
+            let query = Query::Manifest {
+                share_id: share,
+                maximum_manifest_bytes: pieces
+                    .manifest_limits()
+                    .bytes
+                    .min(remote.terms().maximum_manifest_bytes),
+            };
+            outcome = self.files_call(&host, &remote, &query, None, request.u64("maximum")?, start);
+            match &outcome {
+                Err(error) if error.message == SHARE_UNAVAILABLE => continue,
+                _ => break,
+            }
+        }
+        let (response, price) = outcome?;
         let Response::Manifest { manifest, .. } = response else {
             return Err(refused("the host returned another operation"));
         };
@@ -235,7 +269,7 @@ impl Handler {
             handler: self,
             request,
             contacts: contacts.clone(),
-            remotes: contacts.iter().map(|_| None).collect(),
+            remotes: contacts.iter().map(|_| [None, None]).collect(),
             start,
         };
         let bounds = Bounds {
@@ -337,9 +371,20 @@ impl Handler {
         json!({"hosted": hosted, "downloads": downloads, "at": now()})
     }
 
-    /// The File Sharing remote of one host.
-    fn files_remote(&self, contact: &Contact, start: Instant) -> Result<Remote, ControlError> {
-        let (selection, cache) = self.family_selection(contact, Family::Files, start)?;
+    /// The File Sharing remote of one host's offering of service `version`.
+    fn files_remote_version(
+        &self,
+        contact: &Contact,
+        version: u32,
+        start: Instant,
+    ) -> Result<Remote, ControlError> {
+        let offering = if version == TREE_VERSION {
+            Family::Files.tree_offering_id().unwrap_or_default()
+        } else {
+            Family::Files.offering_id()
+        };
+        let (selection, cache) =
+            self.offering_selection(contact, Family::Files, offering, version, start)?;
         let terms = Terms::parse(selection.offering(), contact.expected_id)
             .map_err(|_| refused("the host's File Sharing terms are not usable"))?;
         Ok(Remote::new(terms, selection, cache))
@@ -369,24 +414,56 @@ struct NodeHosts<'a> {
     handler: &'a Handler,
     request: &'a Request,
     contacts: Vec<Contact>,
-    remotes: Vec<Option<Remote>>,
+    /// Each host's remote per service version: index 0 for version 1, 1 for version 2.
+    remotes: Vec<[Option<Remote>; 2]>,
     start: Instant,
 }
 
 impl NodeHosts<'_> {
-    // The remote of a host, connecting and reading its offering on first use.
-    fn remote(&mut self, host: usize) -> Result<&Remote, file_sharing::Error> {
-        if self.remotes[host].is_none() {
+    // The remote of a host's offering of `version`, connecting and reading the offering on first use.
+    fn remote(&mut self, host: usize, version: u32) -> Result<&Remote, file_sharing::Error> {
+        let slot = usize::from(version == TREE_VERSION);
+        if self.remotes[host][slot].is_none() {
             let contact = self.contacts[host];
             let remote = self
                 .handler
-                .files_remote(&contact, self.start)
+                .files_remote_version(&contact, version, self.start)
                 .map_err(|_| file_sharing::Error::Unavailable)?;
-            self.remotes[host] = Some(remote);
+            self.remotes[host][slot] = Some(remote);
         }
-        self.remotes[host]
+        self.remotes[host][slot]
             .as_ref()
             .ok_or(file_sharing::Error::Unavailable)
+    }
+
+    // Run one request at a host through the offering of `version`. A version 2 manifest request that the host answers with
+    // share_unavailable is a probe for the share's version, not a host failure, so it is not recorded as one.
+    fn call(
+        &mut self,
+        host: usize,
+        version: u32,
+        query: &Query,
+        manifest: Option<&Manifest>,
+        bound: u64,
+    ) -> Result<(Response, u64), file_sharing::Error> {
+        let probe = version == TREE_VERSION && manifest.is_none();
+        let contact = self.contacts[host];
+        let (handler, request, start) = (self.handler, self.request, self.start);
+        let remote = self.remote(host, version)?;
+        handler
+            .files_call(&contact, remote, query, manifest, bound, start)
+            .map_err(|error| {
+                let unknown = error.code == Code::UnknownOutcome;
+                let unavailable = error.message == SHARE_UNAVAILABLE;
+                if !(probe && unavailable) {
+                    handler.target_failure(request, "host", &contact, error);
+                }
+                match (unknown, unavailable) {
+                    (true, _) => file_sharing::Error::Unknown,
+                    (_, true) => file_sharing::Error::ShareUnavailable,
+                    _ => file_sharing::Error::NotAvailable,
+                }
+            })
     }
 }
 
@@ -397,9 +474,15 @@ impl Hosts for NodeHosts<'_> {
     fn id(&self, host: usize) -> IdentityId {
         self.contacts[host].expected_id
     }
+    // Terms of the version 2 offering when the host has one, else version 1; the two share every price and bound.
     fn terms(&mut self, host: usize) -> Result<Terms, file_sharing::Error> {
-        self.remote(host).map(|r| *r.terms())
+        if let Ok(remote) = self.remote(host, TREE_VERSION) {
+            return Ok(*remote.terms());
+        }
+        self.remote(host, VERSION).map(|r| *r.terms())
     }
+    // A download goes to the offering of its manifest's version. A manifest request, made before the version is known,
+    // asks version 2 first and version 1 after an uncharged share_unavailable or without a version 2 offering.
     fn fetch(
         &mut self,
         host: usize,
@@ -407,21 +490,21 @@ impl Hosts for NodeHosts<'_> {
         manifest: Option<&Manifest>,
         bound: u64,
     ) -> Result<(Response, u64), file_sharing::Error> {
-        let contact = self.contacts[host];
-        let (handler, request, start) = (self.handler, self.request, self.start);
-        let remote = self.remote(host)?;
-        handler
-            .files_call(&contact, remote, query, manifest, bound, start)
-            .map_err(|error| {
-                let unknown = error.code == Code::UnknownOutcome;
-                let unavailable = error.message == SHARE_UNAVAILABLE;
-                handler.target_failure(request, "host", &contact, error);
-                match (unknown, unavailable) {
-                    (true, _) => file_sharing::Error::Unknown,
-                    (_, true) => file_sharing::Error::ShareUnavailable,
-                    _ => file_sharing::Error::NotAvailable,
-                }
-            })
+        if let Some(manifest) = manifest {
+            return self.call(
+                host,
+                u32::from(manifest.version()),
+                query,
+                Some(manifest),
+                bound,
+            );
+        }
+        match self.call(host, TREE_VERSION, query, None, bound) {
+            Err(file_sharing::Error::ShareUnavailable | file_sharing::Error::Unavailable) => {
+                self.call(host, VERSION, query, None, bound)
+            }
+            other => other,
+        }
     }
 }
 

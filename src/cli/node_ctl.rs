@@ -158,13 +158,17 @@ const ACTIONS: &[(&str, &[&str], &[&str])] = &[
         &["--identity", "--share", "--subject", "--via", "--queries"],
     ),
     ("files", &[], &[]),
-    ("files-share", &["--path"], &["--copy"]),
+    (
+        "files-share",
+        &["--path"],
+        &["--copy", "--manifest-version"],
+    ),
     ("files-withdraw", &["--share"], &["--via", "--max-spend"]),
     ("files-publish", &["--share", "--via", "--max-spend"], &[]),
     (
         "files-catalog",
         &["--via", "--max-spend"],
-        &["--after", "--limit"],
+        &["--after", "--limit", "--version"],
     ),
     ("files-manifest", &["--share", "--via", "--max-spend"], &[]),
     (
@@ -296,6 +300,8 @@ pub(super) fn parse(words: &[String]) -> Result<Ctl, String> {
                 | "--limit"
                 | "--queries"
                 | "--max-per-host"
+                | "--manifest-version"
+                | "--version"
         );
         if numeric && value.parse::<u64>().is_err() {
             return Err(format!("{name} must be an unsigned integer"));
@@ -402,6 +408,8 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         ("--limit", "limit"),
         ("--queries", "queries"),
         ("--max-per-host", "maximumPerHost"),
+        ("--manifest-version", "manifestVersion"),
+        ("--version", "version"),
     ] {
         if let Some(v) = number(flag) {
             set(key, json!(v));
@@ -795,6 +803,8 @@ mod tests {
             "--node-root r files",
             "--node-root r files-share --path d",
             "--node-root r files-share --path d --copy",
+            "--node-root r files-share --path d --manifest-version 1",
+            "--node-root r files-catalog --via s --max-spend 2 --version 1",
             "--node-root r files-withdraw --share h",
             "--node-root r files-withdraw --share h --via s --max-spend 2",
             "--node-root r files-publish --share h --via s --max-spend 2",
@@ -815,6 +825,7 @@ mod tests {
             "--node-root r discovery-identities --via s --max-spend 2 --subject p",
             "--node-root r files-share",
             "--node-root r files-share --path d --copy yes",
+            "--node-root r files-share --path d --manifest-version two",
             "--node-root r files-withdraw --share h --via s",
             "--node-root r files-download --share h --max-spend 9",
             "--node-root r files-download --share h --via s",

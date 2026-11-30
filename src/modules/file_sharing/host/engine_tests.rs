@@ -191,3 +191,97 @@ fn catalogs_page_signed_records() {
     assert_eq!(decoded(page(None, 10)).0, ids[1..].to_vec());
     assert_eq!(engine.record(ids[0]), Err(Error::ShareUnavailable));
 }
+
+/// An engine at time 1000 hosting each given tree as a version 2 share, with its version 1 and version 2 terms.
+pub(crate) fn engine_v2(
+    dir: &Scratch,
+    sources: &[&Scratch],
+) -> (
+    Engine,
+    Vec<ShareId>,
+    crate::modules::file_sharing::terms::Terms,
+) {
+    use crate::modules::file_sharing::{manifest::codec::TREE_VERSION, terms::Terms};
+    let store = Store::open(
+        &dir.0.join("shares"),
+        crate::modules::file_sharing::host::store::tests::limits(),
+    )
+    .unwrap();
+    let ids = sources
+        .iter()
+        .map(|source| {
+            let built = build::build_version(
+                &source.0,
+                PieceSize::new(16_384).unwrap(),
+                LIMITS,
+                TREE_VERSION,
+            )
+            .unwrap();
+            store
+                .import(&built.manifest, |i| {
+                    built.tree.open(&built.manifest.files()[i].path)
+                })
+                .unwrap()
+        })
+        .collect();
+    let catalog = Catalog::open(&dir.0.join("records"), 100, &terms()).unwrap();
+    let engine = Engine::new(
+        terms(),
+        store,
+        catalog,
+        Arc::new(signer(2)),
+        Arc::new(FixedClock::at(1000)),
+    );
+    let v2 = Terms {
+        version: crate::modules::file_sharing::terms::TREE_VERSION,
+        ..terms()
+    };
+    (engine, ids, v2)
+}
+
+// FS-17, FS-18: a version 2 share is served only through version 2 terms, where its downloads carry a proof that checks
+// against the manifest; through version 1 terms it is share_unavailable, and catalogs list only their own version's shares.
+#[test]
+fn versions_are_served_apart() {
+    let (dir, src) = (
+        Scratch::new("engine-v2"),
+        source("engine-v2-src", &[7u8; 40_000]),
+    );
+    let (engine, ids, v2) = engine_v2(&dir, &[&src]);
+    let download = Request::Download {
+        share_id: ids[0],
+        range: Range {
+            file_index: 0,
+            first_piece: 1,
+            piece_count: 1,
+        },
+    };
+    assert_eq!(engine.quote(&download), Err(Error::ShareUnavailable));
+    assert_eq!(engine.answer(&download), Err(Error::ShareUnavailable));
+    let response = engine.answer_for(&v2, &download).unwrap();
+    let manifest = engine.store().manifest(ids[0]).unwrap();
+    assert_eq!(
+        crate::modules::file_sharing::check::download(&download, &response, &manifest, &v2),
+        crate::modules::services::handler::Check::Pass
+    );
+    let Response::Download { proof, .. } = &response else {
+        panic!("not a download");
+    };
+    assert!(proof.as_ref().is_some_and(|p| !p.is_empty()));
+    let catalog = |terms| {
+        let Response::Catalog { records, .. } = engine
+            .answer_for(
+                terms,
+                &Request::Catalog {
+                    after: None,
+                    limit: 8,
+                },
+            )
+            .unwrap()
+        else {
+            panic!("not a catalog");
+        };
+        records.len()
+    };
+    assert_eq!((catalog(&v2), catalog(&terms())), (1, 0));
+}

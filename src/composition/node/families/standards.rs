@@ -105,6 +105,32 @@ impl Catalogues {
         ])
     }
 
+    /// The standard definitions of every offering of `section` published by `issuer`, in the order of
+    /// `Section::offering_values`.
+    /// # Errors
+    /// As [`Catalogues::definition`].
+    pub fn definitions(
+        &self,
+        section: &Section,
+        issuer: IdentityId,
+    ) -> Result<Vec<Definition>, String> {
+        tracing::trace!("Building every standard definition of a configured family");
+        let refused = || {
+            format!(
+                "the {} terms are not a valid standard definition",
+                section.family.section()
+            )
+        };
+        let offerings = section.offerings(issuer).map_err(|_| refused())?;
+        offerings
+            .iter()
+            .map(|offering| match section.family {
+                Family::Files => self.files.definition(offering).map_err(|_| refused()),
+                _ => self.definition(section, issuer),
+            })
+            .collect()
+    }
+
     /// The standard definition of `section`'s offering published by `issuer`.
     /// # Errors
     /// A message naming the family when the Board or the family's catalogue refuses the offering.

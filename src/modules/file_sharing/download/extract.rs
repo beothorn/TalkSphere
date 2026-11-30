@@ -45,6 +45,10 @@ pub fn hazardous(name: &str) -> bool {
 }
 
 /// Extract a complete share into the existing directory `destination`, returning the written file indexes.
+///
+/// A file whose verified bytes are kept on the same file system as the destination is moved into place rather than
+/// copied, so a 43 GB file needs no second 43 GB; otherwise it is copied and verified again. A share with a moved file
+/// is removed from the store once every file is in place, since its pieces now live in the destination.
 /// # Errors
 /// `Invalid` for a destination that is not a directory or a hazardous name (before anything is written), `NotAvailable` for
 /// missing pieces, `Conflict` when a name already exists or collides, and `Storage` for a link, mount or write failure.
@@ -73,26 +77,37 @@ pub fn extract(store: &Pieces, share: ShareId, destination: &Path) -> Result<Vec
         .map(File::from)
         .map_err(|_| stop(Error::Invalid, &[]))?;
     let mut written = Vec::new();
+    let mut moved = false;
     for (index, file) in manifest.files().iter().enumerate() {
         let index = index as u32;
-        write_file(store, share, index, &root, &file.path).map_err(|e| stop(e, &written))?;
+        moved |=
+            write_file(store, share, index, &root, &file.path).map_err(|e| stop(e, &written))?;
         written.push(index);
+    }
+    if moved && store.remove(share).is_err() {
+        tracing::warn!(
+            "An extracted share could not be removed from the download store; it shows missing pieces"
+        );
     }
     Ok(written)
 }
 
-// Write one verified file beneath the held destination.
+// Write one verified file beneath the held destination, by moving the store's verified copy when the file systems allow it
+// (returning true) or by copying it.
 fn write_file(
     store: &Pieces,
     share: ShareId,
     index: u32,
     root: &File,
     path: &FilePath,
-) -> Result<(), Error> {
+) -> Result<bool, Error> {
     let (name, parents) = path.components().split_last().ok_or(Error::Invalid)?;
     let mut directory = root.try_clone().map_err(|_| Error::Storage)?;
     for parent in parents {
         directory = enter(&directory, parent)?;
+    }
+    if let Some(moved) = move_file(store, share, index, &directory, name)? {
+        return Ok(moved);
     }
     // A random-looking temporary name derived from the share and file; created exclusively, never reused.
     let temporary = format!(".talksphere-{}-{index}.part", hex(&share.0[..8]));
@@ -124,7 +139,29 @@ fn write_file(
     if result.is_err() {
         let _ = fs::unlinkat(&directory, temporary.as_str(), AtFlags::empty());
     }
-    result
+    result.map(|()| false)
+}
+
+// Move the store's copy of a file into place after verifying it completely, without replacing anything. `None` when it
+// cannot be moved (another file system, or an empty file with no stored bytes) and must be copied instead.
+fn move_file(
+    store: &Pieces,
+    share: ShareId,
+    index: u32,
+    directory: &File,
+    name: &str,
+) -> Result<Option<bool>, Error> {
+    let part = store.part_path(share, index);
+    if !part.exists() {
+        return Ok(None);
+    }
+    store.assemble(share, index, |_| Ok(()))?;
+    match fs::renameat_with(CWD, &part, directory, name, RenameFlags::NOREPLACE) {
+        Ok(()) => Ok(Some(true)),
+        Err(rustix::io::Errno::XDEV) => Ok(None),
+        Err(rustix::io::Errno::EXIST) => Err(Error::Conflict),
+        Err(_) => Err(Error::Storage),
+    }
 }
 
 // Write the verified pieces and sync them.

@@ -196,21 +196,22 @@ pub fn download(
                         // The requester contract already checked this answer before accepting it; storing verifies every
                         // piece again, so one pass over the data decides both. Matching pieces of a failed answer are kept.
                         let passed = match &response {
-                            Response::Download { data, .. } => match store
-                                .record(share, &range, data)
-                            {
-                                Ok(count) => {
-                                    stored += count;
-                                    true
-                                }
-                                Err(_) => {
-                                    stored +=
-                                        (range.first_piece..range.first_piece + range.piece_count)
+                            Response::Download { data, proof, .. } => {
+                                match store.record(share, &range, data, proof.as_deref()) {
+                                    Ok(count) => {
+                                        stored += count;
+                                        true
+                                    }
+                                    Err(_) => {
+                                        stored += (range.first_piece
+                                            ..range.first_piece + range.piece_count)
                                             .filter(|p| store.has(share, range.file_index, *p))
-                                            .count() as u32;
-                                    false
+                                            .count()
+                                            as u32;
+                                        false
+                                    }
                                 }
-                            },
+                            }
                             _ => false,
                         };
                         if !passed {
@@ -289,7 +290,7 @@ fn fetch_manifest(
         };
         // The exact price is known only from the quote, so the bound is the price of the longest manifest accepted.
         let bound = ceiling.min(run.remaining(host));
-        if bound < terms.manifest_price(super::super::terms::MINIMUM_MANIFEST_BYTES)? {
+        if bound < terms.manifest_price(terms.minimum_manifest_bytes())? {
             run.dropped[host] = Some(Dropped::Bound);
             continue;
         }

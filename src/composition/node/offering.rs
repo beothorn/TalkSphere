@@ -105,12 +105,17 @@ pub fn prepare(
     };
     let mut family_definitions = Vec::new();
     for section in families.iter() {
-        let definition = catalogues.definition(section, local)?;
-        provided_services.push(section.offering_value(local));
-        family_definitions.push((
-            section.family.offering_id().to_string(),
-            definition.document.bytes().to_vec(),
-        ));
+        for (value, definition) in section
+            .offering_values(local)
+            .into_iter()
+            .zip(catalogues.definitions(section, local)?)
+        {
+            family_definitions.push((
+                value["id"].as_str().unwrap_or_default().to_string(),
+                definition.document.bytes().to_vec(),
+            ));
+            provided_services.push(value);
+        }
     }
     let mut document = json!({
         "version": 1,
@@ -287,7 +292,8 @@ mod tests {
                 "page",
                 "open-social-feed",
                 "discovery-standard",
-                "public-files"
+                "public-files",
+                "public-files-v2"
             ]
         );
         for offering in board["providedServices"].as_array().unwrap() {
@@ -305,7 +311,8 @@ mod tests {
                 "page",
                 "open-social-feed",
                 "discovery-standard",
-                "public-files"
+                "public-files",
+                "public-files-v2"
             ]
         );
         assert!(

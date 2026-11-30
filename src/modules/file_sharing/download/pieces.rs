@@ -13,6 +13,7 @@ use crate::modules::{
     cryptography::primitives::hash::{self, Sha256State},
     discovery::codec::ShareId,
     file_sharing::{
+        check,
         error::Error,
         manifest::{FileRecord, Limits as ManifestLimits, Manifest},
         profile,
@@ -113,7 +114,7 @@ impl Pieces {
                 .files()
                 .iter()
                 .enumerate()
-                .map(|(index, record)| load_present(&path, index, record))
+                .map(|(index, record)| load_present(&path, index, record, manifest.piece_size()))
                 .collect::<Result<_, _>>()?;
             shares.insert(
                 id,
@@ -163,7 +164,7 @@ impl Pieces {
         let present = manifest
             .files()
             .iter()
-            .map(|f| Bits::new(piece_count(f)))
+            .map(|f| Bits::new(piece_count(f, manifest.piece_size())))
             .collect();
         shares.insert(
             id,
@@ -194,16 +195,47 @@ impl Pieces {
     }
 
     /// Store every piece of `data` for `range` whose hash matches the manifest, returning how many were newly stored.
+    ///
+    /// A version 2 manifest lists no piece hashes, so its range is stored only when `proof` (the download's range proof)
+    /// proves every piece against the file's piece root; each piece's proven hash is recorded so it can be checked again
+    /// when read. A version 1 range must come without a proof.
     /// # Errors
-    /// `NotAvailable` for an unknown share; `Invalid` when the data is not the range's length or any piece does not match
-    /// (the matching pieces are still stored); `Storage` on a failed write.
-    pub fn record(&self, share: ShareId, range: &Range, data: &[u8]) -> Result<u32, Error> {
+    /// `NotAvailable` for an unknown share; `Invalid` when the data is not the range's length, a version 1 piece does not
+    /// match (the matching pieces are still stored) or a version 2 proof is missing or fails (nothing is stored); `Storage`
+    /// on a failed write.
+    pub fn record(
+        &self,
+        share: ShareId,
+        range: &Range,
+        data: &[u8],
+        proof: Option<&[u8]>,
+    ) -> Result<u32, Error> {
         tracing::trace!("Recording downloaded pieces");
         let manifest = self.manifest(share).ok_or(Error::NotAvailable)?;
         let file = manifest
             .files()
             .get(range.file_index as usize)
             .ok_or(Error::Invalid)?;
+        if file.root.is_some() {
+            let proof = proof.ok_or(Error::Invalid)?;
+            if !check::pieces_proven(&manifest, range, data, proof) {
+                return Err(Error::Invalid);
+            }
+            let (hashes, _, _) =
+                check::piece_hashes(&manifest, range, data).ok_or(Error::Invalid)?;
+            let mut verified = Vec::with_capacity(hashes.len());
+            let mut offset = 0usize;
+            for (i, digest) in hashes.into_iter().enumerate() {
+                let index = range.first_piece + i as u32;
+                let (_, length) = manifest.piece_size().bounds(file.size, index)?;
+                verified.push((index, offset, digest));
+                offset += length as usize;
+            }
+            return self.write_verified(share, &manifest, range.file_index, data, &verified);
+        }
+        if proof.is_some() {
+            return Err(Error::Invalid);
+        }
         let mut verified = Vec::new();
         let mut mismatch = false;
         let mut offset = 0usize;
@@ -311,7 +343,7 @@ impl Pieces {
             .get(file as usize)
             .ok_or(Error::NotAvailable)?;
         let mut whole = Sha256State::new(usize::try_from(record.size).map_err(|_| Error::Limit)?);
-        let count = piece_count(record);
+        let count = piece_count(record, manifest.piece_size());
         if count > 0 {
             let directory = self.share_dir(share);
             let part = File::open(part_path(&directory, file)).map_err(|_| Error::NotAvailable)?;
@@ -484,9 +516,12 @@ impl Bits {
     }
 }
 
-// The number of pieces of a file record.
-fn piece_count(record: &FileRecord) -> u32 {
-    record.pieces.len() as u32
+// The number of pieces of a file record: listed in version 1, from the size in version 2.
+fn piece_count(
+    record: &FileRecord,
+    piece: crate::modules::file_sharing::manifest::PieceSize,
+) -> u32 {
+    record.piece_count(piece).unwrap_or(0)
 }
 
 // The manifest's own hash of a piece, when the manifest lists piece hashes.
@@ -495,8 +530,13 @@ fn listed_hash(record: &FileRecord, piece: u32) -> Option<[u8; 32]> {
 }
 
 // Which pieces of one file have a recorded hash; the bytes are verified when read.
-fn load_present(directory: &Path, file: usize, record: &FileRecord) -> Result<Bits, Error> {
-    let count = piece_count(record);
+fn load_present(
+    directory: &Path,
+    file: usize,
+    record: &FileRecord,
+    piece: crate::modules::file_sharing::manifest::PieceSize,
+) -> Result<Bits, Error> {
+    let count = piece_count(record, piece);
     let mut bits = Bits::new(count);
     let Ok(hashes) = std::fs::read(hashes_path(directory, file as u32)) else {
         return Ok(bits);

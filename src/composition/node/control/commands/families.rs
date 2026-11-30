@@ -66,14 +66,28 @@ impl Handler {
         Ok(list)
     }
 
-    /// The selection of `family`'s offering at the contact, fetching the Board and that definition into a fresh cache when
-    /// the session has none or the cached terms went stale.
+    /// Select a family's offering at a peer, reading its Board and definition on first use.
     /// # Errors
-    /// `Unavailable` when the peer cannot be reached, `Refused` when it does not publish the family.
+    /// The peer is unreachable, does not offer the family or its offering is not current.
     pub(super) fn family_selection(
         &self,
         contact: &Contact,
         family: Family,
+        start: Instant,
+    ) -> Result<(Selection, Arc<PeerCache>), ControlError> {
+        self.offering_selection(contact, family, family.offering_id(), 1, start)
+    }
+
+    /// Select one offering of a family at a peer by its Board identifier and service version, such as File Sharing's
+    /// version 2 offering beside version 1.
+    /// # Errors
+    /// As [`Handler::family_selection`].
+    pub(super) fn offering_selection(
+        &self,
+        contact: &Contact,
+        family: Family,
+        offering: &str,
+        version: u32,
         start: Instant,
     ) -> Result<(Selection, Arc<PeerCache>), ControlError> {
         tracing::trace!("Selecting a family offering at a peer");
@@ -83,7 +97,7 @@ impl Handler {
             .connect(peer, contact.endpoint, self.remaining(start)?)
             .map_err(|m| ControlError::new(Code::Unavailable, m))?;
         if let Some(cache) = session.cache.clone()
-            && let Ok(selection) = cache.selection(peer, family.offering_id(), service(family), 1)
+            && let Ok(selection) = cache.selection(peer, offering, service(family), version)
         {
             return Ok((selection, cache));
         }
@@ -91,17 +105,17 @@ impl Handler {
         self.exchange(contact, peer, Plan::Board(cache.clone()), start, false)?;
         let definition = Plan::Definition {
             cache: cache.clone(),
-            offering: family.offering_id().into(),
+            offering: offering.into(),
         };
         self.exchange(contact, peer, definition, start, false)
             .map_err(|_| {
                 ControlError::new(
                     Code::Refused,
-                    format!("the peer does not offer {}", family.section()),
+                    format!("the peer does not offer {} ({offering})", family.section()),
                 )
             })?;
         let selection = cache
-            .selection(peer, family.offering_id(), service(family), 1)
+            .selection(peer, offering, service(family), version)
             .map_err(|_| ControlError::new(Code::Refused, "the peer offering is not current"))?;
         self.link.retain_cache(peer, cache.clone());
         Ok((selection, cache))

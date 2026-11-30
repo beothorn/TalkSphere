@@ -23,7 +23,7 @@ fn complete(dir: &Scratch, files: &[(&[&str], &[u8])]) -> (Pieces, ShareId) {
                 first_piece: 0,
                 piece_count: count,
             };
-            store.record(manifest.id(), &range, content).unwrap();
+            store.record(manifest.id(), &range, content, None).unwrap();
         }
     }
     (store, manifest.id())
@@ -45,10 +45,11 @@ fn trees_are_written_exactly_without_overwrite() {
     assert_eq!(std::fs::read(out.0.join("a/b/c.txt")).unwrap(), b"deep");
     assert_eq!(std::fs::read(out.0.join("empty")).unwrap(), b"");
     std::fs::write(out.0.join("a/b/c.txt"), b"mine").unwrap();
+    // The verified files were moved into place, so the share left the store and cannot be extracted again.
     assert_eq!(
         extract(&store, id, &out.0),
         Err(Stopped {
-            error: Error::Conflict,
+            error: Error::NotAvailable,
             written: vec![]
         })
     );

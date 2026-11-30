@@ -9,14 +9,8 @@ use crate::modules::{
     board::{definition::Definition, offering::Offering},
     discovery::codec::ShareId,
     file_sharing::{
-        check,
-        error::Error as FileError,
-        manifest::Manifest,
-        profile,
-        request::Request,
-        response::Response,
-        standard::Catalogue,
-        terms::{MINIMUM_MANIFEST_BYTES, Terms},
+        check, error::Error as FileError, manifest::Manifest, profile, request::Request,
+        response::Response, standard::Catalogue, terms::Terms,
     },
     services::{
         Error,
@@ -105,7 +99,7 @@ impl Client {
                 ..
             } => {
                 let length = one("manifestBytes")?;
-                if length < MINIMUM_MANIFEST_BYTES
+                if length < terms.minimum_manifest_bytes()
                     || length > (*maximum_manifest_bytes).min(terms.maximum_manifest_bytes)
                 {
                     return Err(Error::Invalid);

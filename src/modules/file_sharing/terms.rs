@@ -13,18 +13,24 @@ use serde_json::Value;
 
 /// Service identifier of version one.
 pub const SERVICE: &str = "cr2se.public-file-sharing";
-/// The only supported service version.
+/// The service version that lists piece hashes in its manifests.
 pub const VERSION: u32 = 1;
+/// The service version whose manifests carry piece roots and whose downloads carry range proofs (CR2SE section 23).
+pub const TREE_VERSION: u32 = 2;
 /// The only supported pricing model.
 pub const PRICING_MODEL: &str = "cr2se.public-file-sharing.v1";
-/// The smallest possible manifest, in bytes.
+/// The smallest possible version 1 manifest, in bytes.
 pub const MINIMUM_MANIFEST_BYTES: u64 = 70;
+/// The smallest possible version 2 manifest, in bytes.
+pub const MINIMUM_TREE_MANIFEST_BYTES: u64 = 102;
 /// The smallest download bound an offering may advertise, in bytes.
 pub const MINIMUM_DOWNLOAD_BOUND: u64 = 16_384;
 
-/// Validated File Sharing version-one terms.
+/// Validated File Sharing terms of version 1 or 2.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Terms {
+    /// Service version: [`VERSION`] or [`TREE_VERSION`]. Its manifests have the same format version.
+    pub version: u32,
     /// Floor of every manifest and download price.
     pub minimum_price: u64,
     /// Rate per returned manifest byte.
@@ -57,7 +63,7 @@ impl Terms {
         tracing::trace!("Validating a File Sharing offering and its maximum prices");
         let v = &offering.source;
         if offering.service != SERVICE
-            || offering.version != VERSION
+            || !matches!(offering.version, VERSION | TREE_VERSION)
             || v["pricing"]["model"] != PRICING_MODEL
         {
             return Err(Error::Unsupported);
@@ -72,6 +78,7 @@ impl Terms {
         }
         let (p, i) = (&v["pricing"], &v["info"]);
         let terms = Self {
+            version: offering.version,
             minimum_price: positive(p, "minimumPrice")?,
             manifest_byte: rate(p, "manifestByteFactor")?,
             download_byte: rate(p, "downloadByteFactor")?,
@@ -89,7 +96,7 @@ impl Terms {
                 .and_then(integer)
                 .ok_or(Error::Invalid)?,
         };
-        if terms.maximum_manifest_bytes < MINIMUM_MANIFEST_BYTES
+        if terms.maximum_manifest_bytes < terms.minimum_manifest_bytes()
             || terms.maximum_download_bytes < MINIMUM_DOWNLOAD_BOUND
         {
             return Err(Error::Invalid);
@@ -97,6 +104,15 @@ impl Terms {
         terms.manifest_price(terms.maximum_manifest_bytes)?;
         terms.download_price(terms.maximum_download_bytes)?;
         Ok(terms)
+    }
+
+    /// The smallest manifest of this version: 70 bytes in version 1, 102 in version 2.
+    pub fn minimum_manifest_bytes(&self) -> u64 {
+        if self.version == TREE_VERSION {
+            MINIMUM_TREE_MANIFEST_BYTES
+        } else {
+            MINIMUM_MANIFEST_BYTES
+        }
     }
 
     /// Price of returning a manifest of `bytes` bytes.

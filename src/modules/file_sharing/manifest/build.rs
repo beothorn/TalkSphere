@@ -118,7 +118,12 @@ pub fn build(source: &Path, piece: PieceSize, limits: Limits) -> Result<Built, E
 /// [`super::codec::TREE_VERSION`] records one piece root per file and returns the piece hashes beside it.
 /// # Errors
 /// As for [`build`], and `Invalid` for an unknown version.
-pub fn build_version(source: &Path, piece: PieceSize, limits: Limits, version: u8) -> Result<Built, Error> {
+pub fn build_version(
+    source: &Path,
+    piece: PieceSize,
+    limits: Limits,
+    version: u8,
+) -> Result<Built, Error> {
     tracing::trace!("Building a share manifest from local files");
     let tree_version = match version {
         super::codec::FORMAT_VERSION => false,
@@ -192,7 +197,11 @@ impl Budget {
             .pieces
             .checked_add(u64::from(count))
             .ok_or(Error::Limit)?;
-        let listed = if self.tree_version { 0 } else { self.pieces.saturating_mul(32) };
+        let listed = if self.tree_version {
+            0
+        } else {
+            self.pieces.saturating_mul(32)
+        };
         if self.files > self.limits.files || listed > self.limits.bytes {
             return Err(Error::Limit);
         }

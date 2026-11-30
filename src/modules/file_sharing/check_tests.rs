@@ -103,6 +103,7 @@ fn violated_retrievals_fail() {
         unreachable!()
     };
     let with = |data: Vec<u8>, range: Range, price: u64, share_id: ShareId| Response::Download {
+        proof: None,
         share_id,
         range,
         data,

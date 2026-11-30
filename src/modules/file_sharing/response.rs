@@ -31,6 +31,8 @@ pub enum Response {
         range: Range,
         /// The pieces concatenated in order.
         data: Vec<u8>,
+        /// The range proof of a version 2 download (concatenated tree hashes); `None` in version 1.
+        proof: Option<Vec<u8>>,
         /// Price.
         price: u64,
     },
@@ -72,6 +74,7 @@ impl Response {
                 share_id,
                 range,
                 data,
+                proof,
                 ..
             } => {
                 out.text("operation", "download");
@@ -80,6 +83,9 @@ impl Response {
                 out.u32("firstPiece", range.first_piece);
                 out.u32("pieceCount", range.piece_count);
                 out.bytes("data", data);
+                if let Some(proof) = proof {
+                    out.bytes("proof", proof);
+                }
             }
             Self::Catalog {
                 catalog_at,
@@ -118,6 +124,10 @@ impl Response {
                     piece_count: f.u32("pieceCount")?,
                 },
                 data: f.bytes("data")?.to_vec(),
+                proof: f
+                    .has("proof")
+                    .then(|| f.bytes("proof").map(<[u8]>::to_vec))
+                    .transpose()?,
                 price,
             },
             "catalog" => Self::Catalog {
@@ -157,6 +167,7 @@ mod tests {
                     piece_count: 1,
                 },
                 data: vec![9],
+                proof: None,
                 price: 1,
             },
             Response::Catalog {

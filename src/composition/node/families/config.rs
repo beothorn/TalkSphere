@@ -25,6 +25,8 @@ const DEFAULT_TOTAL_RETENTION_SECONDS: u64 = 604_800;
 /// Largest sum of record bytes one Discovery index invocation may carry in the finite profile, so the batch fits the
 /// profile's 65536-byte value budget with its other fields.
 pub const PROFILE_MAXIMUM_INDEX_BYTES: u64 = 32_768;
+/// The Board offering identifier of File Sharing version 2, published beside `public-files` (version 1).
+pub const FILES_TREE_OFFERING_ID: &str = "public-files-v2";
 
 /// One optional family a node may provide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -65,6 +67,11 @@ impl Family {
             Self::Discovery => "discovery",
             Self::Files => "files",
         }
+    }
+
+    /// The Board offering identifier of the family's version 2 offering, for families that have one.
+    pub fn tree_offering_id(self) -> Option<&'static str> {
+        (self == Self::Files).then_some(FILES_TREE_OFFERING_ID)
     }
 
     /// The Board offering identifier this node publishes for the family.
@@ -371,6 +378,45 @@ impl Section {
             }
         };
         accepted.then_some(()).ok_or_else(refused)
+    }
+
+    /// Every offering value this section publishes for `issuer`: the family's offering and, for File Sharing, its version
+    /// 2 offering with the same terms (CR2SE section 23.1: each version is its own offering).
+    pub fn offering_values(&self, issuer: IdentityId) -> Vec<Value> {
+        tracing::trace!("Assembling every offering value of a family section");
+        let mut values = vec![self.offering_value(issuer)];
+        if self.family == Family::Files {
+            let mut tree = self.offering_value(issuer);
+            let pinned: Value = serde_json::from_str(include_str!(
+                "../../../modules/file_sharing/fixtures/offering-v2.json"
+            ))
+            .unwrap_or(Value::Null);
+            tree["id"] = FILES_TREE_OFFERING_ID.into();
+            tree["serviceVersion"] = 2.into();
+            tree["description"] = pinned["description"].clone();
+            values.push(tree);
+        }
+        values
+    }
+
+    /// Every offering of this section parsed through the Board, in the order of [`Section::offering_values`].
+    /// # Errors
+    /// `Value` when the Board refuses one.
+    pub fn offerings(&self, issuer: IdentityId) -> Result<Vec<Offering>, SectionError> {
+        tracing::trace!("Parsing every offering of a family section");
+        let refused = || SectionError::Value(self.family.section().into());
+        let values = self.offering_values(issuer);
+        let ids: Vec<String> = values
+            .iter()
+            .filter_map(|v| v["id"].as_str().map(str::to_string))
+            .collect();
+        let document = json!({"version": 1, "providedServices": values, "wantedServices": []});
+        let mut parsed = Board::parse(document.to_string().as_bytes(), Default::default())
+            .map_err(|_| refused())?
+            .offerings;
+        ids.iter()
+            .map(|id| parsed.remove(id).ok_or_else(refused))
+            .collect()
     }
 
     /// The complete offering value published for `issuer`: the pinned identifier, service, version, description and

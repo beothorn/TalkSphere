@@ -7,7 +7,9 @@
 use super::participant::{Participant, Status as ParticipantStatus};
 use crate::modules::{
     board::offering::{Direction, Offering},
-    file_sharing::{error::Error as FileError, host::Engine, request::Request, response::Response},
+    file_sharing::{
+        error::Error as FileError, host::Engine, request::Request, response::Response, terms::Terms,
+    },
     services::{
         self, Error,
         checks::Invocation as CheckInvocation,
@@ -27,6 +29,9 @@ const DIGEST_CACHE: usize = 32;
 /// The installed provider adapter. The participant must have recovered before construction.
 pub struct ServiceProvider {
     engine: Arc<Engine>,
+    /// The terms of the offering this adapter serves; its version decides which shares it serves and whether downloads
+    /// carry proofs.
+    terms: Terms,
     participant: Arc<Participant>,
     budget: Budget,
     maximum_bytes: usize,
@@ -52,12 +57,20 @@ impl ServiceProvider {
             return Err(Error::Unavailable);
         }
         Ok(Self {
+            terms: *engine.terms(),
             engine,
             participant,
             budget,
             maximum_bytes,
             digests: Mutex::new(VecDeque::new()),
         })
+    }
+
+    /// Serve the offering whose validated terms are `terms` instead of the engine's own, for example version 2 beside a
+    /// version 1 offering sharing the same store.
+    pub fn with_terms(mut self, terms: Terms) -> Self {
+        self.terms = terms;
+        self
     }
 
     // The settlement effect of a result, computed once per operation: a 4 MiB result would otherwise be hashed again at every
@@ -154,7 +167,7 @@ impl services::handler::Provider for ServiceProvider {
         }
         let input_bytes = u64::try_from(input.byte_len(self.budget)?).map_err(|_| Error::Limit)?;
         let request = Request::parse(input).map_err(map)?;
-        let quote = self.engine.quote(&request).map_err(map)?;
+        let quote = self.engine.quote_for(&self.terms, &request).map_err(map)?;
         let factors = quote
             .factor
             .map(|(name, n)| vec![(name.to_string(), Value::Uint64(n))])
@@ -174,7 +187,7 @@ impl services::handler::Provider for ServiceProvider {
             return self.completion_of(invocation.key, prior);
         }
         let request = Request::parse(input).map_err(map)?;
-        let response = self.engine.answer(&request).map_err(map)?;
+        let response = self.engine.answer_for(&self.terms, &request).map_err(map)?;
         // A share that changed between acceptance and execution is a failure, never a different charge.
         if response.price() > invocation.maximum {
             return Err(Error::Conflict);

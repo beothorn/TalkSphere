@@ -157,7 +157,7 @@ impl Request {
             Self::Manifest {
                 maximum_manifest_bytes,
                 ..
-            } => (super::terms::MINIMUM_MANIFEST_BYTES..=terms.maximum_manifest_bytes)
+            } => (terms.minimum_manifest_bytes()..=terms.maximum_manifest_bytes)
                 .contains(maximum_manifest_bytes),
             Self::Download { range, .. } => range.piece_count > 0,
             Self::Catalog { limit, .. } => (1..=terms.maximum_catalog_results).contains(limit),
@@ -180,7 +180,7 @@ impl Range {
             .ok()
             .and_then(|i| manifest.files().get(i))
             .ok_or(Error::Invalid)?;
-        let count = u32::try_from(file.pieces.len()).map_err(|_| Error::Invalid)?;
+        let count = file.piece_count(manifest.piece_size())?;
         let remaining = count.checked_sub(self.first_piece).ok_or(Error::Invalid)?;
         if self.piece_count == 0 || remaining == 0 || self.piece_count > remaining {
             return Err(Error::Invalid);

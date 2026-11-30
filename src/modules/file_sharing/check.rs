@@ -5,7 +5,7 @@
 //! original request or an unavailable validated manifest is `Inconclusive`. A pass proves only that bytes match the share
 //! identifier or manifest, never authorship, safety or continued availability, and a check changes no accounting or trust.
 use super::{
-    manifest::{Limits, Manifest},
+    manifest::{Limits, Manifest, codec::TREE_VERSION},
     request::{Range, Request},
     response::Response,
     terms::Terms,
@@ -85,20 +85,55 @@ pub fn download(
         share_id: echoed,
         range: returned,
         data,
+        proof,
         price,
     } = response
     else {
         return Check::Fail;
     };
+    let pieces = match (manifest.version(), proof) {
+        (TREE_VERSION, Some(proof)) => pieces_proven(manifest, range, data, proof),
+        (TREE_VERSION, None) | (_, Some(_)) => false,
+        _ => pieces_match(manifest, range, data),
+    };
     if echoed != share_id
         || returned != range
         || data.len() as u64 != expected
         || terms.download_price(expected) != Ok(*price)
-        || !pieces_match(manifest, range, data)
+        || !pieces
     {
         return Check::Fail;
     }
     Check::Pass
+}
+
+/// Whether `data` is exactly the pieces of `range` of a version 2 manifest and `proof` proves them against the file's piece
+/// root.
+pub fn pieces_proven(manifest: &Manifest, range: &Range, data: &[u8], proof: &[u8]) -> bool {
+    piece_hashes(manifest, range, data).is_some_and(|(hashes, root, count)| {
+        super::manifest::tree::verify(&root, count, range.first_piece, &hashes, proof)
+    })
+}
+
+/// The SHA-256 of each piece of `data` for `range` of a version 2 manifest, with the file's piece root and piece count;
+/// `None` when the data is not exactly the range's pieces.
+pub fn piece_hashes(
+    manifest: &Manifest,
+    range: &Range,
+    data: &[u8],
+) -> Option<(Vec<[u8; 32]>, [u8; 32], u32)> {
+    let file = manifest.files().get(range.file_index as usize)?;
+    let root = file.root?;
+    let count = file.piece_count(manifest.piece_size()).ok()?;
+    let mut hashes = Vec::with_capacity(range.piece_count as usize);
+    let mut offset = 0usize;
+    for index in range.first_piece..range.first_piece.checked_add(range.piece_count)? {
+        let (_, length) = manifest.piece_size().bounds(file.size, index).ok()?;
+        let chunk = data.get(offset..offset + length as usize)?;
+        hashes.push(hash::sha256(chunk, chunk.len()).ok()?);
+        offset += length as usize;
+    }
+    (offset == data.len()).then_some((hashes, root, count))
 }
 
 /// Whether `data` is exactly the pieces of `range`, each matching its manifest hash.

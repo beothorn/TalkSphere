@@ -206,9 +206,15 @@ fn version_2_builds_record_roots() {
     let files = built.manifest.files();
     let pieces: Vec<[u8; 32]> = content.chunks(16_384).map(digest).collect();
     assert_eq!(built.piece_hashes, vec![pieces.clone(), vec![]]);
-    assert_eq!(files[0].root, Some(super::super::tree::Tree::build(&pieces).root()));
+    assert_eq!(
+        files[0].root,
+        Some(super::super::tree::Tree::build(&pieces).root())
+    );
     assert_eq!(files[1].root, Some(super::super::tree::empty_root()));
     assert!(files.iter().all(|f| f.pieces.is_empty()));
     assert_eq!(built.stamps.len(), 2);
-    assert_eq!(build_version(&scratch.0, p(), LIMITS, 9).err(), Some(Error::Invalid));
+    assert_eq!(
+        build_version(&scratch.0, p(), LIMITS, 9).err(),
+        Some(Error::Invalid)
+    );
 }

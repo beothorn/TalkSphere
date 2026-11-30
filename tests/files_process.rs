@@ -57,7 +57,11 @@ fn a_share_is_located_downloaded_from_two_hosts_and_extracted() {
         number(&ix.ctl(&["status"]).unwrap(), "connections") == 3
     });
     let shared = a.ctl(&["files-share", "--path", &path]).unwrap();
-    assert_eq!(shared["inPlace"], true, "{shared}");
+    assert_eq!(
+        (&shared["inPlace"], &shared["manifestVersion"]),
+        (&true.into(), &2.into()),
+        "{shared}"
+    );
     let share = text(&shared, "share");
     assert_eq!(
         b.ctl(&["files-share", "--path", &path]).unwrap()["share"],
@@ -230,9 +234,23 @@ fn damaged_and_unknown_shares_cost_nothing_and_hosting_survives_restart() {
     eventually("the client never connected", || {
         number(&a.ctl(&["status"]).unwrap(), "connections") == 1
     });
-    // A stored copy, so the test can damage the host's own bytes.
-    let shared = a.ctl(&["files-share", "--path", &path, "--copy"]).unwrap();
-    assert_eq!(shared["inPlace"], false, "{shared}");
+    // A stored copy, so the test can damage the host's own bytes, of a version 1 share: the downloader asks version 2
+    // first, gets an uncharged share_unavailable, and continues with version 1.
+    let shared = a
+        .ctl(&[
+            "files-share",
+            "--path",
+            &path,
+            "--copy",
+            "--manifest-version",
+            "1",
+        ])
+        .unwrap();
+    assert_eq!(
+        (&shared["inPlace"], &shared["manifestVersion"]),
+        (&false.into(), &1.into()),
+        "{shared}"
+    );
     let share = text(&shared, "share");
     let unknown = "00".repeat(32);
     let refused = k

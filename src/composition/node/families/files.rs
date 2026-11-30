@@ -78,37 +78,64 @@ pub fn install(
     let terms_section = section
         .cloned()
         .unwrap_or_else(|| Section::defaults(Family::Files));
-    let offering = terms_section
-        .offering(inputs.local)
+    // Version 1 and version 2 are separate offerings; one engine and participant serve both.
+    let offerings = terms_section
+        .offerings(inputs.local)
         .map_err(|_| failed("terms"))?;
-    let definition = inputs
-        .catalogue
-        .definition(&offering)
-        .map_err(|_| failed("definition"))?;
-    let (provider, engine) = match section {
+    let (engine, participant) = match section {
         None => (None, None),
         Some(section) => {
-            let (provider, engine) = open_host(section, &offering, &inputs)?;
-            (Some(provider), Some(engine))
+            let (engine, participant) = open_host(section, &offerings[0], &inputs)?;
+            (Some(engine), Some(participant))
         }
     };
     let manifests: Arc<dyn Manifests> = Arc::new(Routed {
         host: engine.clone(),
         pieces: inputs.pieces.clone(),
     });
-    let client = Arc::new(
-        Client::new(definition, inputs.catalogue, manifests, inputs.budget)
+    let mut providers = Vec::new();
+    for offering in &offerings {
+        let definition = inputs
+            .catalogue
+            .definition(offering)
+            .map_err(|_| failed("definition"))?;
+        let client = Arc::new(
+            Client::new(
+                definition,
+                inputs.catalogue,
+                manifests.clone(),
+                inputs.budget,
+            )
             .map_err(|_| failed("client"))?,
-    );
-    registry
-        .register(
-            context,
-            client,
-            provider
-                .as_ref()
-                .map(|p| -> Arc<dyn services::handler::Provider> { p.clone() }),
-        )
-        .map_err(|_| failed("registration"))?;
+        );
+        let provider = match (&engine, &participant) {
+            (Some(engine), Some(participant)) => {
+                let terms = Terms::parse(offering, inputs.local).map_err(|_| failed("terms"))?;
+                Some(Arc::new(
+                    ServiceProvider::new(
+                        engine.clone(),
+                        participant.clone(),
+                        inputs.budget,
+                        inputs.budget.bytes,
+                    )
+                    .map_err(|_| failed("host"))?
+                    .with_terms(terms),
+                ))
+            }
+            _ => None,
+        };
+        registry
+            .register(
+                context,
+                client,
+                provider
+                    .as_ref()
+                    .map(|p| -> Arc<dyn services::handler::Provider> { p.clone() }),
+            )
+            .map_err(|_| failed("registration"))?;
+        providers.extend(provider);
+    }
+    let provider = providers.first().cloned();
     Ok(Installed { provider, engine })
 }
 
@@ -131,12 +158,12 @@ impl Installed {
     }
 }
 
-// Open the host's durable state, build the engine, recover the participant and build the adapter.
+// Open the host's durable state, build the engine and recover the participant shared by both offerings.
 fn open_host(
     section: &Section,
     offering: &crate::modules::board::offering::Offering,
     inputs: &Inputs<'_>,
-) -> Result<(Arc<ServiceProvider>, Arc<Engine>), String> {
+) -> Result<(Arc<Engine>, Arc<Participant>), String> {
     tracing::trace!("Opening the File Sharing host");
     let failed = |stage: &str| format!("File Sharing {stage} failed");
     let capacity = |name: &str| section.capacity(name).ok_or_else(|| failed("capacity"));
@@ -174,14 +201,7 @@ fn open_host(
         Arc::new(SystemRandom),
     ));
     participant.recover();
-    let provider = ServiceProvider::new(
-        engine.clone(),
-        participant,
-        inputs.budget,
-        inputs.budget.bytes,
-    )
-    .map_err(|_| failed("host"))?;
-    Ok((Arc::new(provider), engine))
+    Ok((engine, participant))
 }
 
 // Manifests by role: the host's own shares, otherwise the downloader's. A share ID is the hash of its manifest, so either
