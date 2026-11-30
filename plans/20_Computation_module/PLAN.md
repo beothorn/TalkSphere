@@ -41,10 +41,10 @@ None of this is claimed as a sandbox against a determined attacker.
 - [x] **7.** Bound result and diagnostic text as settled upstream.
 - [x] **8.** Encode, decode and validate completion records.
 - [x] **9.** Check completions locally by independent re-execution.
-- [ ] **10.** Serve Computation through Services with a reserved maximum and a metered final price.
-- [ ] **11.** Recover accepted computations without ever executing one twice.
-- [ ] **12.** Bind Computation invocations to Peer Protocol requester plans.
-- [ ] **13.** Admit computation only from identities the operator trusts.
+- [x] **10.** Serve Computation through Services with a reserved maximum and a metered final price.
+- [x] **11.** Recover accepted computations without ever executing one twice.
+- [x] **12.** Bind Computation invocations to Peer Protocol requester plans.
+- [x] **13.** Admit computation only from identities the operator trusts.
 - [ ] **14.** Add a computation section to node configuration, the registry and the Board.
 - [ ] **15.** Add node-ctl compute and compute-check commands with their help.
 - [ ] **16.** Exercise computation between two node processes.
@@ -187,6 +187,9 @@ existing policy event. Test the CO-10 matrix.
 
 ### 10. Serve Computation through Services with a reserved maximum and a metered final price
 
+**Done** in `computation/service/` with `standard.rs`. Services now runs a provider's `execute` outside its coordinator lock, so a computation running for seconds does not block other operations. Tests settle every outcome against a real Ledger.
+
+
 Add the provider adapter and requester client:
 
 - **Assessment:** quotes the exact maximum price. The requester's own calculation must match it.
@@ -197,6 +200,9 @@ Reuse the Services computation fixture and test Ledger settlement for each outco
 58.
 
 ### 11. Recover accepted computations without ever executing one twice
+
+**Done.** `Started` is journaled before the worker starts; `ComputationProvider::recover` aborts interrupted attempts and `service::recovery::resume` delivers the coordinator's decisions. Tests cover every SV-09 cut and a crash during a run.
+
 
 The participant journal records an attempt before the worker starts.
 
@@ -212,11 +218,17 @@ Run the Services SV-09 cuts. Test an external counter that must increment exactl
 
 ### 12. Bind Computation invocations to Peer Protocol requester plans
 
+**Done** in `computation/wire.rs`, with an endpoint test between two engines.
+
+
 Add `wire`, the requester's `Remote::invoke(input, bound)`. It plans one invocation with the maximum price
 calculated locally from the offering and the spending bound. Add an endpoint test between two engines for each outcome
 and for refusals before acceptance.
 
 ### 13. Admit computation only from identities the operator trusts
+
+**Done** in `service/provider.rs` (`Admission`). Trust and capacity are checked at assessment and again before the worker starts; the trust threshold itself comes from node configuration (step 14).
+
 
 Running code is the riskiest service a node offers. By default:
 

@@ -8,3 +8,6 @@
 `check(terms, installed, local_source_bytes)` returns the maximum price, or fails before anything runs:
 `Unsupported` when the pair is not advertised or not installed, `Limit` when the source exceeds the offering's or the
 local bound, and `Invalid` when the limit is outside the offering's range.
+
+`fits(terms)` is the requester's half of that check: the pair must be advertised, the source within the offering's bound
+and the limit within its range; it returns the maximum price.

@@ -60,10 +60,26 @@ impl Input {
         local_source_bytes: u64,
     ) -> Result<u64, Error> {
         tracing::trace!("Validating a Computation input before acceptance");
-        if !terms.offers(&self.pair) || !installed.contains(&self.pair) {
+        let maximum = self.fits(terms)?;
+        if !installed.contains(&self.pair) {
             return Err(Error::Unsupported);
         }
-        if self.source.len() as u64 > terms.maximum_source_bytes.min(local_source_bytes) {
+        if self.source.len() as u64 > local_source_bytes {
+            return Err(Error::Limit);
+        }
+        Ok(maximum)
+    }
+
+    /// Check the input against the offering alone, as a requester does, returning the maximum price.
+    /// # Errors
+    /// `Unsupported` for a pair the offering does not advertise; `Limit` for a source above its bound or a maximum price
+    /// that overflows; `Invalid` for a limit outside its range.
+    pub fn fits(&self, terms: &Terms) -> Result<u64, Error> {
+        tracing::trace!("Checking a Computation input against the offering");
+        if !terms.offers(&self.pair) {
+            return Err(Error::Unsupported);
+        }
+        if self.source.len() as u64 > terms.maximum_source_bytes {
             return Err(Error::Limit);
         }
         terms.maximum_price(self.limit_ms)

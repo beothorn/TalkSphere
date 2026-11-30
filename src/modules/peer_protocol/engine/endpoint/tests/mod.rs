@@ -136,6 +136,7 @@ fn call(
     completed.try_recv().unwrap()
 }
 
+mod computation;
 mod discovery;
 mod feeds;
 mod files;

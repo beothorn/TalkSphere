@@ -9,6 +9,11 @@ pub mod completion;
 pub mod error;
 pub mod input;
 pub mod runtime;
+#[cfg(target_os = "linux")]
+pub mod service;
+pub mod standard;
 pub mod terms;
+#[cfg(target_os = "linux")]
+pub mod wire;
 
 pub use error::Error;
