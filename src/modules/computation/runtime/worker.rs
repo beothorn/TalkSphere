@@ -136,6 +136,10 @@ fn limit(request: &Request) -> Result<(), String> {
     // a crashed evaluation leaves no copy of the requester's source or data behind.
     rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)
         .map_err(|_| "the process could not be made non-dumpable".to_string())?;
+    // A provider that crashes must not leave the computation running: the worker is killed with the thread that started
+    // it, which waits for it until the deadline.
+    rustix::process::set_parent_process_death_signal(Some(rustix::process::Signal::KILL))
+        .map_err(|_| "the parent death signal could not be set".to_string())?;
     set(Resource::Nofile, 3)
 }
 

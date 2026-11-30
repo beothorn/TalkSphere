@@ -820,8 +820,29 @@ mod tests {
             code(run(&h, 6, "files-share", json!({"path": "/tmp"}))),
             Code::Unsupported
         );
+        // Computation commands validate their parameters before contacting anyone; a check needs a kept operation.
+        assert_eq!(code(run(&h, 7, "compute", json!({}))), Code::Invalid);
+        assert_eq!(
+            code(run(&h, 8, "compute-check", json!({"operation": "x"}))),
+            Code::Invalid
+        );
+        assert_eq!(
+            code(run(
+                &h,
+                9,
+                "compute-check",
+                json!({"operation": "0".repeat(32)})
+            )),
+            Code::Refused
+        );
         for family in [
-            "compute", "message", "discover", "file", "feeds", "pages", "",
+            "computation",
+            "message",
+            "discover",
+            "file",
+            "feeds",
+            "pages",
+            "",
         ] {
             assert_eq!(
                 code(run(&h, 4, family, json!({}))),
