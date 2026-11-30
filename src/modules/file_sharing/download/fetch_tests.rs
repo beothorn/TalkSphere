@@ -170,7 +170,8 @@ fn uncertain_pieces_are_never_retried_automatically() {
     let report = download(share, &store, &mut model, bounds()).unwrap();
     assert!(!report.complete);
     assert_eq!(report.uncertain, vec![(0, 0), (0, 1)]);
-    assert_eq!(report.dropped, vec![(0, Dropped::Uncertain)]);
+    // One unknown outcome does not drop the host; its other ranges would still be asked.
+    assert!(report.dropped.is_empty());
     assert_eq!(
         model.asked.iter().filter(|(_, o)| *o == "download").count(),
         1
@@ -179,6 +180,28 @@ fn uncertain_pieces_are_never_retried_automatically() {
     model.hosts[0].1 = Mode::Honest;
     let resumed = download(share, &store, &mut model, bounds()).unwrap();
     assert!(resumed.complete && resumed.uncertain.is_empty());
+}
+
+// A host whose requests keep ending with unknown outcomes is dropped at the third, while other refusals drop it at once.
+#[test]
+fn repeated_unknown_outcomes_drop_the_host() {
+    let (_g, mut model, _share, _store, _out) =
+        world("uncertain-many", &[Mode::Uncertain, Mode::Honest], false);
+    let mut run = Run {
+        hosts: &mut model,
+        bounds: bounds(),
+        spent: vec![0; 2],
+        terms: vec![None; 2],
+        dropped: vec![None; 2],
+        unknown: vec![0; 2],
+    };
+    run.refuse(0, Error::Unknown);
+    run.refuse(0, Error::Unknown);
+    assert_eq!(run.dropped[0], None);
+    run.refuse(0, Error::Unknown);
+    assert_eq!(run.dropped[0], Some(Dropped::Uncertain));
+    run.refuse(1, Error::NotAvailable);
+    assert_eq!(run.dropped[1], Some(Dropped::Refused));
 }
 
 // Per-host and total bounds stop spending, and a share nobody has yields no manifest and no charge.

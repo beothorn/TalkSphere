@@ -5,7 +5,7 @@
 //! consecutive ranges, each host in turn under its own offering, price and bound, and every answer is checked before its
 //! pieces are stored; matching pieces of a rejected answer are still kept. A host that refuses, answers wrongly or exhausts
 //! its bound is not asked again. An ambiguous accepted invocation is never retried: its pieces are reported as uncertain and
-//! left for a later, explicit run.
+//! left for a later, explicit run, while other ranges are still asked of that host until it has had three such outcomes.
 use super::pieces::{Gap, Pieces};
 use crate::modules::{
     discovery::codec::ShareId,
@@ -100,7 +100,13 @@ struct Run<'a> {
     spent: Vec<u64>,
     terms: Vec<Option<Terms>>,
     dropped: Vec<Option<Dropped>>,
+    /// Requests per host whose outcome stayed unknown.
+    unknown: Vec<u32>,
 }
+
+/// Unknown outcomes a host may have before it is no longer asked in this run. Each such range is never asked again
+/// (it may have been charged), but one slow reply in a download of hours should not end it.
+const UNKNOWN_PER_HOST: u32 = 3;
 
 impl Run<'_> {
     // The credits still spendable at a host.
@@ -128,6 +134,12 @@ impl Run<'_> {
 
     // Drop a host after a failed invocation.
     fn refuse(&mut self, host: usize, error: Error) {
+        if error == Error::Unknown {
+            self.unknown[host] += 1;
+            if self.unknown[host] < UNKNOWN_PER_HOST {
+                return;
+            }
+        }
         self.dropped[host] = Some(match error {
             Error::ShareUnavailable => Dropped::Unavailable,
             Error::Unknown => Dropped::Uncertain,
@@ -153,6 +165,7 @@ pub fn download(
         spent: vec![0; count],
         terms: vec![None; count],
         dropped: vec![None; count],
+        unknown: vec![0; count],
     };
     let mut stored = 0;
     let mut uncertain = BTreeSet::new();
