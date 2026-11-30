@@ -53,6 +53,37 @@ fn service_limits() -> services::contract::Limits {
         ..Default::default()
     }
 }
+/// How many File Sharing downloads a requester may have in progress at this host: one for an identity this node does not
+/// trust, which still lets a downloader fetch its ranges one after another, and the policy's `pending` quota for a trusted
+/// one. Having credits is not enough to occupy every 4 MiB slot of a host.
+fn download_limit(
+    account: Arc<Account>,
+    authority: Arc<ledger::authority::Authority>,
+    local: IdentityId,
+    trusted: usize,
+) -> crate::modules::file_sharing::service::provider::DownloadLimit {
+    Arc::new(move |peer| {
+        let trust = authority
+            .grant(local, ledger::authority::Action::Read, GRANT_BYTES)
+            .ok()
+            .and_then(|grant| {
+                account
+                    .view(
+                        &ledger::contract::Context {
+                            version: 1,
+                            grant: &grant,
+                            deadline: Instant::now() + Duration::from_secs(5),
+                            cancelled: false,
+                        },
+                        peer,
+                    )
+                    .ok()
+            })
+            .map_or(0, |view| view.trust.millionths());
+        if trust == 0 { 1 } else { trusted.max(1) }
+    })
+}
+
 /// Upper bound for each owner call made during startup.
 const STARTUP_DEADLINE: Duration = Duration::from_secs(30);
 /// Authority lifetime budget for local grants, in bytes of control traffic.
@@ -350,6 +381,20 @@ pub fn open(
             catalogue: &catalogues.files,
             pieces: client.files.clone(),
             budget: FILES_BUDGET,
+            download_limit: download_limit(
+                account.clone(),
+                ledger_authority.clone(),
+                local,
+                peer_policy
+                    .quota
+                    .limits(&PeerView {
+                        peer: IdentityId([0; 32]),
+                        trust_millionths: 0,
+                        summary: Default::default(),
+                        now_seconds: 0,
+                    })
+                    .pending,
+            ),
         },
         &registry,
         &sc,

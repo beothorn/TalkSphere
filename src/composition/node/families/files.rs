@@ -62,6 +62,8 @@ pub struct Inputs<'a> {
     pub pieces: Arc<Pieces>,
     /// Value bounds of every result.
     pub budget: Budget,
+    /// How many downloads each requester may have in progress at this host.
+    pub download_limit: crate::modules::file_sharing::service::provider::DownloadLimit,
 }
 
 /// Open, recover and register File Sharing. `section` selects the host; the client is always registered.

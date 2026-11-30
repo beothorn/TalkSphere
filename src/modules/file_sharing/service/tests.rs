@@ -258,7 +258,9 @@ impl Node {
             .unwrap(),
         );
         let service = Arc::new(
-            ServiceProvider::new(engine.clone(), participant.clone(), BUDGET, 65536).unwrap(),
+            ServiceProvider::new(engine.clone(), participant.clone(), BUDGET, 65536)
+                .unwrap()
+                .with_download_limit(Arc::new(|_| 1)),
         );
         let authority = Arc::new(Authority::new());
         let registry = Arc::new(
@@ -751,4 +753,29 @@ fn a_staged_result_survives_withdrawal() {
     };
     assert_eq!(data, content());
     assert_eq!(node.balance(), 998);
+}
+
+// A requester with a download in progress is refused another one before acceptance and without charge, as a host does for a
+// peer it does not trust; once the first is committed or aborted, the next download is admitted.
+#[test]
+fn downloads_in_progress_are_bounded_per_requester() {
+    let dir = Dir::new();
+    let node = Node::open(&dir, true, 1000);
+    let first = node.drive(1, &download(&node), 2, Cut::Staged);
+    assert_eq!(node.admit(2, &download(&node), 2).err(), Some(Error::Limit));
+    // Manifests are cheap and stay allowed meanwhile.
+    let manifest = Request::Manifest {
+        share_id: share(&node),
+        maximum_manifest_bytes: 4096,
+    };
+    assert!(node.admit(3, &manifest.value(), 100).is_ok());
+    let coordinate = node.grant(Action::Coordinate);
+    let cc = context(&coordinate, node.deadline);
+    node.runtime.prepare(&cc, first).unwrap();
+    node.runtime.decide(&cc, first, Decision::Commit).unwrap();
+    node.runtime.commit(&cc, first).unwrap();
+    assert!(node.run(4, &download(&node), 2).is_ok());
+    let aborted = node.drive(5, &download(&node), 2, Cut::Aborted);
+    assert!(node.outcome(aborted).0 == Some(Phase::Aborted));
+    assert!(node.run(6, &download(&node), 2).is_ok());
 }

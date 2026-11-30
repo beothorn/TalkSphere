@@ -5,6 +5,7 @@
 //! preparation and commitment answer only from the journal, so a recovered operation repeats exactly the charged reply. The
 //! service has no remote check. Dependencies: the host engine, the participant, the codecs and Services.
 use super::participant::{Participant, Status as ParticipantStatus};
+use crate::modules::identity::api::IdentityId;
 use crate::modules::{
     board::offering::{Direction, Offering},
     file_sharing::{
@@ -19,12 +20,15 @@ use crate::modules::{
     },
 };
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     sync::{Arc, Mutex},
 };
 
 /// Settlement effects remembered, one per recent operation.
 const DIGEST_CACHE: usize = 32;
+
+/// How many downloads one requester may have in progress at once, decided by the host's policy (for example by trust).
+pub type DownloadLimit = Arc<dyn Fn(IdentityId) -> usize + Send + Sync>;
 
 /// The installed provider adapter. The participant must have recovered before construction.
 pub struct ServiceProvider {
@@ -37,6 +41,10 @@ pub struct ServiceProvider {
     maximum_bytes: usize,
     /// (operation, result length, SHA-256) of recent results; a staged result never changes, so its hash is reused.
     digests: Mutex<VecDeque<(OperationKey, usize, [u8; 32])>>,
+    /// The most downloads each requester may have in progress.
+    limit: DownloadLimit,
+    /// Downloads in progress, from execution to commit or abort, by operation.
+    active: Mutex<BTreeMap<OperationKey, IdentityId>>,
 }
 
 impl ServiceProvider {
@@ -63,7 +71,35 @@ impl ServiceProvider {
             budget,
             maximum_bytes,
             digests: Mutex::new(VecDeque::new()),
+            limit: Arc::new(|_| usize::MAX),
+            active: Mutex::new(BTreeMap::new()),
         })
+    }
+
+    /// Bound how many downloads each requester may have in progress. A download is up to 4 MiB of reading, hashing and
+    /// journaling, so a host limits peers it does not trust to fewer at a time; a request beyond the limit is refused
+    /// before acceptance with `resource_limit` and costs nothing.
+    pub fn with_download_limit(mut self, limit: DownloadLimit) -> Self {
+        self.limit = limit;
+        self
+    }
+
+    // Downloads `requester` has in progress.
+    fn in_progress(&self, requester: IdentityId) -> usize {
+        self.active
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .values()
+            .filter(|r| **r == requester)
+            .count()
+    }
+
+    // Forget a finished download.
+    fn finished(&self, key: OperationKey) {
+        self.active
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(&key);
     }
 
     /// Serve the offering whose validated terms are `terms` instead of the engine's own, for example version 2 beside a
@@ -167,6 +203,12 @@ impl services::handler::Provider for ServiceProvider {
         }
         let input_bytes = u64::try_from(input.byte_len(self.budget)?).map_err(|_| Error::Limit)?;
         let request = Request::parse(input).map_err(map)?;
+        if matches!(request, Request::Download { .. })
+            && self.in_progress(peer.remote) >= (self.limit)(peer.remote)
+        {
+            tracing::debug!("A requester has as many downloads in progress as the host allows it");
+            return Err(Error::Limit);
+        }
         let quote = self.engine.quote_for(&self.terms, &request).map_err(map)?;
         let factors = quote
             .factor
@@ -187,6 +229,12 @@ impl services::handler::Provider for ServiceProvider {
             return self.completion_of(invocation.key, prior);
         }
         let request = Request::parse(input).map_err(map)?;
+        if matches!(request, Request::Download { .. }) {
+            self.active
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .insert(invocation.key, invocation.requester);
+        }
         let response = self.engine.answer_for(&self.terms, &request).map_err(map)?;
         // A share that changed between acceptance and execution is a failure, never a different charge.
         if response.price() > invocation.maximum {
@@ -251,6 +299,7 @@ impl services::handler::Provider for ServiceProvider {
 
     // Commit the staged read.
     fn commit(&self, key: OperationKey, token_blob: &Blob) -> Result<(), Error> {
+        self.finished(key);
         self.participant
             .commit(key, &token(token_blob)?)
             .map_err(map)
@@ -258,6 +307,7 @@ impl services::handler::Provider for ServiceProvider {
 
     // Release a staged read only on an explicit abort.
     fn abort(&self, key: OperationKey, token_blob: Option<&Blob>) -> Result<(), Error> {
+        self.finished(key);
         let token = token_blob.map(token).transpose()?;
         self.participant.abort(key, token.as_ref()).map_err(map)
     }
