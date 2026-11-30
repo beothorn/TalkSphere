@@ -23,7 +23,7 @@ use crate::{
                 extract,
                 fetch::{self, Bounds, Dropped, Hosts},
             },
-            host::Engine,
+            host::{Engine, store::Source},
             manifest::{Manifest, PieceSize, build},
             profile,
             request::Request as Query,
@@ -77,16 +77,42 @@ impl Handler {
             bytes: engine.terms().maximum_manifest_bytes,
             files: engine.terms().maximum_files,
         };
-        let built = build::build(Path::new(path), piece, limits).map_err(files_error)?;
-        let id = engine
-            .store()
-            .import(&built.manifest, |index| {
-                built.tree.open(&built.manifest.files()[index].path)
-            })
-            .map_err(files_error)?;
-        Ok(
-            json!({"share": hex(&id.0), "manifestBytes": built.manifest.bytes().len(), "files": file_list(&built.manifest)}),
-        )
+        let root = Path::new(path);
+        let built = build::build(root, piece, limits).map_err(files_error)?;
+        // In place by default: the host reads the files where they are. A copy suits removable or changing sources.
+        let copy = request.params.get("copy").is_some();
+        let id = if copy {
+            engine
+                .store()
+                .import(&built.manifest, |index| {
+                    built.tree.open(&built.manifest.files()[index].path)
+                })
+                .map_err(files_error)?
+        } else {
+            let single = std::fs::symlink_metadata(root).is_ok_and(|m| m.is_file());
+            let sources = built
+                .manifest
+                .files()
+                .iter()
+                .zip(&built.stamps)
+                .map(|(record, stamp)| Source {
+                    path: if single {
+                        root.to_path_buf()
+                    } else {
+                        record.path.components().iter().fold(root.to_path_buf(), |p, c| p.join(c))
+                    },
+                    stamp: *stamp,
+                })
+                .collect();
+            engine
+                .store()
+                .import_in_place(&built.manifest, sources)
+                .map_err(files_error)?
+        };
+        Ok(json!({
+            "share": hex(&id.0), "manifestBytes": built.manifest.bytes().len(),
+            "files": file_list(&built.manifest), "inPlace": !copy,
+        }))
     }
 
     // Stop hosting a share and optionally publish the newer negative record to indexers.

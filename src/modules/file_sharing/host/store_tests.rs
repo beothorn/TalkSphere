@@ -166,3 +166,94 @@ fn bounds_refuse_imports() {
     let one: &Manifest = &built.manifest;
     assert_eq!(one.files().len(), 2);
 }
+
+// The sources of a built fixture tree, for hosting it in place.
+fn sources(source: &Scratch, built: &build::Built) -> Vec<Source> {
+    built
+        .manifest
+        .files()
+        .iter()
+        .zip(&built.stamps)
+        .map(|(record, stamp)| Source {
+            path: record.path.components().iter().fold(source.0.clone(), |p, c| p.join(c)),
+            stamp: *stamp,
+        })
+        .collect()
+}
+
+// A share hosted in place serves its files where they are, copies nothing, takes no byte capacity and survives reopening.
+#[test]
+fn shares_are_served_in_place() {
+    let (dir, source) = (Scratch::new("store-in-place"), Scratch::new("store-in-place-src"));
+    let content = fixture(&source);
+    let built = build::build(&source.0, PieceSize::new(16_384).unwrap(), LIMITS).unwrap();
+    let store = Store::open(&dir.0, Limits { bytes: 1, ..limits() }).unwrap();
+    let id = store.import_in_place(&built.manifest, sources(&source, &built)).unwrap();
+    assert!(store.in_place(id));
+    assert_eq!(store.bytes(), 0);
+    assert_eq!(store.read(id, &range(0, 2), 16_385), Ok(content.clone()));
+    assert!(!dir.0.join(hex(&id.0)).join("file-0").exists());
+    drop(store);
+    let store = Store::open(&dir.0, Limits { bytes: 1, ..limits() }).unwrap();
+    assert_eq!(store.read(id, &range(1, 1), 1), Ok(content[16_384..].to_vec()));
+    // Repeating the import changes nothing; a wrong number of sources or a wrong stamp is refused.
+    assert_eq!(store.import_in_place(&built.manifest, sources(&source, &built)), Ok(id));
+    let mut wrong = sources(&source, &built);
+    wrong[0].stamp.inode ^= 1;
+    let other = Manifest::new(PieceSize::new(16_384).unwrap(), vec![built.manifest.files()[1].clone()]).unwrap();
+    assert_eq!(store.import_in_place(&other, wrong.clone()), Err(Error::Invalid));
+    assert_eq!(store.import_in_place(&built.manifest, wrong), Err(Error::Invalid));
+}
+
+// A file hosted in place that is modified, replaced by a link or deleted makes the read fail and the share withdrawn, and a
+// change while the node is stopped withdraws it at the next open; nothing is ever served differently.
+#[test]
+fn changed_in_place_files_withdraw_the_share() {
+    for change in ["modify", "link", "delete", "offline"] {
+        let (dir, source) = (Scratch::new(&format!("store-change-{change}")), Scratch::new(&format!("store-change-src-{change}")));
+        fixture(&source);
+        let built = build::build(&source.0, PieceSize::new(16_384).unwrap(), LIMITS).unwrap();
+        let store = Store::open(&dir.0, limits()).unwrap();
+        let id = store.import_in_place(&built.manifest, sources(&source, &built)).unwrap();
+        let file = source.0.join("a.bin");
+        match change {
+            "modify" | "offline" => {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                std::fs::write(&file, vec![9u8; 16_385]).unwrap();
+            }
+            "link" => {
+                std::fs::rename(&file, source.0.join("moved")).unwrap();
+                std::os::unix::fs::symlink(source.0.join("moved"), &file).unwrap();
+            }
+            _ => std::fs::remove_file(&file).unwrap(),
+        }
+        if change == "offline" {
+            drop(store);
+            let store = Store::open(&dir.0, limits()).unwrap();
+            assert!(store.shares().is_empty(), "{change}");
+            assert!(!dir.0.join(hex(&id.0)).exists(), "{change}");
+            continue;
+        }
+        assert_eq!(store.read(id, &range(0, 1), 16_384), Err(Error::Storage), "{change}");
+        assert!(store.shares().is_empty(), "{change}");
+    }
+}
+
+// Sources round-trip their durable form, including paths that are not UTF-8; malformed forms are refused.
+#[test]
+fn sources_round_trip() {
+    use std::os::unix::ffi::OsStrExt;
+    let source = Source {
+        path: PathBuf::from(std::ffi::OsStr::from_bytes(b"/tmp/\xff/a")),
+        stamp: Stamp {
+            device: 1,
+            inode: 2,
+            size: 3,
+            modified: (4, -5),
+            changed: (6, 7),
+        },
+    };
+    assert_eq!(decode_sources(&encode_sources(std::slice::from_ref(&source))), Ok(vec![source]));
+    assert_eq!(decode_sources(b"{}"), Err(Error::Storage));
+    assert_eq!(decode_sources(br#"[{"path":"zz"}]"#), Err(Error::Storage));
+}

@@ -6,12 +6,19 @@
 //! the directory is renamed into place only when all of it matches, so a share is advertised only when complete. Reads verify
 //! each piece again, so damaged storage is a failure and never wrong bytes. Withdrawal renames the share away before deleting
 //! it, so no later request sees a partial share.
+//!
+//! A share can instead be hosted *in place*: the store keeps the manifest and, per file, the path and [`Stamp`] (device,
+//! inode, size and change times) the file had while its manifest was built, and reads the file where it is. Nothing is
+//! copied, so a 43 GB file needs no second 43 GB. A file is reopened without following any symbolic link and its stamp
+//! compared every time; a file that changed, moved or disappeared makes the store withdraw the share and fail the read,
+//! and pieces are still verified as they are read. In-place shares count toward the share limit but not the byte limit,
+//! which bounds the store's own copies.
 use crate::modules::{
     cryptography::primitives::hash::{self, Sha256State},
     discovery::codec::ShareId,
     file_sharing::{
         error::Error,
-        manifest::{Limits as ManifestLimits, Manifest},
+        manifest::{Limits as ManifestLimits, Manifest, build::Stamp},
         profile,
         request::Range,
     },
@@ -55,7 +62,34 @@ impl Default for Limits {
 pub struct Store {
     directory: PathBuf,
     limits: Limits,
-    shares: Mutex<BTreeMap<ShareId, Arc<Manifest>>>,
+    shares: Mutex<BTreeMap<ShareId, Hosted>>,
+}
+
+/// Where an in-place file is and the stamp it must still have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Source {
+    /// Absolute path of the file.
+    pub path: PathBuf,
+    /// Its identity when the manifest was built.
+    pub stamp: Stamp,
+}
+
+// One hosted share: its manifest and, for an in-place share, its files' sources in manifest order.
+#[derive(Clone)]
+struct Hosted {
+    manifest: Arc<Manifest>,
+    sources: Option<Arc<Vec<Source>>>,
+}
+
+impl Hosted {
+    // The bytes this share occupies in the store itself: none when hosted in place.
+    fn stored_bytes(&self) -> u64 {
+        if self.sources.is_some() {
+            0
+        } else {
+            share_bytes(&self.manifest)
+        }
+    }
 }
 
 impl Store {
@@ -80,10 +114,15 @@ impl Store {
             let Some(id) = unhex(name).map(ShareId) else {
                 continue;
             };
-            let manifest = load(&path, id, limits.manifest)?;
-            shares.insert(id, Arc::new(manifest));
+            let Some(hosted) = load(&path, id, limits.manifest)? else {
+                // An in-place file changed while the node was stopped: the share is withdrawn, never served differently.
+                tracing::warn!("A share hosted in place no longer matches its files and was withdrawn");
+                std::fs::remove_dir_all(&path).map_err(|_| Error::Storage)?;
+                continue;
+            };
+            shares.insert(id, hosted);
         }
-        let total: u64 = shares.values().map(|m| share_bytes(m)).sum();
+        let total: u64 = shares.values().map(Hosted::stored_bytes).sum();
         if shares.len() > limits.shares || total > limits.bytes {
             return Err(Error::Storage);
         }
@@ -116,7 +155,7 @@ impl Store {
         if shares.contains_key(&id) {
             return Ok(id);
         }
-        let held: u64 = shares.values().map(|m| share_bytes(m)).sum();
+        let held: u64 = shares.values().map(Hosted::stored_bytes).sum();
         if shares.len() >= self.limits.shares
             || held.saturating_add(share_bytes(manifest)) > self.limits.bytes
         {
@@ -133,8 +172,70 @@ impl Store {
             let _ = std::fs::remove_dir_all(&temporary);
             return Err(error);
         }
-        shares.insert(id, Arc::new(manifest.clone()));
+        shares.insert(
+            id,
+            Hosted {
+                manifest: Arc::new(manifest.clone()),
+                sources: None,
+            },
+        );
         Ok(id)
+    }
+
+    /// Host a share in place, reading its files where they are. `sources` gives, in manifest order, each file's absolute
+    /// path and the stamp it had while the manifest was built; each is reopened without following links and must still
+    /// have that stamp and the manifest's size. Hosting a share already held changes nothing.
+    /// # Errors
+    /// `Limit` above the manifest or share-count bounds; `Invalid` for a source that is missing, a link, another file or
+    /// changed; `Storage` for a write failure. On any error nothing is advertised.
+    pub fn import_in_place(&self, manifest: &Manifest, sources: Vec<Source>) -> Result<ShareId, Error> {
+        tracing::trace!("Hosting a share in place");
+        let id = manifest.id();
+        if manifest.bytes().len() as u64 > self.limits.manifest.bytes
+            || manifest.files().len() > self.limits.manifest.files as usize
+        {
+            return Err(Error::Limit);
+        }
+        if sources.len() != manifest.files().len() {
+            return Err(Error::Invalid);
+        }
+        for (source, record) in sources.iter().zip(manifest.files()) {
+            if source.stamp.size != record.size || open_source(source).is_err() {
+                return Err(Error::Invalid);
+            }
+        }
+        let mut shares = self.lock();
+        if shares.contains_key(&id) {
+            return Ok(id);
+        }
+        if shares.len() >= self.limits.shares {
+            return Err(Error::Limit);
+        }
+        let temporary = self.directory.join(format!(".tmp-{}", hex(&id.0)));
+        let _ = std::fs::remove_dir_all(&temporary);
+        create_dir(&temporary).map_err(|_| Error::Storage)?;
+        let written = write_atomic(&temporary.join("sources"), &encode_sources(&sources))
+            .and_then(|()| write_atomic(&temporary.join("manifest"), manifest.bytes()))
+            .map_err(|_| Error::Storage)
+            .and_then(|()| File::open(&temporary).and_then(|d| d.sync_all()).map_err(|_| Error::Storage))
+            .and_then(|()| std::fs::rename(&temporary, self.directory.join(hex(&id.0))).map_err(|_| Error::Storage));
+        if let Err(error) = written {
+            let _ = std::fs::remove_dir_all(&temporary);
+            return Err(error);
+        }
+        shares.insert(
+            id,
+            Hosted {
+                manifest: Arc::new(manifest.clone()),
+                sources: Some(Arc::new(sources)),
+            },
+        );
+        Ok(id)
+    }
+
+    /// Whether a hosted share is served in place.
+    pub fn in_place(&self, id: ShareId) -> bool {
+        self.lock().get(&id).is_some_and(|h| h.sources.is_some())
     }
 
     /// Stop hosting a share and delete its bytes; withdrawing an unknown share changes nothing.
@@ -157,7 +258,7 @@ impl Store {
 
     /// The manifest of a hosted share.
     pub fn manifest(&self, id: ShareId) -> Option<Arc<Manifest>> {
-        self.lock().get(&id).cloned()
+        self.lock().get(&id).map(|h| h.manifest.clone())
     }
 
     /// Every hosted share ID in unsigned byte order.
@@ -167,7 +268,7 @@ impl Store {
 
     /// Total file bytes of hosted shares.
     pub fn bytes(&self) -> u64 {
-        self.lock().values().map(|m| share_bytes(m)).sum()
+        self.lock().values().map(Hosted::stored_bytes).sum()
     }
 
     /// Read the pieces of `range` of a hosted share, verifying every piece hash. `length` is the range's exact byte count.
@@ -179,14 +280,28 @@ impl Store {
         let (manifest, mut file) = {
             // Opening under the lock pins the bytes: a later withdrawal cannot take an open file away.
             let shares = self.lock();
-            let manifest = shares.get(&id).cloned().ok_or(Error::ShareUnavailable)?;
-            let file = File::open(
-                self.directory
-                    .join(hex(&id.0))
-                    .join(format!("file-{}", range.file_index)),
-            )
-            .map_err(|_| Error::Storage)?;
-            (manifest, file)
+            let hosted = shares.get(&id).cloned().ok_or(Error::ShareUnavailable)?;
+            let file = match &hosted.sources {
+                None => File::open(
+                    self.directory
+                        .join(hex(&id.0))
+                        .join(format!("file-{}", range.file_index)),
+                )
+                .map_err(|_| Error::Storage)?,
+                Some(sources) => {
+                    let source = sources.get(range.file_index as usize).ok_or(Error::Invalid)?;
+                    match open_source(source) {
+                        Ok(file) => file,
+                        Err(_) => {
+                            drop(shares);
+                            tracing::warn!("A file hosted in place changed; its share is withdrawn");
+                            let _ = self.withdraw(id);
+                            return Err(Error::Storage);
+                        }
+                    }
+                }
+            };
+            (hosted.manifest, file)
         };
         let record = usize::try_from(range.file_index)
             .ok()
@@ -217,7 +332,7 @@ impl Store {
     }
 
     // The share index, even after a panic elsewhere: it changes only after the filesystem did.
-    fn lock(&self) -> MutexGuard<'_, BTreeMap<ShareId, Arc<Manifest>>> {
+    fn lock(&self) -> MutexGuard<'_, BTreeMap<ShareId, Hosted>> {
         self.shares.lock().unwrap_or_else(|p| p.into_inner())
     }
 }
@@ -230,8 +345,8 @@ fn share_bytes(manifest: &Manifest) -> u64 {
         .fold(0u64, |sum, f| sum.saturating_add(f.size))
 }
 
-// Load one stored share, checking its name, manifest and file lengths.
-fn load(directory: &Path, id: ShareId, limits: ManifestLimits) -> Result<Manifest, Error> {
+// Load one stored share, checking its name, manifest and file lengths; `None` for an in-place share whose files changed.
+fn load(directory: &Path, id: ShareId, limits: ManifestLimits) -> Result<Option<Hosted>, Error> {
     let path = directory.join("manifest");
     let length = std::fs::metadata(&path).map_err(|_| Error::Storage)?.len();
     if length > limits.bytes {
@@ -242,6 +357,21 @@ fn load(directory: &Path, id: ShareId, limits: ManifestLimits) -> Result<Manifes
     if manifest.id() != id {
         return Err(Error::Storage);
     }
+    let sources_path = directory.join("sources");
+    if sources_path.exists() {
+        let sources = decode_sources(&std::fs::read(sources_path).map_err(|_| Error::Storage)?)?;
+        if sources.len() != manifest.files().len() {
+            return Err(Error::Storage);
+        }
+        let intact = sources
+            .iter()
+            .zip(manifest.files())
+            .all(|(source, record)| source.stamp.size == record.size && open_source(source).is_ok());
+        return Ok(intact.then(|| Hosted {
+            manifest: Arc::new(manifest),
+            sources: Some(Arc::new(sources)),
+        }));
+    }
     for (index, file) in manifest.files().iter().enumerate() {
         let stored = std::fs::metadata(directory.join(format!("file-{index}")))
             .map_err(|_| Error::Storage)?;
@@ -249,7 +379,79 @@ fn load(directory: &Path, id: ShareId, limits: ManifestLimits) -> Result<Manifes
             return Err(Error::Storage);
         }
     }
-    Ok(manifest)
+    Ok(Some(Hosted {
+        manifest: Arc::new(manifest),
+        sources: None,
+    }))
+}
+
+// Open an in-place file by its absolute path without following any symbolic link, and require its recorded stamp.
+fn open_source(source: &Source) -> Result<File, Error> {
+    use rustix::fs::{CWD, Mode, OFlags, ResolveFlags};
+    if !source.path.is_absolute() {
+        return Err(Error::Invalid);
+    }
+    let file = File::from(
+        rustix::fs::openat2(
+            CWD,
+            &source.path,
+            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NONBLOCK,
+            Mode::empty(),
+            ResolveFlags::NO_SYMLINKS,
+        )
+        .map_err(|_| Error::Invalid)?,
+    );
+    if Stamp::of(&file)? != source.stamp {
+        return Err(Error::Invalid);
+    }
+    Ok(file)
+}
+
+// The durable form of in-place sources: one JSON object per file with the path's bytes in hexadecimal and its stamp.
+fn encode_sources(sources: &[Source]) -> Vec<u8> {
+    use std::os::unix::ffi::OsStrExt;
+    let list: Vec<serde_json::Value> = sources
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "path": hex(s.path.as_os_str().as_bytes()),
+                "device": s.stamp.device, "inode": s.stamp.inode, "size": s.stamp.size,
+                "modified": [s.stamp.modified.0, s.stamp.modified.1],
+                "changed": [s.stamp.changed.0, s.stamp.changed.1],
+            })
+        })
+        .collect();
+    serde_json::Value::Array(list).to_string().into_bytes()
+}
+
+// The sources a durable form describes; anything malformed is refused.
+fn decode_sources(bytes: &[u8]) -> Result<Vec<Source>, Error> {
+    use std::os::unix::ffi::OsStrExt;
+    let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| Error::Storage)?;
+    let number = |v: &serde_json::Value| v.as_u64().ok_or(Error::Storage);
+    let signed = |v: &serde_json::Value| v.as_i64().ok_or(Error::Storage);
+    let pair = |v: &serde_json::Value| -> Result<(i64, i64), Error> { Ok((signed(&v[0])?, signed(&v[1])?)) };
+    value
+        .as_array()
+        .ok_or(Error::Storage)?
+        .iter()
+        .map(|item| {
+            let path = item["path"]
+                .as_str()
+                .and_then(crate::modules::messaging::file_io::unhex_vec)
+                .ok_or(Error::Storage)?;
+            Ok(Source {
+                path: PathBuf::from(std::ffi::OsStr::from_bytes(&path)),
+                stamp: Stamp {
+                    device: number(&item["device"])?,
+                    inode: number(&item["inode"])?,
+                    size: number(&item["size"])?,
+                    modified: pair(&item["modified"])?,
+                    changed: pair(&item["changed"])?,
+                },
+            })
+        })
+        .collect()
 }
 
 // Copy every file into `directory`, verifying pieces and file hashes, then write the manifest and sync the directory.

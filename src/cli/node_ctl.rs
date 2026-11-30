@@ -158,7 +158,7 @@ const ACTIONS: &[(&str, &[&str], &[&str])] = &[
         &["--identity", "--share", "--subject", "--via", "--queries"],
     ),
     ("files", &[], &[]),
-    ("files-share", &["--path"], &[]),
+    ("files-share", &["--path"], &["--copy"]),
     ("files-withdraw", &["--share"], &["--via", "--max-spend"]),
     ("files-publish", &["--share", "--via", "--max-spend"], &[]),
     (
@@ -182,7 +182,7 @@ const ACTIONS: &[(&str, &[&str], &[&str])] = &[
 ];
 
 /// Options that are switches and take no value.
-const SWITCHES: &[&str] = &["--unknown", "--own-feed", "--locate"];
+const SWITCHES: &[&str] = &["--unknown", "--own-feed", "--locate", "--copy"];
 /// Most files one page may carry, and the largest one, matching the node's page bounds.
 const MAXIMUM_SITE_FILES: usize = 32;
 const MAXIMUM_SITE_FILE_BYTES: u64 = 16384;
@@ -412,6 +412,9 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
     }
     if o.contains_key("--locate") {
         set("locate", json!(true));
+    }
+    if o.contains_key("--copy") {
+        set("copy", json!(true));
     }
     if let Some(path) = o.get("--path") {
         set("path", json!(absolute(path)?));
@@ -791,6 +794,7 @@ mod tests {
             "--node-root r discovery-lookup --identity p --max-spend 9 --via s --queries 3",
             "--node-root r files",
             "--node-root r files-share --path d",
+            "--node-root r files-share --path d --copy",
             "--node-root r files-withdraw --share h",
             "--node-root r files-withdraw --share h --via s --max-spend 2",
             "--node-root r files-publish --share h --via s --max-spend 2",
@@ -810,6 +814,7 @@ mod tests {
             "--node-root r discovery-lookup --identity p --subject q --max-spend 9",
             "--node-root r discovery-identities --via s --max-spend 2 --subject p",
             "--node-root r files-share",
+            "--node-root r files-share --path d --copy yes",
             "--node-root r files-withdraw --share h --via s",
             "--node-root r files-download --share h --max-spend 9",
             "--node-root r files-download --share h --via s",

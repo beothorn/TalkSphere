@@ -57,6 +57,7 @@ fn a_share_is_located_downloaded_from_two_hosts_and_extracted() {
         number(&ix.ctl(&["status"]).unwrap(), "connections") == 3
     });
     let shared = a.ctl(&["files-share", "--path", &path]).unwrap();
+    assert_eq!(shared["inPlace"], true, "{shared}");
     let share = text(&shared, "share");
     assert_eq!(
         b.ctl(&["files-share", "--path", &path]).unwrap()["share"],
@@ -229,7 +230,10 @@ fn damaged_and_unknown_shares_cost_nothing_and_hosting_survives_restart() {
     eventually("the client never connected", || {
         number(&a.ctl(&["status"]).unwrap(), "connections") == 1
     });
-    let share = text(&a.ctl(&["files-share", "--path", &path]).unwrap(), "share");
+    // A stored copy, so the test can damage the host's own bytes.
+    let shared = a.ctl(&["files-share", "--path", &path, "--copy"]).unwrap();
+    assert_eq!(shared["inPlace"], false, "{shared}");
+    let share = text(&shared, "share");
     let unknown = "00".repeat(32);
     let refused = k
         .ctl(&[
