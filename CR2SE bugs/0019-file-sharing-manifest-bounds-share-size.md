@@ -1,12 +1,12 @@
 # 0019: File Sharing manifests make share size depend on piece size and move in one unresumable transfer
 
-- Status: reported upstream
+- Status: resolved
 - Affected CR2SE module(s): Public File Sharing (and the Discovery share records that name its shares)
 - Upstream revision: [cbe4e31](https://github.com/beothorn/CR2SE/tree/cbe4e31056b98311f0e2b05075057038373a9062)
 - Specification/contract/pseudocode/vector sections: [§4 Pieces](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/README.md#4-pieces),
   [§6 Canonical manifest](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/README.md#6-canonical-manifest), [§10 Offering limits](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/README.md#10-offering-limits-and-shape),
   [§12 Manifest operation](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/README.md#12-manifest-operation), [§13 Download operation](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/README.md#13-download-operation)
-- Upstream issue/fix: [#24](https://github.com/beothorn/CR2SE/issues/24)
+- Upstream issue/fix: [#24](https://github.com/beothorn/CR2SE/issues/24), fixed in [42213c7](https://github.com/beothorn/CR2SE/commit/42213c7764ef7e29c8512741ad25269a9d754a03)
 
 ## Problem and evidence
 
@@ -85,4 +85,9 @@ storage). No workaround changes wire behavior.
 
 ## Resolution
 
-Pending.
+Fixed upstream in [42213c7](https://github.com/beothorn/CR2SE/commit/42213c7764ef7e29c8512741ad25269a9d754a03)
+as [File Sharing version 2, section 23](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/file-sharing/README.md#23-version-2-service-hash-tree-manifests).
+It follows the proposal, using service version 2 with the version 1 pricing model. Each offering hosts only its own manifest
+version, and Discovery records are unchanged. Every vector was computed by two independent implementations, and the proof
+length bound was checked exhaustively up to 299 leaves. TalkSphere implements it in steps 13 to 18 of the
+[large shares plan](../plans/19_Large_file_sharing/PLAN.md).

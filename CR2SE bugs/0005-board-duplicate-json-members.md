@@ -1,10 +1,10 @@
 # 0005: Board pseudocode permits duplicate-member policies that violate the specification
 
-- Status: reported upstream
+- Status: resolved
 - Affected CR2SE module: Board
 - Upstream revision: [d40b6278](https://github.com/beothorn/CR2SE/tree/d40b6278f24430e814d7fa82094f57261bfcac9f)
 - Upstream issue: https://github.com/beothorn/CR2SE/issues/8
-- Resolution: pending upstream; normative-rule handling is implemented locally.
+- Resolution: fixed upstream in [85ce1ed](https://github.com/beothorn/CR2SE/commit/85ce1edb185c69ffcfec8a7d08fa06f89519e283) (issue closed); verified that the Board pseudocode now rejects duplicate decoded members at every depth and non-namespaced preconditions. TalkSphere already enforced the normative rules, so no implementation change is needed.
 - Duplicate search: open and closed repository issues searched for Board and the relevant duplicate/precondition terms on 2026-11-06; no matching report found.
 
 ## Evidence

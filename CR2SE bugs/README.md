@@ -11,8 +11,8 @@ Confirmed reports:
 
 - [0004: Secret cleanup guards start too late](0004-secret-cleanup-guards.md) — resolved upstream in [d40b627](https://github.com/beothorn/CR2SE/commit/d40b6278f24430e814d7fa82094f57261bfcac9f); reported as [#7](https://github.com/beothorn/CR2SE/issues/7), with local adoption tracked in the [Identity plan](../plans/3_Identity_module/PLAN.md).
 
-- [0005: Board duplicate-member pseudocode contradicts mandatory rejection](0005-board-duplicate-json-members.md) — reported upstream as [#8](https://github.com/beothorn/CR2SE/issues/8).
-- [0006: Board precondition validation contradicts required nonempty names](0006-board-precondition-validation.md) — reported upstream as [#9](https://github.com/beothorn/CR2SE/issues/9).
+- [0005: Board duplicate-member pseudocode contradicts mandatory rejection](0005-board-duplicate-json-members.md) — resolved upstream as [#8](https://github.com/beothorn/CR2SE/issues/8).
+- [0006: Board precondition validation contradicts required nonempty names](0006-board-precondition-validation.md) — resolved upstream as [#9](https://github.com/beothorn/CR2SE/issues/9).
 
 - [0007: Check timeout charging after provider commitment is ambiguous](0007-check-timeout-settlement.md) — resolved upstream as [#10](https://github.com/beothorn/CR2SE/issues/10).
 
@@ -28,7 +28,7 @@ Confirmed reports:
 - [0016: Public File Sharing shareUnavailable has no wire failure code](0016-file-sharing-share-unavailable-code.md) — resolved upstream as [#21](https://github.com/beothorn/CR2SE/issues/21).
 - [0017: File Sharing pseudocode checks share availability after reserving payment](0017-file-sharing-download-pseudocode-order.md) — resolved upstream as [#22](https://github.com/beothorn/CR2SE/issues/22).
 - [0018: File Sharing catalog pseudocode omits expiry, availability and more](0018-file-sharing-catalog-pseudocode.md) — resolved upstream as [#23](https://github.com/beothorn/CR2SE/issues/23).
-- [0019: File Sharing manifests make share size depend on piece size and move in one unresumable transfer](0019-file-sharing-manifest-bounds-share-size.md) — reported upstream as [#24](https://github.com/beothorn/CR2SE/issues/24).
+- [0019: File Sharing manifests make share size depend on piece size and move in one unresumable transfer](0019-file-sharing-manifest-bounds-share-size.md) — resolved upstream as [#24](https://github.com/beothorn/CR2SE/issues/24).
 
 Use filenames such as `0001-short-description.md`, choosing the next unused
 number, and copy [TEMPLATE.md](TEMPLATE.md). Link the exact upstream revision

@@ -1,7 +1,7 @@
 # Messaging handoff to node composition and the client journey
 
 Upstream behavior: [CR2SE 73edf2d](https://github.com/beothorn/CR2SE/tree/73edf2dc230bccb0f27f2ea6e06e938fff738862) (issue
-[beothorn/CR2SE#13](https://github.com/beothorn/CR2SE/issues/13) is open for the Peer Protocol `resource_limit` text). The module is
+[beothorn/CR2SE#13](https://github.com/beothorn/CR2SE/issues/13), the Peer Protocol `resource_limit` text, is accepted upstream). The module is
 complete at the engine, Services and Peer Protocol levels; the pieces below are what a node must fill in and what is still missing.
 
 ## What a provider node composes

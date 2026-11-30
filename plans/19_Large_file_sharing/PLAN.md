@@ -1,6 +1,8 @@
 # Large public shares plan
 
-Roadmap milestone 20. Planned only; no step is implemented yet.
+Roadmap milestone 20. Implemented against the pinned
+[42213c7](https://github.com/beothorn/CR2SE/tree/42213c7764ef7e29c8512741ad25269a9d754a03), which adds File Sharing version 2
+([section 23](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/file-sharing/README.md#23-version-2-service-hash-tree-manifests)).
 
 **Goal.** As with torrents, a share has no practical size limit: a 43 GB file shares with 16 KiB pieces, and a download
 that stops resumes where it stopped, from the same hosts or different ones. Today a share is capped at about 16 MiB
@@ -25,7 +27,7 @@ format and remove the dependency on piece size. Steps 19 to 23 make long transfe
 
 ## Checklist
 
-- [ ] **1.** Settle the version 2 hash-tree manifest upstream and pin the resulting revision.
+- [x] **1.** Settle the version 2 hash-tree manifest upstream and pin the resulting revision.
 - [ ] **2.** Show with failing tests that a node stops accepting paid operations after a fixed number.
 - [ ] **3.** Compact finished Services coordinator operations while keeping their replay guards.
 - [ ] **4.** Compact settled Ledger reservations and releases while keeping their replay guards.
@@ -53,20 +55,23 @@ format and remove the dependency on piece size. Steps 19 to 23 make long transfe
 
 ### 1. Settle the version 2 hash-tree manifest upstream and pin the resulting revision
 
-Report 0019 and [#24](https://github.com/beothorn/CR2SE/issues/24) propose the format: each file record carries the
-RFC 9162 Merkle root of its piece hashes instead of the hashes themselves, and each download returns the subtree hashes
-that prove its consecutive range against that root. Settle it in CR2SE, including the following:
+Done in [42213c7](https://github.com/beothorn/CR2SE/commit/42213c7764ef7e29c8512741ad25269a9d754a03), which closes
+[#24](https://github.com/beothorn/CR2SE/issues/24). The settled rules are:
 
-- the empty-file root;
-- the exact proof order and length;
-- whether the change is service version 2, and how offerings advertise it;
-- whether Discovery share records name the manifest version;
-- vectors (trees of 0, 1, 2, 3 and 5 leaves, start, middle and end range proofs, one version 2 manifest with its share ID);
-- acceptance cases (a forged proof, a proof of the wrong length, a range fetched from two hosts).
+- **Service version.** Version 2 is service version 2, using the version 1 pricing model.
+- **Manifest records.** Each file record carries the RFC 9162 root of its piece hashes; an empty file's root is
+  SHA-256 of the empty string. The smallest manifest is 102 bytes.
+- **Range proofs.** Every download returns the roots of the largest subtrees outside the returned range, left to right:
+  at most 64 hashes, never priced.
+- **Offerings.** Each offering hosts only its own manifest version and answers the other version with
+  `share_unavailable`. A requester holding only a share ID asks version 2 first.
+- **Discovery.** Share records are unchanged, because the share ID commits to the version byte.
+- **Vectors.** Roots for 0, 1, 2, 3 and 5 leaves, five proofs over file `T`, and two 102-byte manifests with their share
+  IDs. Two independent implementations reproduce all of them, and the proof bound was checked exhaustively up to 299
+  leaves.
+- **Acceptance cases.** FS-15 to FS-18.
 
-Recompute every vector independently, close the issue, mark 0019 resolved and pin the revision in this plan. Steps 13 to
-18 wait for this; steps 2 to 12 don't. If upstream settles on a different design, rewrite steps 13 to 18 to match it
-before implementing them.
+Report 0019 is resolved.
 
 ### 2. Show with failing tests that a node stops accepting paid operations after a fixed number
 

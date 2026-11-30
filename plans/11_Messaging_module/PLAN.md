@@ -55,7 +55,7 @@ Planned on 2026-11-22 against
 [CR2SE bc53df4](https://github.com/beothorn/CR2SE/tree/bc53df4041da9e62d9fb0c31bf9c6ff165e72d16).
 Rechecked the same day: upstream main is now
 [73edf2d](https://github.com/beothorn/CR2SE/commit/73edf2dc230bccb0f27f2ea6e06e938fff738862), which changes only the Peer
-Protocol `resource_limit` text (proposal [#13](https://github.com/beothorn/CR2SE/issues/13), still open) and nothing in
+Protocol `resource_limit` text (proposal [#13](https://github.com/beothorn/CR2SE/issues/13), since accepted) and nothing in
 Messaging. Recheck again before step 1 and record any newer change.
 
 - [Messaging specification, including the definition and price formulas](https://github.com/beothorn/CR2SE/blob/bc53df4041da9e62d9fb0c31bf9c6ff165e72d16/modules/messaging/README.md).
