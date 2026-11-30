@@ -69,7 +69,7 @@ impl State {
         let service = c.services.grant(
             c.local,
             services::authority::Action::Request,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let request = owner.client.request(
             &context(&grant, scope.deadline),
@@ -121,7 +121,7 @@ impl State {
         let service = c.services.grant(
             c.local,
             services::authority::Action::Request,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let select = c.board_authority.grant(
             c.local,
@@ -189,12 +189,12 @@ impl State {
         let service = c.services.grant(
             c.local,
             services::authority::Action::Request,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let observe = c.services.grant(
             c.local,
             services::authority::Action::Observe,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let association = scope.association(scope.local)?;
         let retry = c.runtime.retry_requester(
@@ -279,12 +279,12 @@ impl State {
             let service = c.services.grant(
                 c.local,
                 services::authority::Action::Request,
-                c.limits.state_bytes,
+                c.service_limits.state_bytes,
             )?;
             let coordinate = c.services.grant(
                 c.local,
                 services::authority::Action::Coordinate,
-                c.limits.state_bytes,
+                c.service_limits.state_bytes,
             )?;
             let sc = services_context(&service, scope.deadline);
             let cc = services_context(&coordinate, scope.deadline);
@@ -441,7 +441,7 @@ impl State {
         let coordinate = c.services.grant(
             c.local,
             services::authority::Action::Coordinate,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let cc = services_context(&coordinate, scope.deadline);
         self.receiver.take().ok_or(Error::Invalid)?.finish(

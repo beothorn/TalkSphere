@@ -6,7 +6,7 @@
 //! pieces are stored; matching pieces of a rejected answer are still kept. A host that refuses, answers wrongly or exhausts
 //! its bound is not asked again. An ambiguous accepted invocation is never retried: its pieces are reported as uncertain and
 //! left for a later, explicit run.
-use super::pieces::Pieces;
+use super::pieces::{Gap, Pieces};
 use crate::modules::{
     discovery::codec::ShareId,
     file_sharing::{
@@ -21,7 +21,10 @@ use crate::modules::{
     identity::api::IdentityId,
     services::handler::Check,
 };
-use std::{collections::BTreeSet, sync::Arc};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    sync::Arc,
+};
 
 /// Paid access to the candidate hosts, performed by composition.
 pub trait Hosts {
@@ -80,8 +83,8 @@ pub struct Report {
     pub complete: bool,
     /// Pieces stored by this run.
     pub stored: u32,
-    /// `(file index, piece index)` still missing, including uncertain ones.
-    pub missing: Vec<(u32, u32)>,
+    /// How many pieces are still missing, including uncertain ones.
+    pub missing: u64,
     /// Pieces whose request had an unknown outcome; not retried in this run.
     pub uncertain: Vec<(u32, u32)>,
     /// Credits spent per host, in host order.
@@ -158,16 +161,11 @@ pub fn download(
         None => fetch_manifest(share, store, &mut run)?,
     };
     if let Some(manifest) = &manifest {
+        // The missing runs are listed once; each request takes the front of the first run, so a large share costs one scan
+        // rather than one per request.
+        let mut gaps: VecDeque<Gap> = store.gaps(share, usize::MAX)?.into();
         let mut next_host = 0;
-        loop {
-            let wanted: Vec<(u32, u32)> = store
-                .missing(share)?
-                .into_iter()
-                .filter(|p| !uncertain.contains(p))
-                .collect();
-            let Some(&(file, first)) = wanted.first() else {
-                break;
-            };
+        while let Some(&gap) = gaps.front() {
             // The hosts are asked in turn; one that cannot take this range is skipped for it.
             let candidates: Vec<usize> =
                 (0..count).map(|i| (next_host + i) % count.max(1)).collect();
@@ -176,48 +174,65 @@ pub fn download(
                 let Some(terms) = run.terms(host) else {
                     continue;
                 };
-                let Some(range) = largest_range(manifest, &terms, &wanted, file, first) else {
+                // The longest range the offering allows and the host's remaining bound can pay for.
+                let Some((range, price)) =
+                    largest_range(manifest, &terms, gap, run.remaining(host))
+                else {
+                    if largest_range(manifest, &terms, gap, u64::MAX).is_some() {
+                        run.dropped[host] = Some(Dropped::Bound);
+                    }
                     continue;
                 };
                 let request = Request::Download {
                     share_id: share,
                     range,
                 };
-                let Ok(bytes) = range.bytes(manifest, &terms) else {
-                    continue;
-                };
-                let Ok(price) = terms.download_price(bytes) else {
-                    continue;
-                };
-                if price > run.remaining(host) {
-                    run.dropped[host] = Some(Dropped::Bound);
-                    continue;
-                }
                 progressed = true;
                 next_host = (host + 1) % count.max(1);
+                let mut settled = true;
                 match run.hosts.fetch(host, &request, Some(manifest), price) {
                     Ok((response, charged)) => {
                         run.spent[host] = run.spent[host].saturating_add(charged.min(price));
-                        let passed =
-                            check::download(&request, &response, manifest, &terms) == Check::Pass;
-                        // Pieces that match their hashes are kept even from an answer that fails as a whole.
-                        if let Response::Download { data, .. } = &response {
-                            let before = store.missing(share)?.len();
-                            let _ = store.record(share, &range, data);
-                            stored += (before - store.missing(share)?.len()) as u32;
-                        }
+                        // The requester contract already checked this answer before accepting it; storing verifies every
+                        // piece again, so one pass over the data decides both. Matching pieces of a failed answer are kept.
+                        let passed = match &response {
+                            Response::Download { data, .. } => match store
+                                .record(share, &range, data)
+                            {
+                                Ok(count) => {
+                                    stored += count;
+                                    true
+                                }
+                                Err(_) => {
+                                    stored +=
+                                        (range.first_piece..range.first_piece + range.piece_count)
+                                            .filter(|p| store.has(share, range.file_index, *p))
+                                            .count() as u32;
+                                    false
+                                }
+                            },
+                            _ => false,
+                        };
                         if !passed {
                             run.dropped[host] = Some(Dropped::Failed);
                         }
+                        // Pieces still missing after a failed answer are asked of the next host.
+                        settled = (range.first_piece..range.first_piece + range.piece_count)
+                            .all(|p| store.has(share, range.file_index, p));
                     }
                     Err(error) => {
                         if error == Error::Unknown {
                             for piece in range.first_piece..range.first_piece + range.piece_count {
                                 uncertain.insert((range.file_index, piece));
                             }
+                        } else {
+                            settled = false;
                         }
                         run.refuse(host, error);
                     }
+                }
+                if settled {
+                    advance(&mut gaps, range.piece_count);
                 }
                 break;
             }
@@ -227,12 +242,12 @@ pub fn download(
         }
     }
     let missing = match &manifest {
-        Some(_) => store.missing(share)?,
-        None => Vec::new(),
+        Some(_) => store.missing_count(share)?,
+        None => 0,
     };
     let complete = match &manifest {
         Some(m) => {
-            missing.is_empty()
+            missing == 0
                 && (0..m.files().len())
                     .all(|file| store.assemble(share, file as u32, |_| Ok(())).is_ok())
         }
@@ -295,30 +310,43 @@ fn fetch_manifest(
     Ok(None)
 }
 
-// The longest run of consecutive wanted pieces from `first` that the offering's download bound allows.
+// Drop `taken` pieces from the front of the first missing run, and the run itself once it is used up.
+fn advance(gaps: &mut VecDeque<Gap>, taken: u32) {
+    let Some(front) = gaps.front_mut() else {
+        return;
+    };
+    if taken >= front.count {
+        gaps.pop_front();
+    } else {
+        front.first += taken;
+        front.count -= taken;
+    }
+}
+
+// The longest range from the start of `gap` that the offering's download bound allows and `budget` credits pay for, with
+// its exact price.
 fn largest_range(
     manifest: &Manifest,
     terms: &Terms,
-    wanted: &[(u32, u32)],
-    file: u32,
-    first: u32,
-) -> Option<Range> {
-    let consecutive = wanted
-        .iter()
-        .enumerate()
-        .take_while(|(i, (f, p))| *f == file && *p == first + *i as u32)
-        .count() as u32;
+    gap: Gap,
+    budget: u64,
+) -> Option<(Range, u64)> {
     let piece = u64::from(manifest.piece_size().bytes());
     let allowed = u32::try_from(terms.maximum_download_bytes / piece).unwrap_or(u32::MAX);
-    let mut count = consecutive.min(allowed.max(1));
+    let mut count = gap.count.min(allowed.max(1));
     while count > 0 {
         let range = Range {
-            file_index: file,
-            first_piece: first,
+            file_index: gap.file,
+            first_piece: gap.first,
             piece_count: count,
         };
-        if range.bytes(manifest, terms).is_ok() {
-            return Some(range);
+        if let Some(price) = range
+            .bytes(manifest, terms)
+            .ok()
+            .and_then(|bytes| terms.download_price(bytes).ok())
+            .filter(|price| *price <= budget)
+        {
+            return Some((range, price));
         }
         count -= 1;
     }

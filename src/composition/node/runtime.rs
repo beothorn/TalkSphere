@@ -205,7 +205,8 @@ fn bridge_config(transport: &Transport) -> BridgeConfig {
         connections: transport.config.options().transport.limits().connections,
         exchanges: 32,
         workers: 4,
-        input_bytes: 131_072,
+        // One whole value may arrive before the worker drains it: the largest is a 4 MiB File Sharing download.
+        input_bytes: crate::composition::server::config::STREAM_BUFFER_BYTES,
         output_bytes: peer::record::CONTROL_MAX + 5,
         memory_bytes: 128_000_000,
         controls_per_second: 64,

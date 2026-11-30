@@ -227,7 +227,7 @@ impl Handler {
         };
         Ok(json!({
             "share": hex(&share.0), "complete": report.complete, "storedPieces": report.stored,
-            "missingPieces": report.missing.len(), "uncertainPieces": report.uncertain.len(),
+            "missingPieces": report.missing, "uncertainPieces": report.uncertain.len(),
             "extractedFiles": extracted,
             "spent": report.spent.iter().sum::<u64>() + located_spent, "locateSpent": located_spent,
             "hosts": contacts.iter().enumerate().map(|(index, c)| json!({
@@ -304,7 +304,7 @@ impl Handler {
             .map(|id| {
                 json!({
                     "share": hex(&id.0),
-                    "missingPieces": pieces.missing(id).map(|m| m.len()).ok(),
+                    "missingPieces": pieces.missing_count(id).ok(),
                 })
             })
             .collect();

@@ -38,6 +38,21 @@ pub const BUDGET: Budget = Budget {
     nodes: 4096,
     bytes: 65536,
 };
+/// Logical value budget of Public File Sharing: one download or manifest of up to 4 MiB plus its fields.
+pub const FILES_BUDGET: Budget = Budget {
+    depth: 12,
+    nodes: 4096,
+    bytes: crate::modules::file_sharing::profile::VALUE_BYTES,
+};
+/// Coordinator and Peer Protocol bounds that let several 4 MiB File Sharing results be in flight at once. Finished records
+/// are released once consumed, so these bound concurrent work, not history.
+fn service_limits() -> services::contract::Limits {
+    services::contract::Limits {
+        bodies: 8 * crate::modules::file_sharing::profile::VALUE_BYTES,
+        state_bytes: 12 * crate::modules::file_sharing::profile::VALUE_BYTES,
+        ..Default::default()
+    }
+}
 /// Upper bound for each owner call made during startup.
 const STARTUP_DEADLINE: Duration = Duration::from_secs(30);
 /// Authority lifetime budget for local grants, in bytes of control traffic.
@@ -334,7 +349,7 @@ pub fn open(
             signer: authority.clone(),
             catalogue: &catalogues.files,
             pieces: client.files.clone(),
-            budget: BUDGET,
+            budget: FILES_BUDGET,
         },
         &registry,
         &sc,
@@ -353,13 +368,13 @@ pub fn open(
             services::runtime::Config {
                 local,
                 authority: services.clone(),
-                limits: Default::default(),
+                limits: service_limits(),
             },
             &services::contract::Context {
                 grant: if create { &register } else { &recover },
                 ..sc
             },
-            services::linux::FileStore::open(&layout.services(), Default::default(), create)
+            services::linux::FileStore::open(&layout.services(), service_limits(), create)
                 .map_err(stage("Services store"))?,
             accounting,
             registry.clone(),
@@ -462,10 +477,11 @@ pub fn open(
             bodies: 16,
             nodes: 4096,
             quotes: 8,
-            state_bytes: 1_048_576,
+            // One File Sharing body of up to 4 MiB plus framing; other families stay within their own smaller budgets.
+            state_bytes: crate::modules::file_sharing::profile::VALUE_BYTES + 262_144,
             ..Default::default()
         },
-        service_limits: Default::default(),
+        service_limits: service_limits(),
     })
     .map_err(stage("Peer Protocol endpoint"))?;
     Ok(Owners {

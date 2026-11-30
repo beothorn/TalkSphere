@@ -84,7 +84,7 @@ impl Bridge {
                         return Ok(None);
                     }
                     if bytes.len() > self.config.input_bytes.saturating_sub(entry.input_bytes)
-                        || entry.pending.len() >= 64
+                        || entry.pending.len() >= self.config.pending_frames()
                     {
                         entry.closing = true;
                         entry.termination = Some(Stop::Resource);
@@ -107,7 +107,7 @@ impl Bridge {
                     .iter_mut()
                     .find(|e| e.stream == stream && !e.closing && e.closed.is_none())
                 {
-                    if entry.pending.len() >= 64 {
+                    if entry.pending.len() >= self.config.pending_frames() {
                         entry.closing = true;
                         entry.termination = Some(Stop::Resource);
                         cancel(

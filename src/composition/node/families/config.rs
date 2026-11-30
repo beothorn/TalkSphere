@@ -630,10 +630,11 @@ mod tests {
         let section = Section::parse(Family::Files, &json!({})).unwrap().unwrap();
         assert_eq!(section.capacity("shares"), Some(64));
         let offering = section.offering(IdentityId([1; 32])).unwrap();
-        assert_eq!(offering.source["info"]["maximumDownloadBytes"], 16_384);
+        assert_eq!(offering.source["info"]["maximumDownloadBytes"], 4_194_304);
+        assert_eq!(offering.source["info"]["maximumManifestBytes"], 4_194_304);
         for too_large in [
-            json!({"info": {"maximumDownloadBytes": 16_385}}),
-            json!({"info": {"maximumManifestBytes": 32_769}}),
+            json!({"info": {"maximumDownloadBytes": 4_194_305}}),
+            json!({"info": {"maximumManifestBytes": 4_194_305}}),
             json!({"info": {"maximumFiles": 257}}),
             json!({"info": {"maximumCatalogResults": 65}}),
         ] {

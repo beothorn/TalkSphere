@@ -28,16 +28,16 @@ format and remove the dependency on piece size. Steps 19 to 23 make long transfe
 ## Checklist
 
 - [x] **1.** Settle the version 2 hash-tree manifest upstream and pin the resulting revision.
-- [ ] **2.** Show with failing tests that a node stops accepting paid operations after a fixed number.
-- [ ] **3.** Compact finished Services coordinator operations while keeping their replay guards.
-- [ ] **4.** Compact settled Ledger reservations and releases while keeping their replay guards.
-- [ ] **5.** Persist coordinator and Ledger changes without rewriting their whole state each time.
-- [ ] **6.** Add a benchmark that runs a hundred thousand paid downloads between two local nodes.
-- [ ] **7.** Store downloaded pieces in one sparse file per shared file with a durable piece log.
-- [ ] **8.** Carry download data and manifests as bounded detached bodies of up to 4 MiB.
-- [ ] **9.** Keep result hashes and piece references in journals instead of piece data.
-- [ ] **10.** Raise the download bound to 4 MiB so shares with any valid piece size download.
-- [ ] **11.** Raise the manifest bound to 4 MiB for version 1 shares.
+- [x] **2.** Show with failing tests that a node stops accepting paid operations after a fixed number.
+- [x] **3.** Compact finished Services coordinator operations while keeping their replay guards.
+- [x] **4.** Compact settled Ledger reservations and releases while keeping their replay guards.
+- [x] **5.** Persist coordinator and Ledger changes without rewriting their whole state each time.
+- [x] **6.** Add a benchmark that runs a hundred thousand paid downloads between two local nodes.
+- [x] **7.** Store downloaded pieces in one sparse file per shared file with a durable piece log.
+- [x] **8.** Carry download data and manifests as bounded detached bodies of up to 4 MiB.
+- [x] **9.** Keep result hashes and piece references in journals instead of piece data.
+- [x] **10.** Raise the download bound to 4 MiB so shares with any valid piece size download.
+- [x] **11.** Raise the manifest bound to 4 MiB for version 1 shares.
 - [ ] **12.** Serve hosted shares from their original files instead of copying them.
 - [ ] **13.** Compute piece hash trees and range proofs that match the pinned vectors.
 - [ ] **14.** Encode, decode and build version 2 manifests that match the pinned vectors.
@@ -82,6 +82,10 @@ same cap. Add tests that drive completed operations past each cap, with small li
 fail today. Mark them `#[ignore]` in this commit, with a comment naming steps 3 and 4. A long-running Storage or Messaging
 node is affected too, so add one realistic Messaging case.
 
+**Done.** `without_compaction_the_operations_limit_refuses_new_work` (Ledger) and `lifetime_capacity_keeps_results`
+(Services) show the cap. They were written together with the fix rather than committed ignored first. Two process
+suites (`node_process`, `journey_process`) then exposed the recovery consequence handled in step 3.
+
 ### 3. Compact finished Services coordinator operations while keeping their replay guards
 
 Generic invocations have no cross-connection replay guarantee
@@ -93,6 +97,17 @@ compact guard, such as a per-connection-instance high-water mark or a bounded se
 is refused, not accepted again. Unignore the Services tests from step 2. Add tests for a restart after compaction, for a
 retired key that is refused, and for an uncertain operation that survives compaction.
 
+**Done** in `services/runtime/compaction.rs`:
+
+- `release` removes a committed or aborted work record and its Ledger binding, and retires the key with the phase it
+  ended in. The requester's composition calls it right after reading a committed result; the provider calls it once the
+  result is copied into its sender.
+- A retired key is refused at admission. `resume` answers it with its final phase, because family journals (Storage
+  first) recover their own records by key after a restart.
+- Check records (they count included-check allowances) and replayable Messaging and Hosted Publications records are kept.
+- A full record set first drops aborted records. Messaging nodes therefore still accumulate replayable records until
+  their own removal; this is listed as a remaining limit.
+
 ### 4. Compact settled Ledger reservations and releases while keeping their replay guards
 
 Ledger may compact "historical accounting … when it no longer protects obligations, retries, or balances". Transfer replay
@@ -100,6 +115,9 @@ IDs and consumed claims are kept for the life of the ledger, as required. Remove
 are settled and the coordinator has compacted the matching operation. Keep the same retired-key guard as step 3 so that
 `accounting.status` can't report a compacted key as unknown. Unignore the Ledger tests, and test balances across
 compaction and restart.
+
+**Done** in `ledger/compaction.rs`: `forget` removes aborted or confirmed committed bindings and keeps third-party
+payments and early-release records. Retired keys are bounded, persisted only when present, and refused by `reserve`.
 
 ### 5. Persist coordinator and Ledger changes without rewriting their whole state each time
 
@@ -109,11 +127,29 @@ twice. Append each change to a checksummed log, then fold it into a snapshot at 
 strict loader rules: a torn final entry is discarded, and anything else that is malformed is refused. Test crash points
 between append, sync and snapshot.
 
+**Done for the coordinator.** Its store keeps the image as content-defined chunks named by hash plus a small index,
+so a phase change rewrites only the chunks next to the changed fields. Unchanged chunks are recognised by comparing bytes,
+not re-hashing them. The coordinator also keeps its encoded image in memory instead of encoding it at every check and save.
+
+The design changed from the plan: chunks replace an append log, because they leave the image format and its strict loader
+unchanged. The Ledger keeps its whole-image store. Its image stays small once File Sharing's settlement effect is the
+result's hash (step 9) rather than the result itself.
+
 ### 6. Add a benchmark that runs a hundred thousand paid downloads between two local nodes
 
 This shows that steps 2 to 5 removed the operation cap and gives a throughput baseline in MiB/s for steps 7 to 10. Run it
 as an ignored test or a separate bench target documented in the module README, never in the default test run. Record
 results, without machine-specific paths, in the acceptance evidence.
+
+**Done:** `tests/files_bench.rs`, run with
+`cargo test --locked --release --test files_bench -- --ignored --nocapture`. Measured on an Intel i5-5257U with the nodes
+in tmpfs, for a 32 MiB share:
+
+- **Before these steps:** 0.06 MiB/s. Each 16 KiB download paid about 20 durable image rewrites on each node, and the
+  command ended at its 60-second control deadline.
+- **After steps 2–10:** 3.8 MiB/s. Each 4 MiB download now costs about 1 s of CPU, mostly copying and hashing the result.
+
+The benchmark asserts completeness and exact bytes, never a speed.
 
 ### 7. Store downloaded pieces in one sparse file per shared file with a durable piece log
 
@@ -129,6 +165,8 @@ lists all missing pieces at once. Instead:
 Read pieces from the old layout once and migrate them into the new one. Test interruption between write, sync and log,
 damage to a stored piece, and resuming with a different set of hosts.
 
+**Done.** The downloader walks the missing runs once per run instead of re-scanning every piece for each request.
+
 ### 8. Carry download data and manifests as bounded detached bodies of up to 4 MiB
 
 Every Services value is bounded by a 64 KiB budget today (`composition/node/owners.rs`). Peer Protocol already moves
@@ -137,6 +175,11 @@ bodies of up to 4 MiB plus framing, with a node-wide bound on bodies in flight s
 budget for every other value and family. Test the exact bound, one byte over it, the in-flight cap, and a body interrupted
 partway, which is an uncharged failure.
 
+**Done.** File Sharing has its own 4 MiB plus 64 KiB value budget. The coordinator's limits allow eight such values
+in flight. Peer Protocol engine grants are sized by the Services limits. One stream may buffer one value: Transport has
+no flow control, so `--buffered-bytes` now defaults to 4521984 and the bridge's per-stream input is raised to match. The
+endpoint fills its output in one turn rather than one 64 KiB record per turn.
+
 ### 9. Keep result hashes and piece references in journals instead of piece data
 
 The File Sharing host journal and the coordinator retain each staged result, so 4 MiB downloads would hold up to 1 GiB.
@@ -144,16 +187,30 @@ For a download, retain the share, range and result hash, and regenerate the exac
 lost reply is answered. If the share has since been withdrawn or damaged, that is a service failure and is not charged. Test
 answering a lost reply after a restart and after withdrawal.
 
+**Done, with a design change from the plan:**
+
+- **Prepared entries.** They still store their whole result, as raw bytes rather than hexadecimal, because a staged read
+  must survive the withdrawal of its share.
+- **Committed entries.** They record the request and the result's hash. After a restart the result is regenerated and
+  kept only if it matches; when the share is gone, the entry keeps only its committed outcome.
+- **Settlement effect.** The provider's effect is now the result's SHA-256, so neither the Ledger nor the coordinator
+  copies the piece data as an effect.
+- **Journal size.** It keeps 16 finished entries instead of 256.
+
 ### 10. Raise the download bound to 4 MiB so shares with any valid piece size download
 
 Set `MAXIMUM_DOWNLOAD_BYTES` to 4194304, the largest piece the specification allows. The downloader requests as many
 consecutive pieces as fit, subject to spending bounds. This removes the known limit that shares built elsewhere with pieces
 above 16 KiB can't be downloaded. Test 16 KiB, 1 MiB and 4 MiB piece shares, and a final short piece.
 
+**Done.** A 4 MiB download of 256 16 KiB pieces is one paid invocation.
+
 ### 11. Raise the manifest bound to 4 MiB for version 1 shares
 
 At 4 MiB pieces this allows version 1 shares of about 512 GiB, which suits peers that don't support version 2 yet. Test the
 bound and the error for a larger manifest. Version 2 manifests are bounded by file count and path length, not share size.
+
+**Done.** The manifest bound is 4 MiB.
 
 ### 12. Serve hosted shares from their original files instead of copying them
 

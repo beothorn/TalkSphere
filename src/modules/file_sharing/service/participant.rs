@@ -56,10 +56,12 @@ impl Participant {
         self.ready.load(Ordering::SeqCst)
     }
 
-    /// The staged or committed result of an operation.
+    /// The staged or committed result of an operation; `None` also for a committed result that could not be produced again
+    /// after a restart.
     pub fn result(&self, key: OperationKey) -> Option<Vec<u8>> {
         match self.journal.get(key) {
-            Some(Entry::Prepared { result, .. } | Entry::Committed { result }) => Some(result),
+            Some(Entry::Prepared { result, .. }) => Some(result),
+            Some(Entry::Committed { result }) if !result.is_empty() => Some(result),
             _ => None,
         }
     }
@@ -69,6 +71,19 @@ impl Participant {
     /// `Unavailable` before recovery or without randomness; `Conflict` for another result or a finished key; `Limit` or
     /// `Storage` from the journal.
     pub fn prepare(&self, key: OperationKey, result: &[u8]) -> Result<[u8; 32], Error> {
+        self.prepare_from(key, result, None)
+    }
+
+    /// Like [`Participant::prepare`], journaling `source`, the request the result can be produced from again, instead of
+    /// the result itself.
+    /// # Errors
+    /// As for [`Participant::prepare`].
+    pub fn prepare_from(
+        &self,
+        key: OperationKey,
+        result: &[u8],
+        source: Option<&[u8]>,
+    ) -> Result<[u8; 32], Error> {
         tracing::trace!("Staging a File Sharing result");
         if let Some(entry) = self.journal.get(key) {
             return match entry {
@@ -86,12 +101,13 @@ impl Participant {
         self.entropy
             .fill(&mut token)
             .map_err(|_| Error::Unavailable)?;
-        self.journal.put(
+        self.journal.put_from(
             key,
             Entry::Prepared {
                 result: result.to_vec(),
                 token,
             },
+            source,
         )?;
         Ok(token)
     }

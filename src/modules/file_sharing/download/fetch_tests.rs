@@ -118,7 +118,7 @@ fn a_single_host_completes_once() {
     let (_g, mut model, share, store, _out) = world("single", &[Mode::Honest], false);
     let report = download(share, &store, &mut model, bounds()).unwrap();
     assert!(report.complete);
-    assert_eq!((report.stored, report.missing.len()), (2, 0));
+    assert_eq!((report.stored, report.missing), (2, 0));
     assert_eq!(model.asked, vec![(0, "manifest"), (0, "download")]);
     model.asked.clear();
     let again = download(share, &store, &mut model, bounds()).unwrap();
@@ -190,14 +190,14 @@ fn bounds_and_absent_shares_stop_the_download() {
         &store,
         &mut model,
         Bounds {
-            // The manifest costs 2 and the two pieces 2 more.
+            // The manifest costs 2 and the two pieces 2 more: the remaining credit buys one piece, then the bound stops.
             per_host: 3,
             total: 100,
         },
     )
     .unwrap();
     assert!(!report.complete);
-    assert_eq!(report.spent, vec![2]);
+    assert_eq!((report.spent, report.stored), (vec![3], 1));
     assert_eq!(report.dropped, vec![(0, Dropped::Bound)]);
     let report = download(
         share,
@@ -212,6 +212,6 @@ fn bounds_and_absent_shares_stop_the_download() {
     assert_eq!(report.spent, vec![0]);
     let (_g, mut model, _, store, _out) = world("absent", &[Mode::Missing], false);
     let report = download(ShareId([7; 32]), &store, &mut model, bounds()).unwrap();
-    assert!(!report.complete && report.missing.is_empty());
+    assert!(!report.complete && report.missing == 0);
     assert_eq!(report.spent, vec![0]);
 }

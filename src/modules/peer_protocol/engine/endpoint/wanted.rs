@@ -36,7 +36,7 @@ pub(super) fn provider<
     let service = c.services.grant(
         c.local,
         services::authority::Action::Invoke,
-        c.limits.state_bytes,
+        c.service_limits.state_bytes,
     )?;
     let current = plan.cache.current(scope.deadline);
     let association = scope.association(scope.peer)?;

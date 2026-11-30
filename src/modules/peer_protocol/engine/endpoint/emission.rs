@@ -1,5 +1,7 @@
 //! Bounded emission retains sender progress and advances exact exchange ordering before Transport sees bytes.
 use super::*;
+/// Most records one pump turn encodes; bounded so one large result cannot monopolise a worker.
+const PUMP_RECORDS: usize = 64;
 impl<P: services::persistence::Persistence, L: ledger::persistence::Persistence> Stream<P, L> {
     // Preserve exact validated response bytes and phase before admitting them to the bridge's bounded queue.
     pub(super) fn emit(&mut self, output: &mut Output, record: &Record) -> Result<(), Error> {
@@ -13,9 +15,21 @@ impl<P: services::persistence::Persistence, L: ledger::persistence::Persistence>
         }
         output.enqueue(record)
     }
-    // Encode one source record within remaining output capacity, without advancing on local backpressure.
+    // Encode source records while output capacity remains, without advancing on local backpressure. Filling the queue in
+    // one turn matters for a large result: one record per turn would cost a worker round trip per 64 KiB.
     pub(super) fn pump(&mut self, output: &mut Output) -> Result<(), Error> {
         tracing::trace!("Filling bounded endpoint output from committed sources");
+        for _ in 0..PUMP_RECORDS {
+            let before = output.available();
+            self.pump_one(output)?;
+            if self.end_requested || output.available() == 0 || output.available() == before {
+                break;
+            }
+        }
+        Ok(())
+    }
+    // Encode one source record within remaining output capacity, without advancing on local backpressure.
+    fn pump_one(&mut self, output: &mut Output) -> Result<(), Error> {
         let Phase::Sending(source) = &mut self.phase else {
             return Ok(());
         };

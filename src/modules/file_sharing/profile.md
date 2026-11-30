@@ -4,12 +4,12 @@ Finite local limits; they are not protocol maxima.
 
 | Limit | Value |
 |---|---|
-| Services value budget | 65536 bytes |
+| File Sharing value budget | 4259840 bytes (4 MiB plus 64 KiB for fields) |
 | Piece size of shares built here | 16384 bytes |
-| Largest piece data per download | 16384 bytes (one piece) |
-| Largest manifest | 32768 bytes (about 1000 pieces, 16 MiB) |
+| Largest piece data per download | 4194304 bytes (256 pieces of 16 KiB, or one piece of the largest size) |
+| Largest manifest | 4194304 bytes |
 | Files per share | 256 |
 | Records per catalog page | 64 |
 
-A piece is indivisible, so a share built with pieces larger than the download bound cannot be downloaded by this node. Such a
-request is refused as a whole; nothing partial is returned.
+Every valid piece size (16 KiB to 4 MiB) can be downloaded. A download range is never split inside a piece; the
+downloader asks for as many consecutive pieces as the offering's bound and its spending bound allow.

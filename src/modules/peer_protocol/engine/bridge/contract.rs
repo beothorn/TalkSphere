@@ -155,6 +155,11 @@ pub struct Config {
     pub lifetime: Duration,
 }
 impl Config {
+    // Most undrained input entries per stream: enough for `input_bytes` in 4 KiB frames, and never fewer than 64, so many
+    // tiny frames cannot cost unbounded bookkeeping.
+    pub(super) fn pending_frames(&self) -> usize {
+        self.input_bytes.div_ceil(4096).max(64)
+    }
     // Reserve worst-case decoder/record handoff copies, queued input and encoded output ownership.
     pub(super) fn reservation(&self) -> Result<usize, Error> {
         tracing::trace!("Validating aggregate peer adapter memory reservations");

@@ -1,7 +1,7 @@
 //! Effect-free server policy validation before private storage or network acquisition.
 use crate::modules::{
     identity::{api::Contact, contact},
-    transport::config::{MAX_FRAME_BYTES, MAX_PAYLOAD_BYTES, ResourceLimits, TransportConfig},
+    transport::config::{MAX_FRAME_BYTES, ResourceLimits, TransportConfig},
 };
 use std::{
     collections::BTreeSet,
@@ -43,7 +43,9 @@ impl Options {
                     connections: 64,
                     streams_per_connection: 128,
                     outbound_bytes: 64 * MAX_FRAME_BYTES,
-                    buffered_bytes_per_stream: MAX_PAYLOAD_BYTES,
+                    // Transport has no flow control, so a stream must buffer one whole value that its consumer has not
+                    // drained yet; the largest is a 4 MiB File Sharing download.
+                    buffered_bytes_per_stream: STREAM_BUFFER_BYTES,
                 },
                 Duration::from_secs(10),
             )?,
@@ -51,6 +53,8 @@ impl Options {
         })
     }
 }
+/// Unconsumed received bytes one stream may buffer: one File Sharing value plus framing.
+pub const STREAM_BUFFER_BYTES: usize = crate::modules::file_sharing::profile::VALUE_BYTES + 262_144;
 /// Invalid local policy, without sensitive path or contact diagnostic contents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigError {
@@ -127,7 +131,7 @@ mod tests {
         );
         assert_eq!(
             options.transport.limits().buffered_bytes_per_stream,
-            MAX_PAYLOAD_BYTES
+            STREAM_BUFFER_BYTES
         );
         assert_eq!(options.shutdown_timeout, Duration::from_secs(5));
     }

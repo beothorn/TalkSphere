@@ -62,7 +62,7 @@ impl State {
         let service = c.services.grant(
             c.local,
             services::authority::Action::Request,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let association = scope.association(scope.local)?;
         let request = owner.checks.request(
@@ -116,12 +116,12 @@ impl State {
             let service = c.services.grant(
                 c.local,
                 services::authority::Action::Request,
-                c.limits.state_bytes,
+                c.service_limits.state_bytes,
             )?;
             let coordinate = c.services.grant(
                 c.local,
                 services::authority::Action::Coordinate,
-                c.limits.state_bytes,
+                c.service_limits.state_bytes,
             )?;
             let rc = context(&request_grant, self.scope.deadline);
             let sc = services_context(&service, self.scope.deadline);
@@ -229,7 +229,7 @@ impl State {
             let grant = c.services.grant(
                 c.local,
                 services::authority::Action::Coordinate,
-                c.limits.state_bytes,
+                c.service_limits.state_bytes,
             )?;
             let drained = output.drained_at().ok_or(Error::Conflict)?;
             sender.mark_sent_at(
@@ -261,7 +261,7 @@ impl State {
         let grant = config.services.grant(
             config.local,
             services::authority::Action::Coordinate,
-            config.limits.state_bytes,
+            config.service_limits.state_bytes,
         )?;
         let context = services_context(
             &grant,
@@ -301,7 +301,7 @@ impl State {
         let coordinate = c.services.grant(
             c.local,
             services::authority::Action::Coordinate,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let cc = services_context(&coordinate, self.scope.deadline);
         self.receiver.take().ok_or(Error::Invalid)?.finish_at(

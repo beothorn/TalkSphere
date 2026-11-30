@@ -15,17 +15,17 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
         let service_invoke = config.services.grant(
             config.local,
             services::authority::Action::Invoke,
-            config.limits.state_bytes,
+            config.service_limits.state_bytes,
         )?;
         let recover = config.services.grant(
             config.local,
             services::authority::Action::Recover,
-            config.limits.state_bytes,
+            config.service_limits.state_bytes,
         )?;
         let observe = config.services.grant(
             config.local,
             services::authority::Action::Observe,
-            config.limits.state_bytes,
+            config.service_limits.state_bytes,
         )?;
         let pc = context(&invoke, self.scope.deadline);
         let sc = services_context(&service_invoke, self.scope.deadline);
@@ -130,7 +130,7 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
         let service = config.services.grant(
             config.local,
             services::authority::Action::Invoke,
-            config.limits.state_bytes,
+            config.service_limits.state_bytes,
         )?;
         let pc = context(&invoke, self.scope.deadline);
         let sc = services_context(&service, self.scope.deadline);
@@ -188,7 +188,7 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
         let service = c.services.grant(
             c.local,
             services::authority::Action::Invoke,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let proposal = owner.offerer.proposal(
             &context(&invoke, self.scope.deadline),
@@ -213,12 +213,12 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
         let invoke = c.services.grant(
             c.local,
             services::authority::Action::Invoke,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let coordinate = c.services.grant(
             c.local,
             services::authority::Action::Coordinate,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let select = c.board_authority.grant(
             c.local,
@@ -449,12 +449,12 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
             let coordinate = c.services.grant(
                 c.local,
                 services::authority::Action::Coordinate,
-                c.limits.state_bytes,
+                c.service_limits.state_bytes,
             )?;
             let observe = c.services.grant(
                 c.local,
                 services::authority::Action::Observe,
-                c.limits.state_bytes,
+                c.service_limits.state_bytes,
             )?;
             peer::failure::abort_provider(
                 &context(&invoke, self.scope.deadline),
@@ -488,7 +488,7 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
                 let grant = c.services.grant(
                     c.local,
                     services::authority::Action::Invoke,
-                    c.limits.state_bytes,
+                    c.service_limits.state_bytes,
                 )?;
                 self.owner
                     .issuer

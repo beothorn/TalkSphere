@@ -89,8 +89,17 @@ fn only_verified_pieces_are_kept() {
     );
     // The matching piece of an over-long answer is still kept, so both pieces are now stored.
     assert_eq!(store.missing(m.id()), Ok(vec![]));
-    std::fs::write(store.piece_path(m.id(), 0, 0), b"damaged").unwrap();
+    // Damaged stored bytes are detected when read, and assembling marks the piece missing so it is fetched again.
+    let part = std::fs::OpenOptions::new()
+        .write(true)
+        .open(store.part_path(m.id(), 0))
+        .unwrap();
+    std::os::unix::fs::FileExt::write_all_at(&part, b"damaged", 0).unwrap();
     assert_eq!(store.piece(m.id(), 0, 0), Err(Error::Storage));
+    assert_eq!(
+        store.assemble(m.id(), 0, |_| Ok(())),
+        Err(Error::NotAvailable)
+    );
     assert_eq!(store.missing(m.id()), Ok(vec![(0, 0)]));
     assert_eq!(
         store.record(ShareId([1; 32]), &range(0, 1), &data),
@@ -147,4 +156,87 @@ fn shares_are_separate_and_bounded() {
     )
     .unwrap();
     assert_eq!(small.begin(&m).err(), Some(Error::Limit));
+}
+
+// A crash after a range's bytes were written but before its hashes were: the pieces read as missing after reopening and are
+// fetched again, never trusted.
+#[test]
+fn bytes_without_recorded_hashes_are_missing() {
+    let dir = Scratch::new("pieces-torn");
+    let (m, data) = (share(), content());
+    let store = Pieces::open(&dir.0, limits()).unwrap();
+    store.begin(&m).unwrap();
+    std::fs::write(store.part_path(m.id(), 0), &data).unwrap();
+    drop(store);
+    let store = Pieces::open(&dir.0, limits()).unwrap();
+    assert_eq!(store.missing_count(m.id()), Ok(2));
+    // A recorded hash that is not the manifest's (a torn or foreign write) is not trusted either.
+    let hashes = dir.0.join(hex(&m.id().0)).join("0.hashes");
+    std::fs::write(&hashes, [7u8; 64]).unwrap();
+    drop(store);
+    let store = Pieces::open(&dir.0, limits()).unwrap();
+    assert_eq!(store.missing_count(m.id()), Ok(2));
+    assert_eq!(store.record(m.id(), &range(0, 2), &data), Ok(2));
+    assert_eq!(store.record(m.id(), &range(0, 2), &data), Ok(0));
+    assert_eq!(store.missing_count(m.id()), Ok(0));
+}
+
+// Missing pieces are listed as runs in file and piece order, bounded by the requested count.
+#[test]
+fn gaps_list_runs_of_missing_pieces() {
+    let dir = Scratch::new("pieces-gaps");
+    let data: Vec<u8> = (0..5 * 16_384u32).map(|i| (i % 253) as u8).collect();
+    let m = Manifest::new(
+        PieceSize::new(16_384).unwrap(),
+        vec![file(&["a"], &data), file(&["b"], &data[..16_384])],
+    )
+    .unwrap();
+    let store = Pieces::open(&dir.0, limits()).unwrap();
+    store.begin(&m).unwrap();
+    store
+        .record(m.id(), &range(2, 1), &data[2 * 16_384..3 * 16_384])
+        .unwrap();
+    let gap = |file, first, count| Gap { file, first, count };
+    assert_eq!(
+        store.gaps(m.id(), usize::MAX),
+        Ok(vec![gap(0, 0, 2), gap(0, 3, 2), gap(1, 0, 1)])
+    );
+    assert_eq!(store.gaps(m.id(), 1), Ok(vec![gap(0, 0, 2)]));
+    assert_eq!(store.missing_count(m.id()), Ok(5));
+    assert_eq!(store.gaps(ShareId([9; 32]), 1), Err(Error::NotAvailable));
+}
+
+// A store written by an earlier version, one file per piece, is migrated on open: verified pieces move into the sparse
+// layout, a wrong one is dropped, and the old files are deleted.
+#[test]
+fn one_file_per_piece_stores_are_migrated() {
+    let dir = Scratch::new("pieces-legacy");
+    let (m, data) = (share(), content());
+    let store = Pieces::open(&dir.0, limits()).unwrap();
+    store.begin(&m).unwrap();
+    drop(store);
+    let share_dir = dir.0.join(hex(&m.id().0));
+    std::fs::write(share_dir.join("0-0.piece"), &data[..16_384]).unwrap();
+    std::fs::write(share_dir.join("0-1.piece"), b"wrong").unwrap();
+    let store = Pieces::open(&dir.0, limits()).unwrap();
+    assert_eq!(store.missing(m.id()), Ok(vec![(0, 1)]));
+    assert!(!share_dir.join("0-0.piece").exists() && !share_dir.join("0-1.piece").exists());
+    assert_eq!(store.piece(m.id(), 0, 0), Ok(data[..16_384].to_vec()));
+}
+
+// Piece flags across word boundaries: set, clear, count and runs.
+#[test]
+fn piece_flags_track_runs_across_words() {
+    let mut bits = Bits::new(130);
+    assert_eq!(bits.missing(), 130);
+    for i in 0..128 {
+        bits.set(i, true);
+    }
+    bits.set(200, true);
+    assert!(!bits.get(200));
+    assert_eq!(bits.gaps().collect::<Vec<_>>(), vec![(128, 2)]);
+    bits.set(5, false);
+    assert_eq!(bits.gaps().collect::<Vec<_>>(), vec![(5, 1), (128, 2)]);
+    assert_eq!(bits.missing(), 3);
+    assert_eq!(Bits::new(0).gaps().count(), 0);
 }

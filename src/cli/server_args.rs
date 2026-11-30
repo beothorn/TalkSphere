@@ -2,7 +2,7 @@
 use crate::composition::server::config::{Config, Options};
 use crate::modules::{
     identity::{api::Contact, contact},
-    transport::config::{MAX_FRAME_BYTES, MAX_PAYLOAD_BYTES, ResourceLimits, TransportConfig},
+    transport::config::{MAX_FRAME_BYTES, ResourceLimits, TransportConfig},
 };
 use std::{collections::BTreeSet, net::SocketAddr, path::PathBuf, time::Duration};
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,7 +57,7 @@ pub(super) fn parse(words: &[String]) -> Result<ServerArgs, String> {
         connections: 64,
         streams: 128,
         outbound: 64 * MAX_FRAME_BYTES,
-        buffered: MAX_PAYLOAD_BYTES,
+        buffered: crate::composition::server::config::STREAM_BUFFER_BYTES,
         handshake_ms: 10000,
         shutdown_ms: 5000,
     };

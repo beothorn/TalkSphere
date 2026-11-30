@@ -65,7 +65,7 @@ pub fn extract(store: &Pieces, share: ShareId, destination: &Path) -> Result<Vec
     {
         return Err(stop(Error::Invalid, &[]));
     }
-    if !store.missing(share).map_err(|e| stop(e, &[]))?.is_empty() {
+    if store.missing_count(share).map_err(|e| stop(e, &[]))? != 0 {
         return Err(stop(Error::NotAvailable, &[]));
     }
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;

@@ -21,7 +21,7 @@ use crate::{
                 client::{Client, Manifests},
                 journal::Journal,
                 participant::Participant,
-                provider::ServiceProvider,
+                provider::{ServiceProvider, regenerate},
                 recovery,
             },
             standard::Catalogue,
@@ -34,8 +34,9 @@ use crate::{
 };
 use std::{path::Path, sync::Arc};
 
-/// Retained journal entries of finished File Sharing operations.
-const JOURNAL_ENTRIES: usize = 256;
+/// Retained journal entries of finished File Sharing operations. A committed read is answered once on its original stream
+/// and generic invocations have no replay, so only a few are kept; each may hold a 4 MiB result.
+const JOURNAL_ENTRIES: usize = 16;
 /// Lifetime of the host's signed share records, in seconds (one week), within the offering's maximum.
 const RECORD_LIFETIME_SECONDS: u64 = 604_800;
 
@@ -166,8 +167,10 @@ fn open_host(
         Arc::new(SystemClock),
     ));
     let participant = Arc::new(Participant::new(
-        Journal::open(&inputs.dir.join("journal"), JOURNAL_ENTRIES)
-            .map_err(|_| failed("journal"))?,
+        Journal::open_with(&inputs.dir.join("journal"), JOURNAL_ENTRIES, &|source| {
+            regenerate(&engine, inputs.budget, inputs.budget.bytes, source)
+        })
+        .map_err(|_| failed("journal"))?,
         Arc::new(SystemRandom),
     ));
     participant.recover();
