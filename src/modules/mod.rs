@@ -23,3 +23,5 @@ pub mod public_feeds;
 pub mod discovery;
 
 pub mod file_sharing;
+
+pub mod computation;

@@ -33,14 +33,14 @@ None of this is claimed as a sandbox against a determined attacker.
 ## Checklist
 
 - [x] **1.** Settle the two reported Computation defects upstream and pin the resulting revision.
-- [ ] **2.** Choose and pin the JavaScript engine and record why.
-- [ ] **3.** Validate Computation offerings and their exact metered prices.
-- [ ] **4.** Validate invocation inputs and runtime pairs before acceptance.
+- [x] **2.** Choose and pin the JavaScript engine and record why.
+- [x] **3.** Validate Computation offerings and their exact metered prices.
+- [x] **4.** Validate invocation inputs and runtime pairs before acceptance.
 - [ ] **5.** Evaluate one source in a separate worker process that limits itself first.
-- [ ] **6.** Time the execution interval on a monotonic clock and choose the outcome.
-- [ ] **7.** Bound result and diagnostic text as settled upstream.
-- [ ] **8.** Encode, decode and validate completion records.
-- [ ] **9.** Check completions locally by independent re-execution.
+- [x] **6.** Time the execution interval on a monotonic clock and choose the outcome.
+- [x] **7.** Bound result and diagnostic text as settled upstream.
+- [x] **8.** Encode, decode and validate completion records.
+- [x] **9.** Check completions locally by independent re-execution.
 - [ ] **10.** Serve Computation through Services with a reserved maximum and a metered final price.
 - [ ] **11.** Recover accepted computations without ever executing one twice.
 - [ ] **12.** Bind Computation invocations to Peer Protocol requester plans.
@@ -66,6 +66,9 @@ The new CO-04 conversion cases and CO-07A are pinned. Reports 0020 and 0021 are 
 
 ### 2. Choose and pin the JavaScript engine and record why
 
+**Done.** `boa_engine =0.22.0` with default features off; the decision and alternatives are in the [module README](../../src/modules/computation/README.md).
+
+
 The crate forbids `unsafe` code and keeps dependencies deliberate, so the engine must be a safe Rust API. The proposal
 is [Boa](https://github.com/boa-dev/boa) (`boa_engine`):
 
@@ -83,6 +86,9 @@ alternatives (QuickJS or Lua bindings needing C, an external interpreter process
 
 ### 3. Validate Computation offerings and their exact metered prices
 
+**Done** in `computation/terms.rs` with the CO-02 vectors and every refused offering.
+
+
 Add `src/modules/computation/` with `terms`:
 
 - exact service, version and model;
@@ -97,6 +103,9 @@ tests: 60000 ms gives 60, 1201 ms gives 2, and rate 0 with minimum 3 gives 3. Al
 minimum and overflow.
 
 ### 4. Validate invocation inputs and runtime pairs before acceptance
+
+**Done** in `computation/input.rs`. Unknown extension fields are ignored, as pseudocode §3 requires.
+
 
 Parse the four input fields:
 
@@ -125,6 +134,9 @@ error. Test:
 
 ### 6. Time the execution interval on a monotonic clock and choose the outcome
 
+**Done** in `runtime/launcher.rs` (clock and deadline) and `completion.rs` (`from_observation`).
+
+
 The parent's clock starts immediately before the worker is given the source and stops at the worker's reply or at the
 deadline. The billed time is the measured time rounded up, at least 1 ms, and no more than the limit. The limit wins
 unless the reply was observed strictly before it. Late output never changes the outcome or the price.
@@ -137,12 +149,18 @@ and delayed termination.
 
 ### 7. Bound result and diagnostic text as settled upstream
 
+**Done.** The engine and worker bound results and diagnostics; an oversized result becomes the billed `executionError` with the diagnostic "result text exceeds maximumResultBytes".
+
+
 Apply the settled #26 rule. The offering advertises the result bound the node can carry within its Services value
 budget, and an oversized result ends as the settled billable outcome. Diagnostics are optional, truncated at a UTF-8
 boundary and never parsed. Test the bound exactly, one byte over, invalid UTF-8 from the worker, and diagnostic
 truncation.
 
 ### 8. Encode, decode and validate completion records
+
+**Done** in `completion.rs`, with every CO-07 mutation and CO-07A.
+
 
 Encode the three outcomes with their allowed fields. The requester validates:
 
@@ -154,6 +172,9 @@ Encode the three outcomes with their allowed fields. The requester validates:
 Test every CO-07 mutation and an empty result.
 
 ### 9. Check completions locally by independent re-execution
+
+**Done** in `check.rs` with the CO-10 matrix; the trust feedback comes with the `compute-check` command (step 15).
+
 
 `check(input, completion, deterministic)` re-runs the source with the local worker under the same pair and limit.
 

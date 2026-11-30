@@ -1,0 +1,30 @@
+{
+  "id": "computation-standard",
+  "service": "cr2se.computation",
+  "serviceVersion": 1,
+  "description": "Evaluate requester-supplied source code for a bounded time.",
+  "creditIssuer": "PROVIDER_ID",
+  "pricing": {
+    "model": "cr2se.computation.v1",
+    "minimumPrice": 1,
+    "executionTimeFactor": {
+      "numerator": 1,
+      "denominator": 1000
+    }
+  },
+  "preconditions": [
+    "cr2se.identity"
+  ],
+  "info": {
+    "minimumExecutionMilliseconds": 1,
+    "maximumExecutionMilliseconds": 60000,
+    "maximumSourceBytes": 1000000,
+    "maximumResultBytes": 1000000,
+    "runtimes": [
+      {
+        "language": "javascript",
+        "languageVersion": "ECMAScript 2024"
+      }
+    ]
+  }
+}
