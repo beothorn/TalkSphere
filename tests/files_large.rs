@@ -85,8 +85,11 @@ fn a_large_share_survives_a_downloader_crash_and_a_change_of_host() {
     let mut b = Node::init(&dir.0, "b", Some(HOST));
     let mut k = Node::init(&dir.0, "k", Some(CLIENT));
     let (pa, pb) = (free_port(), free_port());
-    a.start(Some(pa));
-    b.start(Some(pb));
+    // TALKSPHERE_FILES_LARGE_LOG sets the nodes' log filter and TALKSPHERE_FILES_LARGE_KEEP a directory that receives their
+    // logs before the result is asserted.
+    let filter = std::env::var("TALKSPHERE_FILES_LARGE_LOG").ok();
+    a.start_with(Some(pa), filter.as_deref());
+    b.start_with(Some(pb), filter.as_deref());
     let contacts = [a.contact(pa), b.contact(pb)];
     k.start_args(
         None,
@@ -157,7 +160,7 @@ fn a_large_share_survives_a_downloader_crash_and_a_change_of_host() {
     let _ = first.wait();
 
     // Restart and finish from host B alone; only the missing pieces are fetched.
-    k.start_args(None, &["--contact", &contacts[1]]);
+    k.start_full_args(None, filter.as_deref(), &["--contact", &contacts[1]]);
     eventually(
         "the client never reconnected",
         Duration::from_secs(20),
@@ -184,6 +187,15 @@ fn a_large_share_survives_a_downloader_crash_and_a_change_of_host() {
         ])
         .unwrap();
     let elapsed = started.elapsed().as_secs_f64();
+    if let Ok(keep) = std::env::var("TALKSPHERE_FILES_LARGE_KEEP") {
+        for node in [&k, &a, &b] {
+            let name = node.root.file_name().unwrap().to_string_lossy().to_string();
+            let _ = std::fs::copy(
+                node.log_path(),
+                std::path::Path::new(&keep).join(format!("{name}.log")),
+            );
+        }
+    }
     assert_eq!(done["complete"], true, "{done}");
     assert_eq!(number(&done, "storedPieces"), total - resumed, "{done}");
     eprintln!(

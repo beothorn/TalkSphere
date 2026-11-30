@@ -33,7 +33,15 @@ fn download_throughput_between_two_processes() {
     let file = std::fs::File::create(&source).unwrap();
     file.set_len(bytes).unwrap();
     drop(file);
-    let mut host = Node::init(&dir.0, "host", Some(HOST));
+    // TALKSPHERE_FILES_BENCH_REQUEST_BYTES narrows the host's download bound, for many smaller requests.
+    let host_config = match std::env::var("TALKSPHERE_FILES_BENCH_REQUEST_BYTES") {
+        Ok(bytes) => HOST.replace(
+            r#""files":{"#,
+            &format!(r#""files":{{"info":{{"maximumDownloadBytes":{bytes}}},"#),
+        ),
+        Err(_) => HOST.to_string(),
+    };
+    let mut host = Node::init(&dir.0, "host", Some(&host_config));
     let mut client = Node::init(&dir.0, "client", Some(CLIENT));
     let port = free_port();
     // TALKSPHERE_FILES_BENCH_LOG sets both nodes' log filter, for profiling a run.

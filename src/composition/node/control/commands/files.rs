@@ -388,13 +388,24 @@ impl Handler {
         version: u32,
         start: Instant,
     ) -> Result<Remote, ControlError> {
+        self.files_remote_with(contact, version, false, start)
+    }
+
+    /// Like [`Handler::files_remote_version`], reading the host's Board again when `fresh`.
+    fn files_remote_with(
+        &self,
+        contact: &Contact,
+        version: u32,
+        fresh: bool,
+        start: Instant,
+    ) -> Result<Remote, ControlError> {
         let offering = if version == TREE_VERSION {
             Family::Files.tree_offering_id().unwrap_or_default()
         } else {
             Family::Files.offering_id()
         };
         let (selection, cache) =
-            self.offering_selection(contact, Family::Files, offering, version, start)?;
+            self.offering_selection(contact, Family::Files, offering, version, fresh, start)?;
         let terms = Terms::parse(selection.offering(), contact.expected_id)
             .map_err(|_| refused("the host's File Sharing terms are not usable"))?;
         Ok(Remote::new(terms, selection, cache))
@@ -424,24 +435,32 @@ struct NodeHosts<'a> {
     handler: &'a Handler,
     request: &'a Request,
     contacts: Vec<Contact>,
-    /// Each host's remote per service version: index 0 for version 1, 1 for version 2.
-    remotes: Vec<[Option<Remote>; 2]>,
+    /// Each host's remote per service version (index 0 for version 1, 1 for version 2) with when it was read.
+    remotes: Vec<[Option<(Remote, Instant)>; 2]>,
 }
+
+/// How long a download keeps a host's offering before reading it again: well within the 300-second Board cache lifetime,
+/// after which every request would be refused locally as no longer current.
+const REMOTE_REFRESH: std::time::Duration = std::time::Duration::from_secs(120);
 
 impl NodeHosts<'_> {
     // The remote of a host's offering of `version`, connecting and reading the offering on first use.
     fn remote(&mut self, host: usize, version: u32) -> Result<&Remote, file_sharing::Error> {
         let slot = usize::from(version == TREE_VERSION);
-        if self.remotes[host][slot].is_none() {
+        let stale = self.remotes[host][slot]
+            .as_ref()
+            .is_some_and(|(_, read)| read.elapsed() >= REMOTE_REFRESH);
+        if self.remotes[host][slot].is_none() || stale {
             let contact = self.contacts[host];
             let remote = self
                 .handler
-                .files_remote_version(&contact, version, Instant::now())
+                .files_remote_with(&contact, version, stale, Instant::now())
                 .map_err(|_| file_sharing::Error::Unavailable)?;
-            self.remotes[host][slot] = Some(remote);
+            self.remotes[host][slot] = Some((remote, Instant::now()));
         }
         self.remotes[host][slot]
             .as_ref()
+            .map(|(remote, _)| remote)
             .ok_or(file_sharing::Error::Unavailable)
     }
 

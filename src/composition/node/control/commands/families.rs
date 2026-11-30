@@ -75,11 +75,12 @@ impl Handler {
         family: Family,
         start: Instant,
     ) -> Result<(Selection, Arc<PeerCache>), ControlError> {
-        self.offering_selection(contact, family, family.offering_id(), 1, start)
+        self.offering_selection(contact, family, family.offering_id(), 1, false, start)
     }
 
     /// Select one offering of a family at a peer by its Board identifier and service version, such as File Sharing's
-    /// version 2 offering beside version 1.
+    /// version 2 offering beside version 1. `fresh` reads the peer's Board again instead of using the session's cache, whose
+    /// entries expire after the Board cache lifetime (300 seconds).
     /// # Errors
     /// As [`Handler::family_selection`].
     pub(super) fn offering_selection(
@@ -88,6 +89,7 @@ impl Handler {
         family: Family,
         offering: &str,
         version: u32,
+        fresh: bool,
         start: Instant,
     ) -> Result<(Selection, Arc<PeerCache>), ControlError> {
         tracing::trace!("Selecting a family offering at a peer");
@@ -96,7 +98,8 @@ impl Handler {
             .link
             .connect(peer, contact.endpoint, self.remaining(start)?)
             .map_err(|m| ControlError::new(Code::Unavailable, m))?;
-        if let Some(cache) = session.cache.clone()
+        if !fresh
+            && let Some(cache) = session.cache.clone()
             && let Ok(selection) = cache.selection(peer, offering, service(family), version)
         {
             return Ok((selection, cache));
