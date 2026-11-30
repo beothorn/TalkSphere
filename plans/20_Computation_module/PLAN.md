@@ -1,13 +1,13 @@
 # Computation plan
 
-Roadmap milestone 21. Planned only; no step is implemented yet.
+Roadmap milestone 21. In progress.
 
 **Goal.** A node can offer paid, time-bounded evaluation of JavaScript source to peers it trusts, and any node can buy it,
 check the result by running it again locally and adjust its trust. Use the pinned
-[Computation specification](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/README.md), [input contract](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/inputs/README.md),
-[output contract](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/outputs/README.md), [pseudocode](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/pseudocode/README.md) and
-[CO acceptance cases](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/acceptanceTests/README.md) at
-[42213c7](https://github.com/beothorn/CR2SE/tree/42213c7764ef7e29c8512741ad25269a9d754a03).
+[Computation specification](https://github.com/beothorn/CR2SE/blob/e8efdd6f8b33963faa2d891031de503becd7b5d5/modules/computation/README.md), [input contract](https://github.com/beothorn/CR2SE/blob/e8efdd6f8b33963faa2d891031de503becd7b5d5/modules/computation/inputs/README.md),
+[output contract](https://github.com/beothorn/CR2SE/blob/e8efdd6f8b33963faa2d891031de503becd7b5d5/modules/computation/outputs/README.md), [pseudocode](https://github.com/beothorn/CR2SE/blob/e8efdd6f8b33963faa2d891031de503becd7b5d5/modules/computation/pseudocode/README.md) and
+[CO acceptance cases](https://github.com/beothorn/CR2SE/blob/e8efdd6f8b33963faa2d891031de503becd7b5d5/modules/computation/acceptanceTests/README.md) at
+[e8efdd6](https://github.com/beothorn/CR2SE/tree/e8efdd6f8b33963faa2d891031de503becd7b5d5).
 
 **What already exists.** Services admits the metered `Price::Computation` (maximum price reserved, final price settled
 from the billed duration). Its tests already settle literal upstream Computation records against a real Ledger. Peer
@@ -32,7 +32,7 @@ None of this is claimed as a sandbox against a determined attacker.
 
 ## Checklist
 
-- [ ] **1.** Settle the two reported Computation defects upstream and pin the resulting revision.
+- [x] **1.** Settle the two reported Computation defects upstream and pin the resulting revision.
 - [ ] **2.** Choose and pin the JavaScript engine and record why.
 - [ ] **3.** Validate Computation offerings and their exact metered prices.
 - [ ] **4.** Validate invocation inputs and runtime pairs before acceptance.
@@ -54,15 +54,15 @@ None of this is claimed as a sandbox against a determined attacker.
 
 ### 1. Settle the two reported Computation defects upstream and pin the resulting revision
 
-- **[#25](https://github.com/beothorn/CR2SE/issues/25):** proposes the pseudocode's rule. Conversion is inside the
-  timed interval, so a conversion error is `executionError` and a conversion that reaches the limit is
-  `timeLimitReached`. It also changes §3, §7 and CO-04.
-- **[#26](https://github.com/beothorn/CR2SE/issues/26):** proposes an advertised `maximumResultBytes`, with an
-  oversized result ending as a billable `executionError`.
+**Done** in [e8efdd6](https://github.com/beothorn/CR2SE/commit/e8efdd6f8b33963faa2d891031de503becd7b5d5), which closes #25 and #26:
 
-Settle both in CR2SE (specification, pseudocode, contracts, acceptance cases and a decision entry), close the issues,
-mark the reports resolved and pin the revision here. Steps 6 to 8 depend on this. Steps 2 to 5 and the step 3 offering
-codec do not, except for the new info field, which step 3 adds once settled.
+- **Conversion is timed.** Converting the evaluation value to result text is inside the timed interval: the clock
+  stops at the result text, a conversion error is `executionError` and an unfinished conversion is `timeLimitReached`.
+  A result or error observed at the limit loses to the limit.
+- **Results are bounded.** Offerings advertise `maximumResultBytes`. A longer result text is a billed
+  `executionError`, and requesters reject a `result` completion above the bound.
+
+The new CO-04 conversion cases and CO-07A are pinned. Reports 0020 and 0021 are resolved.
 
 ### 2. Choose and pin the JavaScript engine and record why
 

@@ -29,8 +29,8 @@ Confirmed reports:
 - [0017: File Sharing pseudocode checks share availability after reserving payment](0017-file-sharing-download-pseudocode-order.md) — resolved upstream as [#22](https://github.com/beothorn/CR2SE/issues/22).
 - [0018: File Sharing catalog pseudocode omits expiry, availability and more](0018-file-sharing-catalog-pseudocode.md) — resolved upstream as [#23](https://github.com/beothorn/CR2SE/issues/23).
 - [0019: File Sharing manifests make share size depend on piece size and move in one unresumable transfer](0019-file-sharing-manifest-bounds-share-size.md) — resolved upstream as [#24](https://github.com/beothorn/CR2SE/issues/24).
-- [0020: Computation result conversion is both billed and unbilled](0020-computation-result-conversion-timing.md) — reported upstream as [#25](https://github.com/beothorn/CR2SE/issues/25).
-- [0021: Computation results have no advertised size bound, and an oversized one is free](0021-computation-unbounded-result-size.md) — reported upstream as [#26](https://github.com/beothorn/CR2SE/issues/26).
+- [0020: Computation result conversion is both billed and unbilled](0020-computation-result-conversion-timing.md) — resolved upstream as [#25](https://github.com/beothorn/CR2SE/issues/25).
+- [0021: Computation results have no advertised size bound, and an oversized one is free](0021-computation-unbounded-result-size.md) — resolved upstream as [#26](https://github.com/beothorn/CR2SE/issues/26).
 
 Use filenames such as `0001-short-description.md`, choosing the next unused
 number, and copy [TEMPLATE.md](TEMPLATE.md). Link the exact upstream revision

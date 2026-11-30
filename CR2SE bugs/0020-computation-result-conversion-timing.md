@@ -1,13 +1,13 @@
 # 0020: Computation result conversion is both billed and unbilled
 
-- Status: reported upstream
+- Status: resolved
 - Affected CR2SE module(s): Computation
 - Upstream revision: [42213c7](https://github.com/beothorn/CR2SE/tree/42213c7764ef7e29c8512741ad25269a9d754a03)
 - Specification/contract/pseudocode/vector sections: [§3 Time](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/README.md#3-time),
   [§7 Price agreement and settlement](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/README.md#price-agreement-and-settlement),
   [pseudocode §7](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/pseudocode/README.md#7-timed-execution-and-outcome-selection) and its
   [conformance list](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/pseudocode/README.md#16-minimum-conformance-cases), [CO-04](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/acceptanceTests/README.md)
-- Upstream issue/fix: [#25](https://github.com/beothorn/CR2SE/issues/25)
+- Upstream issue/fix: [#25](https://github.com/beothorn/CR2SE/issues/25), fixed in [e8efdd6](https://github.com/beothorn/CR2SE/commit/e8efdd6f8b33963faa2d891031de503becd7b5d5)
 
 ## Problem and evidence
 
@@ -67,4 +67,5 @@ No workaround.
 
 ## Resolution
 
-Pending.
+Fixed upstream in [e8efdd6](https://github.com/beothorn/CR2SE/commit/e8efdd6f8b33963faa2d891031de503becd7b5d5) as proposed; the issue is closed. TalkSphere
+implements it in the [Computation plan](../plans/20_Computation_module/PLAN.md).

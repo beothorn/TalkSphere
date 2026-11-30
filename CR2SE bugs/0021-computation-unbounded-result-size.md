@@ -1,12 +1,12 @@
 # 0021: Computation results have no advertised size bound, and an oversized one is free
 
-- Status: reported upstream
+- Status: resolved
 - Affected CR2SE module(s): Computation
 - Upstream revision: [42213c7](https://github.com/beothorn/CR2SE/tree/42213c7764ef7e29c8512741ad25269a9d754a03)
 - Specification/contract/pseudocode/vector sections: [§6 Offering limits](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/README.md#6-offering-limits-and-shape),
   [§10 Completion record](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/README.md#10-completion-record),
   [pseudocode §7 and §8](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/computation/pseudocode/README.md#8-result-and-diagnostic-bounds)
-- Upstream issue/fix: [#26](https://github.com/beothorn/CR2SE/issues/26)
+- Upstream issue/fix: [#26](https://github.com/beothorn/CR2SE/issues/26), fixed in [e8efdd6](https://github.com/beothorn/CR2SE/commit/e8efdd6f8b33963faa2d891031de503becd7b5d5)
 
 ## Problem and evidence
 
@@ -52,4 +52,5 @@ implement an uncharged oversized-result path.
 
 ## Resolution
 
-Pending.
+Fixed upstream in [e8efdd6](https://github.com/beothorn/CR2SE/commit/e8efdd6f8b33963faa2d891031de503becd7b5d5) as proposed; the issue is closed. TalkSphere
+implements it in the [Computation plan](../plans/20_Computation_module/PLAN.md).
