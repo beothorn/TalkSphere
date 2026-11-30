@@ -1,6 +1,6 @@
 # Computation plan
 
-Roadmap milestone 21. In progress.
+Roadmap milestone 21. Complete.
 
 **Goal.** A node can offer paid, time-bounded evaluation of JavaScript source to peers it trusts, and any node can buy it,
 check the result by running it again locally and adjust its trust. Use the pinned
@@ -47,8 +47,8 @@ None of this is claimed as a sandbox against a determined attacker.
 - [x] **13.** Admit computation only from identities the operator trusts.
 - [x] **14.** Add a computation section to node configuration, the registry and the Board.
 - [x] **15.** Add node-ctl compute and compute-check commands with their help.
-- [ ] **16.** Exercise computation between two node processes.
-- [ ] **17.** Document Computation, record acceptance evidence and measure coverage.
+- [x] **16.** Exercise computation between two node processes.
+- [x] **17.** Document Computation, record acceptance evidence and measure coverage.
 
 ## Details
 
@@ -277,6 +277,9 @@ option topics and the CLI tests together.
 
 ### 16. Exercise computation between two node processes
 
+**Done** in `tests/computation_process.rs`. Every listed case passes. The untrusted client is refused by the provider's peer policy (trust 0) before Computation sees the request. Worker startup measured 8 to 12 ms billed for a trivial source in a debug build. The test also found that `compute`/`compute-check` replaced an "unsupported operation" placeholder in a control test, which now checks their parameter errors.
+
+
 A host with a computation section and a trusted client run:
 
 - `1+1` (result `2`, price from billed time);
@@ -294,6 +297,9 @@ Also:
 Measure worker startup and record it.
 
 ### 17. Document Computation, record acceptance evidence and measure coverage
+
+**Done.** Module README (engine decision, safety layers and their limits), companion documents, ACCEPTANCE (CO-01 to CO-11 including CO-07A), HANDOFF, [walkthrough](../../docs/computation/WALKTHROUGH.md), root README section and roadmap. All required checks pass and 1650 tests pass (2 ignored). Production line coverage is 54124/57958 = 93.38%, and the Computation code (module, composition, commands and kept computations) is 1340/1478 = 90.66%. The release binary grew from 10.3 MiB to 23.9 MiB with Boa; a release worker runs a trivial source in about 4 ms.
+
 
 Write the module README (purpose, dependencies, the engine decision, the safety layers and what they do not protect
 against), the companion documents, ACCEPTANCE (CO-01 to CO-11), HANDOFF, a walkthrough, the root README section and the

@@ -191,11 +191,19 @@ TalkSphere. Implement each independently and register only complete capabilities
   - a multi-gigabyte crash-and-resume test across two hosts.
 
   See the [acceptance evidence](../src/modules/file_sharing/ACCEPTANCE.md).
-- [ ] **21. [Computation module](20_Computation_module/PLAN.md).** Add an explicitly authorized, bounded runtime,
-  exact metered pricing/reservations, timeout/error results and local checking. Planned in 17 steps against
-  [42213c7](https://github.com/beothorn/CR2SE/tree/42213c7764ef7e29c8512741ad25269a9d754a03): JavaScript evaluated by a
-  pinned pure-Rust engine in a self-limiting worker process, for trusted identities only. Planning found two defects,
-  reported as [#25](https://github.com/beothorn/CR2SE/issues/25) and [#26](https://github.com/beothorn/CR2SE/issues/26).
+- [x] **21. [Computation module](20_Computation_module/PLAN.md).** Add an explicitly authorized, bounded runtime,
+  exact metered pricing/reservations, timeout/error results and local checking. Completed in 17 steps against
+  [e8efdd6](https://github.com/beothorn/CR2SE/tree/e8efdd6f8b33963faa2d891031de503becd7b5d5), which settles
+  [#25](https://github.com/beothorn/CR2SE/issues/25) (conversion is timed) and
+  [#26](https://github.com/beothorn/CR2SE/issues/26) (results are bounded). The milestone added:
+  - JavaScript evaluated by the pinned pure-Rust Boa engine, one self-limiting worker process per computation;
+  - metered prices with the maximum reserved and the measured time settled;
+  - exactly-once execution across crashes;
+  - admission only for trusted identities, with per-identity and node-wide bounds;
+  - `node-ctl compute` and `compute-check`;
+  - Services running provider executions outside its coordinator lock.
+
+  See the [acceptance evidence](../src/modules/computation/ACCEPTANCE.md).
 - [ ] **22. Node API module.** Add authenticated local client access, versioned
   JSON-line messages, bounded blobs, session-scoped handles, cancellation and
   explicit spending/issuer authority. Test isolation and out-of-order replies.

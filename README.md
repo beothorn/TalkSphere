@@ -27,7 +27,7 @@ Its [acceptance matrix](src/modules/peer_protocol/ACCEPTANCE.md) includes indepe
 wire vectors, real-node/process exchanges, third-party settlement and protected
 issuer restart, with clear standard-family and timeout limits. A runnable custom
 two-node example uses real module owners with explicitly volatile service resources.
-Paid Storage is complete, and the minimum useful node composes it with every required module: `node-init`, `serve --node-root` and `node-ctl` run a paid Storage node on Linux. Node roots also provide Messaging, Hosted Publications, pages, feeds, a Discovery indexer and public file sharing when `node.json` names them, and `node-ctl` drives the client journey (messages, pages, feeds) from clients that only connect outward. Plain `serve --identity-store` still installs no application protocol.
+Paid Storage is complete, and the minimum useful node composes it with every required module: `node-init`, `serve --node-root` and `node-ctl` run a paid Storage node on Linux. Node roots also provide Messaging, Hosted Publications, pages, feeds, a Discovery indexer, public file sharing and computation when `node.json` names them, and `node-ctl` drives the client journey (messages, pages, feeds) from clients that only connect outward. Plain `serve --identity-store` still installs no application protocol.
 The [Public Feeds module](src/modules/public_feeds/README.md) adds signed public messages with attachments, fixed-price paid pages, hosted feed posts and local merging; it is exercised by `cargo run --locked --example feeds -- run` and not yet installed by `serve`.
 This is the minimum profile only, not the full-feature PoC. See the
 [roadmap](plans/PLAN.md), [Peer Protocol plan](plans/8_Peer_Protocol_module/PLAN.md) and [module guide](src/modules/peer_protocol/README.md), [Services plan](plans/7_Services_module/PLAN.md),
@@ -332,6 +332,29 @@ may run one download at a time there. Throughput between two local nodes is abou
 4 GiB share took 45 minutes), bounded by per-request copying, hashing and durable writes. See the
 [walkthrough](docs/files/WALKTHROUGH.md), the [large shares plan](plans/19_Large_file_sharing/PLAN.md) and the
 [acceptance evidence](src/modules/file_sharing/ACCEPTANCE.md).
+
+## Computation
+
+A node root whose `node.json` has `"computation":{}` sells time-bounded JavaScript evaluation to identities it trusts;
+any node can buy it and check a result by running it again locally (see `talksphere help computation`). The requester
+reserves the maximum price for its time limit and pays for the measured time: by default one credit per second, at least
+one, for up to 10 seconds and 64 KiB of source and result.
+
+```sh
+echo '{"version":1,"computation":{}}' > provider.json
+cargo run --locked -- node-init --node-root /tmp/ts-provider --config provider.json
+cargo run --locked -- serve --node-root /tmp/ts-provider --listen 127.0.0.1:7361 &
+cargo run --locked -- node-ctl --node-root /tmp/ts-provider trust --peer <CLIENT-ID> --millionths 1
+cargo run --locked -- node-ctl --node-root /tmp/ts-client compute --via <PROVIDER-ID> --source '6*7' --max-ms 1000 --max-spend 1
+cargo run --locked -- node-ctl --node-root /tmp/ts-client compute-check --operation <OPERATION> --deterministic
+cargo test --locked --test computation_process
+```
+
+Each computation runs in its own worker process with no file, network or timer access, its own CPU, memory and file
+limits, and a kill at the deadline. That is defence in depth, not a sandbox: a provider runs code only for requesters
+whose local trust reaches `minimumTrust`, and paying is not enough. A provider crash never runs a source twice. See the
+[walkthrough](docs/computation/WALKTHROUGH.md), the [module guide](src/modules/computation/README.md) and the
+[acceptance evidence](src/modules/computation/ACCEPTANCE.md).
 
 ## Native Storage exercise
 
