@@ -57,6 +57,20 @@ pub struct RemoteResult {
 struct State {
     records: BTreeMap<OperationKey, Operation>,
     pins: BTreeMap<OperationKey, Registered>,
+    /// Keys whose finished records were released with the phase they ended in, oldest first and bounded by the operations
+    /// limit.
+    retired: std::collections::VecDeque<(OperationKey, Phase)>,
+    /// The canonical encoding of `records` and `retired`, kept so checks and saves do not encode a large image again.
+    image: Vec<u8>,
+}
+impl State {
+    // The phase a released key ended in, if it was released and is still remembered.
+    fn retired_phase(&self, key: OperationKey) -> Option<Phase> {
+        self.retired
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, phase)| *phase)
+    }
 }
 /// Single-writer recoverable coordinator over a real accounting participant and installed family ports.
 pub struct Coordinator<P: Persistence> {
@@ -90,7 +104,7 @@ impl<P: Persistence> Coordinator<P> {
         if !registry.belongs_to(config.local, &config.authority) {
             return Err(Error::Denied);
         }
-        let initial = operation::encode(&BTreeMap::new(), config.limits)?;
+        let initial = operation::encode(&BTreeMap::new(), &Default::default(), config.limits)?;
         let journal = Journal::open(
             context,
             config.local,
@@ -104,7 +118,8 @@ impl<P: Persistence> Coordinator<P> {
         } else {
             journal.read(context, Action::Recover)?
         };
-        let records = operation::decode(&bytes, config.local, config.limits)?;
+        let operation::Image { records, retired } =
+            operation::decode(&bytes, config.local, config.limits)?;
         let mut pins = BTreeMap::new();
         for (key, op) in &records {
             if op.terms.requester != config.local && op.terms.provider != config.local {
@@ -186,38 +201,58 @@ impl<P: Persistence> Coordinator<P> {
             }
             pins.insert(*key, pin);
         }
+        // The canonical re-encoding, not the stored bytes: a non-canonical image then fails every check instead of passing.
+        let image = operation::encode(&records, &retired, config.limits)?;
         Ok(Self {
             domain: Arc::new(()),
             config,
             journal,
             accounting,
             registry,
-            state: Mutex::new(State { records, pins }),
+            state: Mutex::new(State {
+                records,
+                pins,
+                retired,
+                image,
+            }),
         })
     }
     // Reject poisoned, uncertain or divergent images before effects, and recheck caller authority under serialization.
     fn check(&self, context: &Context<'_>, action: Action, state: &State) -> Result<(), Error> {
         context.check(&self.config.authority, self.config.local, action, 0)?;
-        let bytes = self.journal.read(context, action)?;
-        if bytes != operation::encode(&state.records, self.config.limits)? {
+        if !self.journal.matches(context, action, &state.image)? {
             return Err(Error::Unknown);
         }
         Ok(())
     }
     // Publish a new complete in-memory record set only after authoritative synchronized journal acknowledgement.
     fn save(&self, context: &Context<'_>, state: &mut State, op: Operation) -> Result<(), Error> {
-        let old = operation::encode(&state.records, self.config.limits)?;
         let mut records = state.records.clone();
         records.insert(op.key, op);
-        let bytes = operation::encode(&records, self.config.limits)?;
-        self.journal.replace(context, &old, bytes)?;
+        let retired = state.retired.clone();
+        self.store(context, state, records, retired)
+    }
+    // Replace the durable image with these records and retired keys, publishing them in memory only after the journal
+    // acknowledges the write.
+    fn store(
+        &self,
+        context: &Context<'_>,
+        state: &mut State,
+        records: BTreeMap<OperationKey, Operation>,
+        retired: std::collections::VecDeque<(OperationKey, Phase)>,
+    ) -> Result<(), Error> {
+        let bytes = operation::encode(&records, &retired, self.config.limits)?;
+        self.journal.replace(context, &state.image, bytes.clone())?;
         state.records = records;
+        state.retired = retired;
+        state.image = bytes;
         Ok(())
     }
 }
 
 mod admission;
 mod checks;
+mod compaction;
 mod execution;
 mod inspection;
 mod payment;

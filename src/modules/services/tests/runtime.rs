@@ -1640,3 +1640,149 @@ fn concurrent_reservation_and_drain() {
     );
     assert_eq!(f.l.view(&lc, IdentityId([1; 32])).unwrap().issued, 93);
 }
+
+// Run one accepted invocation on `stream` to a committed, durably retained result and return its key.
+fn commit_one(
+    runtime: &Coordinator<Memory>,
+    a: &Arc<Authority>,
+    r: &super::registry::Registry,
+    g: &Grant,
+    stream: u32,
+) -> OperationKey {
+    let accepted = accepted(a.clone(), r, stream, 1);
+    let key = accepted.assessed().authorized.peer.key;
+    runtime
+        .admit(&context(g), accepted, Payment::default())
+        .unwrap();
+    runtime
+        .supply_input(&context(g), key, Value::String("input".into()))
+        .unwrap();
+    runtime.start(&context(g), key).unwrap();
+    runtime.stage(&context(g), key).unwrap();
+    runtime.resume(&context(g), key).unwrap();
+    key
+}
+
+// A long-running provider: with room for a single record, many invocations complete one after another when each consumed
+// result is released, and the Ledger binding goes with it. Without the release the second admission is refused (see
+// `lifetime_capacity_keeps_results`).
+#[test]
+fn released_results_keep_a_full_coordinator_admitting_work() {
+    let f = Arc::new(super::test_support::family::Echo::new());
+    let limits = Limits {
+        operations: 1,
+        bodies: 1,
+        ..Limits::default()
+    };
+    let Fixture {
+        runtime,
+        a,
+        r,
+        l,
+        la,
+    } = configured_limits(f.clone(), false, Default::default(), limits);
+    let local = IdentityId([2; 32]);
+    let g = a.grant(local, Action::Coordinate, 1_000_000).unwrap();
+    let o = a.grant(local, Action::Observe, 1_000_000).unwrap();
+    let lg = la
+        .grant(local, ledger::authority::Action::Coordinate, 1_000_000)
+        .unwrap();
+    let lc = ledger::contract::Context {
+        version: 1,
+        grant: &lg,
+        deadline: context(&g).deadline,
+        cancelled: false,
+    };
+    for stream in 1..=12 {
+        let key = commit_one(&runtime, &a, &r, &g, stream);
+        assert_eq!(runtime.result(&context(&o), key).unwrap().price, 7);
+        assert_eq!(runtime.release(&context(&g), key), Ok(true));
+        assert_eq!(runtime.status(&context(&o), key), Ok(None));
+        let ledger_key = ledger::contract::OperationKey {
+            requester: key.requester,
+            connection: key.connection,
+            stream: key.stream,
+        };
+        assert_eq!(l.status(&lc, ledger_key), Ok(None));
+        // Releasing twice changes nothing.
+        assert_eq!(runtime.release(&context(&g), key), Ok(false));
+    }
+    assert_eq!(f.executions.load(std::sync::atomic::Ordering::SeqCst), 12);
+}
+
+// A released key is refused instead of being admitted again, and an unfinished operation cannot be released.
+#[test]
+fn released_keys_are_refused_and_unfinished_work_is_kept() {
+    let Fixture { runtime, a, r, .. } =
+        runtime_with_family(Arc::new(super::test_support::family::Echo::new()));
+    let local = IdentityId([2; 32]);
+    let g = a.grant(local, Action::Coordinate, 1_000_000).unwrap();
+    let key = commit_one(&runtime, &a, &r, &g, 1);
+    assert_eq!(runtime.release(&context(&g), key), Ok(true));
+    // A family journal that resumes the released key by its original key learns how it ended.
+    assert_eq!(runtime.resume(&context(&g), key), Ok(Phase::Committed));
+    assert_eq!(
+        runtime.resume(&context(&g), OperationKey { stream: 99, ..key }),
+        Err(Error::Denied)
+    );
+    assert_eq!(
+        runtime.admit(
+            &context(&g),
+            accepted(a.clone(), &r, 1, 1),
+            Payment::default()
+        ),
+        Err(Error::Conflict)
+    );
+    let pending = runtime
+        .admit(
+            &context(&g),
+            accepted(a.clone(), &r, 2, 1),
+            Payment::default(),
+        )
+        .unwrap();
+    assert_eq!(runtime.release(&context(&g), pending), Err(Error::Conflict));
+    let observe = a.grant(local, Action::Observe, 1_000_000).unwrap();
+    assert_eq!(
+        runtime.release(&context(&observe), pending),
+        Err(Error::Denied)
+    );
+}
+
+// When the record set is full, admission first removes aborted records that nobody can read, then admits the new work.
+#[test]
+fn a_full_coordinator_compacts_aborted_records() {
+    let limits = Limits {
+        operations: 2,
+        ..Limits::default()
+    };
+    let Fixture { runtime, a, r, .. } = configured_limits(
+        Arc::new(super::test_support::family::Echo::new()),
+        false,
+        Default::default(),
+        limits,
+    );
+    let local = IdentityId([2; 32]);
+    let g = a.grant(local, Action::Coordinate, 1_000_000).unwrap();
+    let c = context(&g);
+    for stream in 1..=2 {
+        let key = runtime
+            .admit(&c, accepted(a.clone(), &r, stream, 1), Payment::default())
+            .unwrap();
+        runtime
+            .decide(&c, key, super::runtime::Decision::Abort)
+            .unwrap();
+        runtime.abort(&c, key).unwrap();
+    }
+    let fresh = runtime
+        .admit(&c, accepted(a.clone(), &r, 3, 1), Payment::default())
+        .unwrap();
+    let observe = a.grant(local, Action::Observe, 1_000_000).unwrap();
+    assert_eq!(
+        runtime.status(&context(&observe), fresh),
+        Ok(Some(Phase::Reserved))
+    );
+    assert_eq!(
+        runtime.admit(&c, accepted(a.clone(), &r, 1, 1), Payment::default()),
+        Err(Error::Conflict)
+    );
+}

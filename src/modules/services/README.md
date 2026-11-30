@@ -61,11 +61,14 @@ Defaults are 4096 handlers and retained operations, 65536 logical nodes and byte
 bodies, 64 unaccepted quotes, and 16777216 state bytes. Body quota includes each
 retained input/output byte value plus every complete result buffer. Whole-image
 byte/node quotas also bound metadata, opaque tokens and pins. Capacity exhaustion
-refuses new work; terminal history remains a lifetime replay guard. This version
-provides no compaction/deletion procedure or automatic migration. Lower limits
-refuse reopening without changing stored bytes. The private coordinator payload is
-version 2; old alpha payload 1 is Unsupported, while the local call/adapter contract
-and protected outer framing remain version 1.
+refuses new work. A finished work record is released once its result has been
+consumed, together with its Ledger binding, and its key is retired and refused
+afterwards; check records and replayable Messaging/Hosted Publications records are
+kept, and a full record set first drops aborted records (see
+[runtime/compaction.md](runtime/compaction.md)). Lower limits refuse reopening
+without changing stored bytes. The private coordinator payload is version 2, or
+version 3 once a key is retired; old alpha payload 1 is Unsupported, while the
+local call/adapter contract and protected outer framing remain version 1.
 
 ## Results, payment and checks
 

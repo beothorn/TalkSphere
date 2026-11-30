@@ -52,9 +52,12 @@ fn phase_prerequisites() {
     let l = Limits::default();
     let op = record();
     let records = BTreeMap::from([(op.key, op.clone())]);
-    let bytes = operation::encode(&records, l).unwrap();
+    let bytes = operation::encode(&records, &Default::default(), l).unwrap();
     assert_eq!(
-        operation::decode(&bytes, IdentityId([2; 32]), l).unwrap()[&op.key].phase,
+        operation::decode(&bytes, IdentityId([2; 32]), l)
+            .unwrap()
+            .records[&op.key]
+            .phase,
         Phase::Accepted
     );
     for phase in [
@@ -68,7 +71,8 @@ fn phase_prerequisites() {
         bad.phase = phase;
         assert!(
             operation::decode(
-                &operation::encode(&BTreeMap::from([(bad.key, bad)]), l).unwrap(),
+                &operation::encode(&BTreeMap::from([(bad.key, bad)]), &Default::default(), l)
+                    .unwrap(),
                 IdentityId([2; 32]),
                 l
             )
@@ -86,7 +90,7 @@ fn phase_prerequisites() {
     });
     assert!(
         operation::decode(
-            &operation::encode(&BTreeMap::from([(bad.key, bad)]), l).unwrap(),
+            &operation::encode(&BTreeMap::from([(bad.key, bad)]), &Default::default(), l).unwrap(),
             IdentityId([2; 32]),
             l
         )
@@ -134,7 +138,7 @@ fn retained_capacity_refuses_without_eviction() {
     let mut second = record();
     second.key.stream = 2;
     let records = BTreeMap::from([(first.key, first.clone()), (second.key, second)]);
-    let bytes = operation::encode(&records, Limits::default()).unwrap();
+    let bytes = operation::encode(&records, &Default::default(), Limits::default()).unwrap();
     let local = IdentityId([2; 32]);
     for limits in [
         Limits {
@@ -154,13 +158,86 @@ fn retained_capacity_refuses_without_eviction() {
             operation::decode(&bytes, local, limits),
             Err(Error::Limit)
         ));
-        assert_eq!(operation::encode(&records, limits), Err(Error::Limit));
+        assert_eq!(
+            operation::encode(&records, &Default::default(), limits),
+            Err(Error::Limit)
+        );
     }
-    let restored = operation::decode(&bytes, local, Limits::default()).unwrap();
+    let restored = operation::decode(&bytes, local, Limits::default())
+        .unwrap()
+        .records;
     assert_eq!(restored.len(), 2);
     assert_eq!(restored[&first.key].input, first.input);
     assert_eq!(
-        operation::encode(&restored, Limits::default()).unwrap(),
+        operation::encode(&restored, &Default::default(), Limits::default()).unwrap(),
         bytes
     );
+}
+
+// Retired keys make a version 3 image that round-trips exactly; an empty list stays version 2, and duplicates, a key that is
+// also live, or a version 3 image with no retired key are refused.
+#[test]
+fn retired_keys_round_trip_in_version_3_images() {
+    use std::collections::VecDeque;
+    let l = Limits::default();
+    let key = |stream| OperationKey {
+        requester: IdentityId([1; 32]),
+        connection: [3; 32],
+        stream,
+    };
+    let retired: VecDeque<_> = [(key(5), Phase::Committed), (key(6), Phase::Aborted)]
+        .into_iter()
+        .collect();
+    let bytes = operation::encode(&BTreeMap::new(), &retired, l).unwrap();
+    let image = operation::decode(&bytes, IdentityId([2; 32]), l).unwrap();
+    assert_eq!(image.retired, retired);
+    assert_eq!(
+        operation::encode(&image.records, &image.retired, l).unwrap(),
+        bytes
+    );
+    let empty = operation::encode(&BTreeMap::new(), &VecDeque::new(), l).unwrap();
+    let budget = super::value::Budget {
+        depth: 31,
+        nodes: l.nodes,
+        bytes: l.state_bytes,
+    };
+    assert!(matches!(
+        codec::decode(&empty, budget, l.state_bytes).unwrap(),
+        Value::Array(root) if root[0] == Value::Uint32(2)
+    ));
+    let raw = |keys: Vec<Value>| {
+        codec::encode(
+            &Value::Array(vec![
+                Value::Uint32(3),
+                Value::Array(vec![]),
+                Value::Array(keys),
+            ]),
+            budget,
+            l.state_bytes,
+        )
+        .unwrap()
+    };
+    let one = Value::Array(vec![
+        Value::Bytes(vec![1; 32]),
+        Value::Bytes(vec![3; 32]),
+        Value::Uint32(5),
+        Value::Bool(true),
+    ]);
+    assert!(matches!(
+        operation::decode(&raw(vec![one.clone(), one.clone()]), IdentityId([2; 32]), l),
+        Err(Error::Invalid)
+    ));
+    assert!(matches!(
+        operation::decode(&raw(vec![]), IdentityId([2; 32]), l),
+        Err(Error::Unsupported)
+    ));
+    assert!(matches!(
+        operation::decode(&raw(vec![Value::Uint32(1)]), IdentityId([2; 32]), l),
+        Err(Error::Invalid)
+    ));
+    let tight = Limits { operations: 1, ..l };
+    assert!(matches!(
+        operation::encode(&BTreeMap::new(), &retired, tight),
+        Err(Error::Limit)
+    ));
 }

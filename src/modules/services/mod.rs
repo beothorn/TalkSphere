@@ -21,6 +21,8 @@ pub mod validation;
 pub mod value;
 
 #[cfg(target_os = "linux")]
+mod chunking;
+#[cfg(target_os = "linux")]
 pub mod linux;
 mod operation;
 #[cfg(target_os = "linux")]

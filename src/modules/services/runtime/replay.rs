@@ -195,11 +195,11 @@ impl<P: Persistence> Coordinator<P> {
 }
 // A family's opt-in cannot enable generic replay or substitute another operation's identifier.
 // The families whose recoveries or removals carry replay identifiers: Messaging and hosted publications.
-fn is_replayable(service: &str) -> bool {
+pub(super) fn is_replayable(service: &str) -> bool {
     matches!(service, "cr2se.messaging" | "cr2se.hosted-publication")
 }
 
-fn eligible(
+pub(super) fn eligible(
     requester: &dyn crate::modules::services::handler::Requester,
     input: &Value,
 ) -> Result<Option<Id>, Error> {

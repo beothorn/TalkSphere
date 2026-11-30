@@ -613,10 +613,37 @@ impl Handler {
         tracing::trace!("Reading a committed result");
         let observe = self.observe_grant()?;
         let context = self.context(&observe, start)?;
-        self.owners
+        let completed = self
+            .owners
             .runtime
             .completed(&context, key)
+            .map_err(service_error)?;
+        self.release(key, start);
+        Ok(completed)
+    }
+
+    // Release a consumed result's coordinator record so the node keeps admitting work; a failure only delays compaction.
+    fn release(&self, key: OperationKey, start: Instant) {
+        tracing::trace!("Releasing a consumed operation record");
+        let released = self
+            .owners
+            .services
+            .grant(
+                self.owners.local,
+                services::authority::Action::Coordinate,
+                OBSERVE_BYTES,
+            )
             .map_err(service_error)
+            .and_then(|grant| {
+                let context = self.context(&grant, start)?;
+                self.owners
+                    .runtime
+                    .release(&context, key)
+                    .map_err(service_error)
+            });
+        if let Err(error) = released {
+            tracing::warn!(code = ?error.code, "Could not release a consumed operation record; it stays until compaction");
+        }
     }
 
     // A scoped Observe grant for reading retained results.

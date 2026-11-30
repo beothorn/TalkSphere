@@ -112,7 +112,9 @@ fn explicit_wanted_invitation_reverses_roles_and_commits_locally_chosen_work() {
         assert_eq!(policy.calls.load(Ordering::SeqCst), 1);
         assert_eq!(p.family.executions.load(Ordering::SeqCst), 1);
         assert_eq!(pair.owned_available(), 93);
-        for (world, key) in [(r, requester_key), (p, provider_key)] {
+        // The requester keeps its committed result until its caller releases it; the provider released its record once the
+        // result was copied into the sender, because generic work has no replay.
+        for (world, key, kept) in [(r, requester_key, true), (p, provider_key, false)] {
             let observe = world
                 .services
                 .grant(
@@ -121,15 +123,12 @@ fn explicit_wanted_invitation_reverses_roles_and_commits_locally_chosen_work() {
                     16_777_216,
                 )
                 .unwrap();
-            assert_eq!(
-                world
-                    .runtime
-                    .completed(&service_context(&observe), key)
-                    .unwrap()
-                    .1
-                    .output,
-                Value::String(input.clone())
-            );
+            let completed = world.runtime.completed(&service_context(&observe), key);
+            if kept {
+                assert_eq!(completed.unwrap().1.output, Value::String(input.clone()));
+            } else {
+                assert_eq!(completed.err(), Some(services::Error::Denied));
+            }
             assert_eq!(key.requester, r.local);
         }
     }

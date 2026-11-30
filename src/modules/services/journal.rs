@@ -101,6 +101,30 @@ impl<P: Persistence> Journal<P> {
         }
         Ok(state.payload.clone())
     }
+    /// Whether the authoritative image is exactly `expected`, under the same authority and uncertainty rules as `read`,
+    /// without copying it.
+    /// # Errors
+    /// As for `read`.
+    pub fn matches(
+        &self,
+        context: &Context<'_>,
+        action: Action,
+        expected: &[u8],
+    ) -> Result<bool, Error> {
+        tracing::trace!("Comparing the coordinator journal image");
+        if !matches!(
+            action,
+            Action::Observe | Action::Coordinate | Action::Recover
+        ) {
+            return Err(Error::Denied);
+        }
+        let state = self.state.lock().map_err(|_| Error::Unavailable)?;
+        context.check(&self.authority, self.local, action, state.payload.len())?;
+        if state.uncertain {
+            return Err(Error::Unknown);
+        }
+        Ok(state.payload == expected)
+    }
     /// Compare and replace one complete image durably under coordinator authority.
     /// The compare prevents two concurrent coordinators from discarding each other's operation records.
     /// # Errors

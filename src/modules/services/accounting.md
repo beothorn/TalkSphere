@@ -22,3 +22,7 @@ record issuer refusal/uncertainty. Missing capabilities fail Unsupported. The re
 adapter delegates every check to Ledger, preserving exact gross/net/fee and issuer,
 owner, recipient and transfer bindings. No port opens sockets, signs transfers,
 refunds service work or changes trust.
+
+`forget(context, key)` drops the settled Ledger binding of a released operation and retires its key, so it cannot be
+reserved again. An absent binding, or a third-party payment the Ledger keeps as its replay guard, is not an error; a
+binding that still holds capacity is `Conflict`.

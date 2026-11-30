@@ -20,7 +20,8 @@ and single-writer serialization guard concurrent journal updates. Possibly commi
 writes gate dependent calls. Raw input/output and secrets never enter logs.
 Admission is not successful execution; only acknowledged participant delivery permits
 a committed result. Focused admission, execution, settlement, recovery, payment
-and inspection files implement this lifecycle.
+and inspection files implement this lifecycle; compaction releases finished records
+after their results are consumed (see [compaction.md](compaction.md)).
 
 supply_input retains complete input only while Reserved, after the installed
 requester validates accepted metadata, schema, content and original byte limit.

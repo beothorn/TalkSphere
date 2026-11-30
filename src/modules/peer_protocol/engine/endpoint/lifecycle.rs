@@ -178,7 +178,7 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
         let coordinate = c.services.grant(
             c.local,
             services::authority::Action::Coordinate,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let cc = services_context(&coordinate, deadline);
         self.release_unaccepted(deadline)?;
@@ -225,12 +225,12 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
         let coordinate = c.services.grant(
             c.local,
             services::authority::Action::Coordinate,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let observe = c.services.grant(
             c.local,
             services::authority::Action::Observe,
-            c.limits.state_bytes,
+            c.service_limits.state_bytes,
         )?;
         let pc = context(&invoke, self.scope.deadline);
         let cc = services_context(&coordinate, self.scope.deadline);
@@ -248,14 +248,23 @@ impl<P: services::persistence::Persistence + 'static, L: ledger::persistence::Pe
                 c.runtime
                     .decide(&cc, key, services::runtime::Decision::Commit)?;
                 c.runtime.commit(&cc, key)?;
-                Source::Work(Box::new(peer::result_sender::ResultSender::new(
+                let sender = peer::result_sender::ResultSender::new(
                     &pc,
                     &c.authority,
                     &oc,
                     c.runtime.as_ref(),
                     self.association,
                     c.limits,
-                )?))
+                )?;
+                // The sender owns a copy of the committed result and generic work has no replay, so the coordinator record
+                // is no longer needed; replayable family records are kept by the coordinator itself.
+                if let Err(error) = c.runtime.release(&cc, key) {
+                    tracing::warn!(
+                        ?error,
+                        "Could not release a committed provider record; it stays until compaction"
+                    );
+                }
+                Source::Work(Box::new(sender))
             }
             Phase::Challenge(input) => {
                 let dispatched = input.end(&pc, self.association, &cc, c.runtime.as_ref())?;

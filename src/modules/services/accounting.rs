@@ -84,6 +84,11 @@ pub trait Accounting: Send + Sync {
     }
     /// Reload an uncertain Ledger participant; never repeat the financial mutation.
     fn recover(&self, context: &Context<'_>) -> Result<(), Error>;
+    /// Drop the settled binding of `key` once the coordinator has finished with it, retiring the key so it cannot be
+    /// reserved again. An absent binding, or one the participant keeps as a replay guard, is not an error.
+    /// # Errors
+    /// `Conflict` while the binding still holds capacity; authority, storage and uncertain-commit failures.
+    fn forget(&self, context: &Context<'_>, key: OperationKey) -> Result<(), Error>;
 }
 /// Protected direct adapter owns an explicitly issued Ledger coordinator grant and trusted acceptance policy.
 pub struct Ledger<P: Persistence> {
@@ -242,6 +247,14 @@ impl<P: Persistence> Accounting for Ledger<P> {
     fn recover(&self, c: &Context<'_>) -> Result<(), Error> {
         tracing::trace!("Recovering uncertain Ledger participant for Services");
         self.ledger.recover(&self.context(c)).map_err(Into::into)
+    }
+    // Compaction keeps third-party payment bindings itself; every outcome other than an error is success here.
+    fn forget(&self, c: &Context<'_>, k: OperationKey) -> Result<(), Error> {
+        tracing::trace!("Compacting a settled Ledger binding for Services");
+        self.ledger
+            .forget(&self.context(c), key(k))
+            .map(|_| ())
+            .map_err(Into::into)
     }
 }
 impl From<ledger::Error> for Error {

@@ -59,9 +59,10 @@ fn budget(l: Limits) -> Budget {
 // Encode a whole versioned image in deterministic operation-key order, never an append-only partial record.
 pub(super) fn encode(
     records: &std::collections::BTreeMap<OperationKey, Operation>,
+    retired: &std::collections::VecDeque<(OperationKey, Phase)>,
     l: Limits,
 ) -> Result<Vec<u8>, Error> {
-    if records.len() > l.operations {
+    if records.len() > l.operations || retired.len() > l.operations {
         return Err(Error::Limit);
     }
     retained_bodies(records, l)?;
@@ -69,26 +70,62 @@ pub(super) fn encode(
         .values()
         .map(Operation::value)
         .collect::<Result<Vec<_>, _>>()?;
-    codec::encode(
-        &Value::Array(vec![Value::Uint32(2), Value::Array(values)]),
-        budget(l),
-        l.state_bytes,
-    )
+    // Version 2 images have no retired keys; keep writing them unchanged until compaction retires one, so existing
+    // journals stay canonical.
+    let root = if retired.is_empty() {
+        vec![Value::Uint32(2), Value::Array(values)]
+    } else {
+        let keys = retired
+            .iter()
+            .map(|(key, phase)| key_value(key, *phase))
+            .collect();
+        vec![Value::Uint32(3), Value::Array(values), Value::Array(keys)]
+    };
+    codec::encode(&Value::Array(root), budget(l), l.state_bytes)
+}
+// One retired key as [requester, connection, stream, committed].
+fn key_value(key: &OperationKey, phase: Phase) -> Value {
+    Value::Array(vec![
+        Value::Bytes(key.requester.0.to_vec()),
+        Value::Bytes(key.connection.to_vec()),
+        Value::Uint32(key.stream),
+        Value::Bool(phase == Phase::Committed),
+    ])
+}
+// Parse one retired key exactly as `key_value` writes it.
+fn parse_key(value: &Value) -> Result<(OperationKey, Phase), Error> {
+    let Value::Array(v) = value else {
+        return Err(Error::Invalid);
+    };
+    let [requester, connection, stream, committed] = v.as_slice() else {
+        return Err(Error::Invalid);
+    };
+    let key = OperationKey {
+        requester: IdentityId(fixed(requester)?),
+        connection: fixed(connection)?,
+        stream: u32_value(stream)?,
+    };
+    let phase = if boolean(committed)? {
+        Phase::Committed
+    } else {
+        Phase::Aborted
+    };
+    Ok((key, phase))
 }
 // Reject foreign versions, duplicate operation keys and inconsistent effect/decision records before recovery.
-pub(super) fn decode(
-    bytes: &[u8],
-    local: IdentityId,
-    l: Limits,
-) -> Result<std::collections::BTreeMap<OperationKey, Operation>, Error> {
+pub(super) fn decode(bytes: &[u8], local: IdentityId, l: Limits) -> Result<Image, Error> {
     let root = codec::decode(bytes, budget(l), l.state_bytes)?;
     let Value::Array(root) = root else {
         return Err(Error::Invalid);
     };
-    let [Value::Uint32(2), Value::Array(values)] = root.as_slice() else {
-        return Err(Error::Unsupported);
+    let (values, keys) = match root.as_slice() {
+        [Value::Uint32(2), Value::Array(values)] => (values, &[][..]),
+        [Value::Uint32(3), Value::Array(values), Value::Array(keys)] if !keys.is_empty() => {
+            (values, keys.as_slice())
+        }
+        _ => return Err(Error::Unsupported),
     };
-    if values.len() > l.operations {
+    if values.len() > l.operations || keys.len() > l.operations {
         return Err(Error::Limit);
     }
     let mut records = std::collections::BTreeMap::new();
@@ -98,8 +135,21 @@ pub(super) fn decode(
             return Err(Error::Invalid);
         }
     }
+    let mut retired = std::collections::VecDeque::with_capacity(keys.len());
+    for value in keys {
+        let (key, phase) = parse_key(value)?;
+        if retired.iter().any(|(k, _)| *k == key) || records.contains_key(&key) {
+            return Err(Error::Invalid);
+        }
+        retired.push_back((key, phase));
+    }
     retained_bodies(&records, l)?;
-    Ok(records)
+    Ok(Image { records, retired })
+}
+/// A decoded coordinator image: live operation records and the keys compaction has retired, oldest first.
+pub(super) struct Image {
+    pub records: std::collections::BTreeMap<OperationKey, Operation>,
+    pub retired: std::collections::VecDeque<(OperationKey, Phase)>,
 }
 // Count retained application bodies across all history; opaque coordination tokens use the image-byte limit.
 fn retained_bodies(

@@ -105,6 +105,12 @@ impl<P: Persistence> Coordinator<P> {
                 return Err(Error::Conflict);
             }
         } else {
+            if state.retired_phase(key).is_some() {
+                return Err(Error::Conflict);
+            }
+            if state.records.len() >= self.config.limits.operations {
+                self.compact_aborted(context, &mut state)?;
+            }
             if state.records.len() >= self.config.limits.operations {
                 return Err(Error::Limit);
             }

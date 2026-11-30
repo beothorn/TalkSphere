@@ -74,7 +74,11 @@ impl<P: Persistence> Coordinator<P> {
             let phase = {
                 let state = self.state.lock().map_err(|_| Error::Unavailable)?;
                 self.check(context, Action::Coordinate, &state)?;
-                state.records.get(&key).ok_or(Error::Denied)?.phase
+                match state.records.get(&key) {
+                    Some(op) => op.phase,
+                    // A released record finished before it was released; family journals still resume it by key.
+                    None => return state.retired_phase(key).ok_or(Error::Denied),
+                }
             };
             match phase {
                 Phase::Accepted => self.reserve(context, key)?,
