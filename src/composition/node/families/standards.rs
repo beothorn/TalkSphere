@@ -6,7 +6,7 @@
 use super::config::{Family, Section};
 use crate::modules::{
     board::definition::Definition,
-    discovery, file_sharing, hosted_publications,
+    computation, discovery, file_sharing, hosted_publications,
     identity::api::IdentityId,
     messaging, pages, public_feeds,
     services::{self, registry::Standards},
@@ -50,6 +50,8 @@ pub struct Catalogues {
     pub discovery: Arc<discovery::standard::Catalogue>,
     /// `cr2se.public-file-sharing` version 1.
     pub files: Arc<file_sharing::standard::Catalogue>,
+    /// `cr2se.computation` version 1.
+    pub computation: Arc<computation::standard::Catalogue>,
 }
 
 impl Catalogues {
@@ -88,6 +90,10 @@ impl Catalogues {
                 file_sharing::standard::Catalogue::new(Default::default())
                     .map_err(|_| failed("File Sharing"))?,
             ),
+            computation: Arc::new(
+                computation::standard::Catalogue::new(Default::default())
+                    .map_err(|_| failed("Computation"))?,
+            ),
         })
     }
 
@@ -102,6 +108,7 @@ impl Catalogues {
             self.feeds.clone(),
             self.discovery.clone(),
             self.files.clone(),
+            self.computation.clone(),
         ])
     }
 
@@ -150,6 +157,7 @@ impl Catalogues {
             Family::Feeds => self.feeds.definition(&offering),
             Family::Discovery => self.discovery.definition(&offering),
             Family::Files => self.files.definition(&offering),
+            Family::Computation => self.computation.definition(&offering),
         }
         .map_err(|_| refused())
     }

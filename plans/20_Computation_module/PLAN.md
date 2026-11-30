@@ -45,7 +45,7 @@ None of this is claimed as a sandbox against a determined attacker.
 - [x] **11.** Recover accepted computations without ever executing one twice.
 - [x] **12.** Bind Computation invocations to Peer Protocol requester plans.
 - [x] **13.** Admit computation only from identities the operator trusts.
-- [ ] **14.** Add a computation section to node configuration, the registry and the Board.
+- [x] **14.** Add a computation section to node configuration, the registry and the Board.
 - [ ] **15.** Add node-ctl compute and compute-check commands with their help.
 - [ ] **16.** Exercise computation between two node processes.
 - [ ] **17.** Document Computation, record acceptance evidence and measure coverage.
@@ -242,6 +242,9 @@ Test refusal of an untrusted peer with no charge, the per-identity and node-wide
 admitted.
 
 ### 14. Add a computation section to node configuration, the registry and the Board
+
+**Done.** `minimumTrust` is a top-level member of the section (millionths of local trust, 1 to 1000000); `running`, `perIdentity` and `memoryBytes` (256 MiB) are capacity members. Result text defaults to 64 KiB, and Computation values use their own 262144-byte budget.
+
 
 `node.json` gets an optional `computation` section with:
 

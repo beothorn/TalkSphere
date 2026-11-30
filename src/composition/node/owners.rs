@@ -44,6 +44,12 @@ pub const FILES_BUDGET: Budget = Budget {
     nodes: 4096,
     bytes: crate::modules::file_sharing::profile::VALUE_BYTES,
 };
+/// Logical value budget of Computation: a 64 KiB source or result with its other fields.
+pub const COMPUTATION_BUDGET: Budget = Budget {
+    depth: 12,
+    nodes: 4096,
+    bytes: 262_144,
+};
 /// Coordinator and Peer Protocol bounds that let several 4 MiB File Sharing results be in flight at once. Finished records
 /// are released once consumed, so these bound concurrent work, not history.
 fn service_limits() -> services::contract::Limits {
@@ -53,6 +59,43 @@ fn service_limits() -> services::contract::Limits {
         ..Default::default()
     }
 }
+/// Whether a requester's local trust, in millionths, reaches `minimum` (at least 1, so an unknown identity never runs code
+/// here). Trust is read when the request is assessed and again before its worker starts.
+fn computation_trust(
+    account: Arc<Account>,
+    authority: Arc<ledger::authority::Authority>,
+    local: IdentityId,
+    minimum: u32,
+) -> crate::modules::computation::service::provider::Trusted {
+    Arc::new(move |peer| trust_of(&account, &authority, local, peer) >= minimum.max(1))
+}
+
+// The local trust of `peer` in millionths; zero when it cannot be read.
+fn trust_of(
+    account: &Account,
+    authority: &ledger::authority::Authority,
+    local: IdentityId,
+    peer: IdentityId,
+) -> u32 {
+    authority
+        .grant(local, ledger::authority::Action::Read, GRANT_BYTES)
+        .ok()
+        .and_then(|grant| {
+            account
+                .view(
+                    &ledger::contract::Context {
+                        version: 1,
+                        grant: &grant,
+                        deadline: Instant::now() + Duration::from_secs(5),
+                        cancelled: false,
+                    },
+                    peer,
+                )
+                .ok()
+        })
+        .map_or(0, |view| view.trust.millionths())
+}
+
 /// How many File Sharing downloads a requester may have in progress at this host: one for an identity this node does not
 /// trust, which still lets a downloader fetch its ranges one after another, and the policy's `pending` quota for a trusted
 /// one. Having credits is not enough to occupy every 4 MiB slot of a host.
@@ -63,24 +106,11 @@ fn download_limit(
     trusted: usize,
 ) -> crate::modules::file_sharing::service::provider::DownloadLimit {
     Arc::new(move |peer| {
-        let trust = authority
-            .grant(local, ledger::authority::Action::Read, GRANT_BYTES)
-            .ok()
-            .and_then(|grant| {
-                account
-                    .view(
-                        &ledger::contract::Context {
-                            version: 1,
-                            grant: &grant,
-                            deadline: Instant::now() + Duration::from_secs(5),
-                            cancelled: false,
-                        },
-                        peer,
-                    )
-                    .ok()
-            })
-            .map_or(0, |view| view.trust.millionths());
-        if trust == 0 { 1 } else { trusted.max(1) }
+        if trust_of(&account, &authority, local, peer) == 0 {
+            1
+        } else {
+            trusted.max(1)
+        }
     })
 }
 
@@ -144,6 +174,8 @@ pub struct Owners {
     pub discovery: families::discovery::Installed,
     /// Public File Sharing, with its host when configured.
     pub files: families::files::Installed,
+    /// Computation, with its provider when configured.
+    pub computation: families::computation::Installed,
     /// Whether a provider handler is installed (an offering is configured).
     pub provider: bool,
     /// Validated peer policy parameters read from `policy.json` (defaults when absent).
@@ -399,6 +431,31 @@ pub fn open(
         &registry,
         &sc,
     )?;
+    let minimum_trust = config
+        .families
+        .get(Family::Computation)
+        .and_then(|section| section.setting("minimumTrust"))
+        .and_then(|n| u32::try_from(n).ok())
+        .unwrap_or(1);
+    let program = std::env::current_exe().map_err(stage("locating this executable"))?;
+    let computation = families::computation::install(
+        config.families.get(Family::Computation),
+        families::computation::Inputs {
+            dir: &layout.family(Family::Computation),
+            local,
+            catalogue: &catalogues.computation,
+            budget: COMPUTATION_BUDGET,
+            trusted: computation_trust(
+                account.clone(),
+                ledger_authority.clone(),
+                local,
+                minimum_trust,
+            ),
+            program: &program,
+        },
+        &registry,
+        &sc,
+    )?;
     let policy = ledger::terms::Policy {
         requester_credits: true,
         third_party: config.credits.third_party,
@@ -450,6 +507,7 @@ pub fn open(
     hosted.resume(&runtime, &resume_context)?;
     discovery.resume(&runtime, &resume_context)?;
     files.resume(&runtime, &resume_context)?;
+    computation.resume(&runtime, &resume_context)?;
     direct.resume(&runtime, &resume_context)?;
     // The Board holds only derived publication state that every start republishes from the
     // configuration. A withdrawn offering (Storage, wanted Storage or any family) would make the old
@@ -537,6 +595,7 @@ pub fn open(
         hosted,
         discovery,
         files,
+        computation,
         direct,
         provider: storage.is_some(),
         policy: peer_policy,
@@ -1131,12 +1190,19 @@ mod tests {
             );
         }
         assert!(!layout.family(Family::Messaging).exists());
-        for family in [
-            "cr2se.computation",
-            "cr2se.files",
-            "cr2se.feeds",
-            "cr2se.pages",
-        ] {
+        // Every node can buy computation, but a node without the section runs no one's code.
+        assert!(
+            provider
+                .registry
+                .select("cr2se.computation", 1, false)
+                .is_ok()
+        );
+        assert_eq!(
+            provider.registry.select("cr2se.computation", 1, true).err(),
+            Some(services::Error::Unsupported)
+        );
+        assert!(!layout.family(Family::Computation).exists());
+        for family in ["cr2se.files", "cr2se.feeds", "cr2se.pages"] {
             assert_eq!(
                 provider.registry.select(family, 1, true).err(),
                 Some(services::Error::Unsupported),
@@ -1187,6 +1253,34 @@ mod tests {
         without.publish().unwrap();
         assert!(without.messaging.provider.is_none());
         assert!(layout.family(Family::Messaging).join("placements").exists());
+    }
+    // A configured Computation section installs the provider, publishes its offering after Storage, keeps workers in an
+    // owner-only directory and recovers its journal on reopen; removing the section withdraws the provider.
+    #[test]
+    fn configured_computation_is_provided_in_a_private_directory() {
+        use std::os::unix::fs::PermissionsExt;
+        let layout = root();
+        let with = NodeConfig::parse(br#"{"version":1,"computation":{"minimumTrust":2}}"#).unwrap();
+        drop(open(&layout, with.clone(), me(), true).unwrap());
+        let owners = open(&layout, with, me(), false).unwrap();
+        assert!(owners.computation.provider.is_some());
+        assert!(owners.registry.select("cr2se.computation", 1, true).is_ok());
+        owners.publish().unwrap();
+        let board: serde_json::Value = serde_json::from_slice(&owners.prepared.board).unwrap();
+        assert_eq!(board["providedServices"][1]["id"], "computation-standard");
+        let work = layout.family(Family::Computation).join("work");
+        let mode = std::fs::metadata(&work).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        assert!(layout.family(Family::Computation).join("journal").exists());
+        drop(owners);
+        let without = open(&layout, NodeConfig::default(), me(), false).unwrap();
+        assert!(without.computation.provider.is_none());
+        assert!(
+            without
+                .registry
+                .select("cr2se.computation", 1, true)
+                .is_err()
+        );
     }
     // A configured Hosted Publications section installs the host beside Messaging; both offerings are published in the
     // fixed family order and both providers recover on reopen.

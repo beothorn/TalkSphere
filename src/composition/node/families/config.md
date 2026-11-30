@@ -14,6 +14,7 @@ finite profile.
 | `feeds` | publisher-served `cr2se.open-social-messaging` v1 | `pricing`, `info` | `messages` (256) |
 | `discovery` | `cr2se.discovery` v1 | `pricing`, `info` | `placements` (4096), `bytes` (4 MiB), `perRequester` (256), `perSigner` (64), `perKey` (16), `records` (4096 cached) |
 | `files` | `cr2se.public-file-sharing` v1 and v2 | `pricing`, `info` | `shares` (64), `bytes` (256 MiB of copied shares) |
+| `computation` | `cr2se.computation` v1 | `pricing`, `info`, `minimumTrust` | `running` (2), `perIdentity` (1), `memoryBytes` (256 MiB per worker) |
 
 `info` members replace only what they name. Profile defaults: payloads, hosted
 content and page resources at most 16384 bytes (`PROFILE_MAXIMUM_CONTENT_BYTES`);
@@ -26,22 +27,31 @@ page at one credit per MiB, which operators may only narrow. A `files` section a
 publishes the version 2 offering `public-files-v2` with the same terms
 (`offeringValues`, `offerings`; `treeOfferingId()` names it).
 
+Computation defaults to one credit per second of execution with a minimum of one,
+limits from 1 ms to 10 s and 64 KiB of source and of result. Operators may raise the
+limit to one minute (`PROFILE_MAXIMUM_EXECUTION_MS`) but not the text bounds
+(`PROFILE_MAXIMUM_COMPUTATION_TEXT_BYTES`), and may advertise only runtimes this
+build has. `perIdentity` may not exceed `running`. `minimumTrust` is an admission
+setting, not a term: computation runs only for requesters whose local trust, in
+millionths, is at least that value. It ranges from 1 (the default: any trusted
+identity) to 1000000; 0 is refused, so an unknown identity never runs code.
+
 ## Contract
 
-- `Family`: one of `Messaging`, `Hosted`, `Pages`, `Feeds`, `Discovery`, `Files`. `ALL` lists them in the
+- `Family`: one of `Messaging`, `Hosted`, `Pages`, `Feeds`, `Discovery`, `Files`, `Computation`. `ALL` lists them in the
   fixed order used for serialization and publication. `section()` gives the
   `node.json` member name and `offering_id()` the Board offering identifier.
 - `Section::defaults(family)`: the configuration `{}` selects.
 - `Section::parse(family, value)`: `null` gives nothing; an object gives a section
   with defaults applied, or fails with `Member(name)` (wrong shape or unknown
-  member) or `Value(name)` (zero capacity, a size above the profile, or terms that
+  member) or `Value(name)` (zero capacity, a setting out of range, a size above the profile, or terms that
   the Board or the family's own term parser refuses). Errors name members, never
   values.
 - `Section::validate()`: the checks above, run against a placeholder issuer.
 - `Section::offering_value(issuer)` and `Section::offering(issuer)`: the complete
   offering this node publishes for `issuer`, as JSON and as the Board parses it.
 - `Section::capacity(name)`: one capacity value, or nothing for a name this
-  family lacks. `Section::to_json()`: an operator document that parses back to
+  family lacks. `Section::setting(name)`: one admission setting, likewise. `Section::to_json()`: an operator document that parses back to
   the same section.
 - `Families`: at most one section per family. `set(family, value)` replaces it,
   `get(family)` reads it, `iter()` lists configured sections in order and

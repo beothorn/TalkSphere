@@ -37,6 +37,7 @@ fn service(family: Family) -> &'static str {
         Family::Feeds => "cr2se.open-social-messaging",
         Family::Discovery => "cr2se.discovery",
         Family::Files => "cr2se.public-file-sharing",
+        Family::Computation => "cr2se.computation",
     }
 }
 

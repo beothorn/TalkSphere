@@ -1,5 +1,5 @@
 //! Effect-free configuration of the optional service families a node provides: Messaging, Hosted Publications, direct pages,
-//! direct feeds, Discovery and Public File Sharing.
+//! direct feeds, Discovery, Public File Sharing and Computation.
 //!
 //! Callers: [`NodeConfig`](super::super::config::NodeConfig) parsing, `node-show` and family composition. Each `node.json` section
 //! names one family; an absent or `null` section installs no provider, so older node roots keep their behavior. A present
@@ -9,7 +9,7 @@
 //! family term parsers; no filesystem or network effect.
 use crate::modules::{
     board::offering::{Board, Offering},
-    discovery, file_sharing, hosted_publications,
+    computation, discovery, file_sharing, hosted_publications,
     identity::api::IdentityId,
     messaging, pages, public_feeds,
 };
@@ -27,6 +27,11 @@ const DEFAULT_TOTAL_RETENTION_SECONDS: u64 = 604_800;
 pub const PROFILE_MAXIMUM_INDEX_BYTES: u64 = 32_768;
 /// The Board offering identifier of File Sharing version 2, published beside `public-files` (version 1).
 pub const FILES_TREE_OFFERING_ID: &str = "public-files-v2";
+/// Largest source or result text a Computation provider may advertise, in bytes, so one invocation fits the Computation
+/// value budget with its other fields.
+pub const PROFILE_MAXIMUM_COMPUTATION_TEXT_BYTES: u64 = 65_536;
+/// Longest time limit a Computation provider may advertise, in milliseconds (one minute).
+pub const PROFILE_MAXIMUM_EXECUTION_MS: u64 = 60_000;
 
 /// One optional family a node may provide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -43,17 +48,20 @@ pub enum Family {
     Discovery,
     /// `cr2se.public-file-sharing` version 1.
     Files,
+    /// `cr2se.computation` version 1.
+    Computation,
 }
 
 impl Family {
     /// Every family in a fixed order, the order sections are serialized and offerings published.
-    pub const ALL: [Family; 6] = [
+    pub const ALL: [Family; 7] = [
         Self::Messaging,
         Self::Hosted,
         Self::Pages,
         Self::Feeds,
         Self::Discovery,
         Self::Files,
+        Self::Computation,
     ];
 
     /// The `node.json` member naming this family's section.
@@ -66,6 +74,7 @@ impl Family {
             Self::Feeds => "feeds",
             Self::Discovery => "discovery",
             Self::Files => "files",
+            Self::Computation => "computation",
         }
     }
 
@@ -84,6 +93,7 @@ impl Family {
             Self::Feeds => "open-social-feed",
             Self::Discovery => "discovery-standard",
             Self::Files => "public-files",
+            Self::Computation => "computation-standard",
         }
     }
 
@@ -113,6 +123,10 @@ impl Family {
                 ],
             ),
             Self::Files => (&["pricing", "info"], &["shares", "bytes"]),
+            Self::Computation => (
+                &["pricing", "info"],
+                &["running", "perIdentity", "memoryBytes"],
+            ),
         }
     }
 
@@ -128,6 +142,9 @@ impl Family {
             Self::Feeds => include_str!("../../../modules/public_feeds/fixtures/offering.json"),
             Self::Discovery => include_str!("../../../modules/discovery/fixtures/offering.json"),
             Self::Files => include_str!("../../../modules/file_sharing/fixtures/offering.json"),
+            Self::Computation => {
+                include_str!("../../../modules/computation/fixtures/offering.json")
+            }
         }
     }
 
@@ -172,6 +189,17 @@ impl Family {
                 "maximumFiles": file_sharing::profile::MAXIMUM_FILES,
                 "maximumCatalogResults": file_sharing::profile::MAXIMUM_CATALOG_RESULTS,
             }),
+            // Up to ten seconds per computation, 64 KiB of source and of result.
+            Self::Computation => json!({
+                "minimumExecutionMilliseconds": 1,
+                "maximumExecutionMilliseconds": 10_000,
+                "maximumSourceBytes": PROFILE_MAXIMUM_COMPUTATION_TEXT_BYTES,
+                "maximumResultBytes": PROFILE_MAXIMUM_COMPUTATION_TEXT_BYTES,
+                "runtimes": computation::runtime::installed()
+                    .iter()
+                    .map(|pair| json!({"language": pair.language, "languageVersion": pair.version}))
+                    .collect::<Vec<_>>(),
+            }),
         }
     }
 
@@ -190,8 +218,9 @@ impl Family {
                 "contentByteUsageFactor": per_byte, "contentByteStorageDurationFactor": per_byte_second,
                 "readByteUsageFactor": per_byte, "renewalByteStorageDurationFactor": per_byte_second,
             }),
-            // Pages, feeds and Discovery have fixed whole-credit prices, already profile-sized in their fixtures.
-            Self::Pages | Self::Feeds | Self::Discovery => json!({}),
+            // Pages, feeds and Discovery have fixed whole-credit prices, already profile-sized in their fixtures; the
+            // Computation fixture already charges one credit per second of execution with a minimum of one.
+            Self::Pages | Self::Feeds | Self::Discovery | Self::Computation => json!({}),
             // One credit per MiB moved (and at least one per request): a 43 GB share costs about 41000 credits, within a
             // node's default issuance, while every request still pays something.
             Self::Files => json!({
@@ -227,6 +256,23 @@ impl Family {
                 ("records", 4096),
             ],
             Self::Files => vec![("shares", 64), ("bytes", 268_435_456)],
+            // Two computations at once, one per requester, each worker limited to 256 MiB of address space.
+            Self::Computation => vec![
+                ("running", 2),
+                ("perIdentity", 1),
+                ("memoryBytes", 268_435_456),
+            ],
+        }
+    }
+
+    // Admission settings an operator may set beside the terms, with their defaults and largest values. Computation runs only
+    // for requesters whose local trust, in millionths, is at least `minimumTrust`; it can be lowered to 1 but never to 0,
+    // so an unknown identity is never admitted.
+    fn settings(self) -> &'static [(&'static str, u64, u64)] {
+        tracing::trace!("Listing a family's admission settings");
+        match self {
+            Self::Computation => &[("minimumTrust", 1, 1_000_000)],
+            _ => &[],
         }
     }
 }
@@ -249,6 +295,8 @@ pub struct Section {
     terms: Map<String, Value>,
     /// Finite provider capacity by member name, defaults applied; every value is positive.
     capacity: Vec<(&'static str, u64)>,
+    /// Admission settings by member name, defaults applied; every value is within its range.
+    settings: Vec<(&'static str, u64)>,
 }
 
 impl Section {
@@ -277,6 +325,11 @@ impl Section {
             family,
             terms,
             capacity: family.default_capacity(),
+            settings: family
+                .settings()
+                .iter()
+                .map(|(name, default, _)| (*name, *default))
+                .collect(),
         }
     }
 
@@ -309,11 +362,40 @@ impl Section {
                 other if term_names.contains(&other) => {
                     section.terms.insert(other.to_string(), given.clone());
                 }
+                other
+                    if family
+                        .settings()
+                        .iter()
+                        .any(|(known, _, _)| *known == other) =>
+                {
+                    section.parse_setting(other, given)?;
+                }
                 other => return Err(SectionError::Member(format!("{name}.{other}"))),
             }
         }
         section.validate()?;
         Ok(Some(section))
+    }
+
+    // Replace one admission setting; it must be an exact integer from 1 to the setting's largest value.
+    fn parse_setting(&mut self, name: &str, value: &Value) -> Result<(), SectionError> {
+        tracing::trace!("Parsing a family section's admission setting");
+        let section = self.family.section();
+        let refused = || SectionError::Value(format!("{section}.{name}"));
+        let (known, _, maximum) = self
+            .family
+            .settings()
+            .iter()
+            .find(|(known, _, _)| *known == name)
+            .ok_or_else(refused)?;
+        let given = value
+            .as_u64()
+            .filter(|n| *n > 0 && n <= maximum)
+            .ok_or_else(refused)?;
+        if let Some(slot) = self.settings.iter_mut().find(|(n, _)| n == known) {
+            slot.1 = given;
+        }
+        Ok(())
     }
 
     // Replace the supplied capacity members; each must be a positive exact integer.
@@ -378,6 +460,17 @@ impl Section {
                         && t.maximum_catalog_results
                             <= file_sharing::profile::MAXIMUM_CATALOG_RESULTS
                 })
+            }
+            Family::Computation => {
+                let installed = computation::runtime::installed();
+                self.capacity("perIdentity") <= self.capacity("running")
+                    && computation::terms::Terms::parse(&offering, placeholder).is_ok_and(|t| {
+                        t.maximum_source_bytes <= PROFILE_MAXIMUM_COMPUTATION_TEXT_BYTES
+                            && t.maximum_result_bytes <= PROFILE_MAXIMUM_COMPUTATION_TEXT_BYTES
+                            && t.maximum_execution_ms <= PROFILE_MAXIMUM_EXECUTION_MS
+                            // Pseudocode section 3: only runtimes this node can run are ever advertised.
+                            && t.runtimes.iter().all(|pair| installed.contains(pair))
+                    })
             }
         };
         accepted.then_some(()).ok_or_else(refused)
@@ -463,10 +556,22 @@ impl Section {
             .map(|(_, value)| *value)
     }
 
+    /// One admission setting by member name; `None` for a name this family does not have.
+    pub fn setting(&self, name: &str) -> Option<u64> {
+        tracing::trace!("Reading a family admission setting");
+        self.settings
+            .iter()
+            .find(|(known, _)| *known == name)
+            .map(|(_, value)| *value)
+    }
+
     /// The section as an operator document that parses back to the same configuration.
     pub fn to_json(&self) -> Value {
         tracing::trace!("Serializing a family section");
         let mut object = self.terms.clone();
+        for (name, value) in &self.settings {
+            object.insert((*name).to_string(), (*value).into());
+        }
         if !self.capacity.is_empty() {
             let capacity: Map<String, Value> = self
                 .capacity
@@ -632,12 +737,80 @@ mod tests {
         families.set(Family::Feeds, &Value::Null).unwrap();
         assert!(families.get(Family::Feeds).is_none());
         let json = families.to_json();
-        assert_eq!(json.len(), 6);
+        assert_eq!(json.len(), 7);
+        assert!(
+            json.iter()
+                .any(|(name, v)| *name == "computation" && v.is_null())
+        );
         assert!(json.iter().any(|(name, v)| *name == "pages" && v.is_null()));
         assert!(
             json.iter()
                 .any(|(name, v)| *name == "discovery" && v.is_null())
         );
+    }
+
+    // An empty Computation section selects ten seconds, 64 KiB texts, two running computations (one per requester) and a
+    // minimum trust of 1; `minimumTrust` round-trips, while 0, a value above one million, more per identity than overall,
+    // a longer limit or text than the profile carries and a runtime this node does not have are refused.
+    #[test]
+    fn computation_sections_stay_within_the_profile() {
+        let section = Section::parse(Family::Computation, &json!({}))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (
+                section.capacity("running"),
+                section.capacity("perIdentity"),
+                section.setting("minimumTrust")
+            ),
+            (Some(2), Some(1), Some(1))
+        );
+        let terms = computation::terms::Terms::parse(
+            &section.offering(IdentityId([1; 32])).unwrap(),
+            IdentityId([1; 32]),
+        )
+        .unwrap();
+        assert_eq!(
+            (
+                terms.maximum_execution_ms,
+                terms.maximum_source_bytes,
+                terms.maximum_result_bytes
+            ),
+            (10_000, 65_536, 65_536)
+        );
+        assert_eq!(terms.runtimes, computation::runtime::installed());
+        let trusted = Section::parse(Family::Computation, &json!({"minimumTrust": 500_000}))
+            .unwrap()
+            .unwrap();
+        assert_eq!(trusted.setting("minimumTrust"), Some(500_000));
+        assert_eq!(trusted.to_json()["minimumTrust"], 500_000);
+        assert_eq!(
+            Section::parse(Family::Computation, &trusted.to_json()).unwrap(),
+            Some(trusted)
+        );
+        assert_eq!(
+            Section::defaults(Family::Files).setting("minimumTrust"),
+            None
+        );
+        for refused in [
+            json!({"minimumTrust": 0}),
+            json!({"minimumTrust": 1_000_001}),
+            json!({"minimumTrust": "1"}),
+            json!({"capacity": {"perIdentity": 3}}),
+            json!({"info": {"maximumExecutionMilliseconds": 60_001}}),
+            json!({"info": {"maximumSourceBytes": 65_537}}),
+            json!({"info": {"maximumResultBytes": 65_537}}),
+            json!({"info": {"runtimes": [{"language": "python", "languageVersion": "3.12"}]}}),
+        ] {
+            assert!(
+                matches!(
+                    Section::parse(Family::Computation, &refused),
+                    Err(SectionError::Value(_))
+                ),
+                "{refused}"
+            );
+        }
+        assert!(Section::parse(Family::Files, &json!({"minimumTrust": 1})).is_err());
     }
 
     // An empty Discovery section selects the profile limits; a batch larger than the finite value budget, an unknown

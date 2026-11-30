@@ -18,9 +18,12 @@ touched, and their contents are not served until the offering is configured agai
 registry recognizes every family's pinned definition through one composite catalogue, but only
 the families actually registered can be selected. Every optional family is composed
 ([Messaging](families/messaging.md), [Hosted Publications](families/hosted.md), the
-[publisher-served page and feed](families/direct.md)): their clients on every node, their
+[publisher-served page and feed](families/direct.md), [Discovery](families/discovery.md),
+[File Sharing](families/files.md) and [Computation](families/computation.md)): their clients on every node, their
 providers when configured, resumed after the coordinator opens and
-before publication.
+before publication. A Computation provider admits only requesters whose local trust reaches the section's
+`minimumTrust`, and its workers run this executable's `compute-worker` command; its values use their own budget
+(`COMPUTATION_BUDGET`, 262144 bytes) so 64 KiB sources and results fit.
 
 `Owners::publish` publishes the configured Board and every definition (or an empty Board) after
 `open` succeeded; it may be repeated and replaces the previous publication.
