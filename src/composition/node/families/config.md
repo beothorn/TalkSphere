@@ -13,7 +13,7 @@ finite profile.
 | `pages` | publisher-served `cr2se.page` v1 | `price`, `info` | none |
 | `feeds` | publisher-served `cr2se.open-social-messaging` v1 | `pricing`, `info` | `messages` (256) |
 | `discovery` | `cr2se.discovery` v1 | `pricing`, `info` | `placements` (4096), `bytes` (4 MiB), `perRequester` (256), `perSigner` (64), `perKey` (16), `records` (4096 cached) |
-| `files` | `cr2se.public-file-sharing` v1 | `pricing`, `info` | `shares` (64), `bytes` (256 MiB) |
+| `files` | `cr2se.public-file-sharing` v1 and v2 | `pricing`, `info` | `shares` (64), `bytes` (256 MiB of copied shares) |
 
 `info` members replace only what they name. Profile defaults: payloads, hosted
 content and page resources at most 16384 bytes (`PROFILE_MAXIMUM_CONTENT_BYTES`);
@@ -21,8 +21,10 @@ retention up to one day per period and one week in total; feeds up to 16 results
 16384-byte messages and 32768-byte responses; Discovery batches of up to 16 records
 and 32768 bytes (`PROFILE_MAXIMUM_INDEX_BYTES`), a week of retention, 32 lookup
 results and 256-entry pages, with the pinned example's whole-credit prices; File
-Sharing manifests up to 32768 bytes, one 16384-byte piece per download, 256 files and
-64 catalog records per page, which operators may only narrow.
+Sharing manifests and downloads up to 4 MiB, 16384 files and 64 catalog records per
+page at one credit per MiB, which operators may only narrow. A `files` section also
+publishes the version 2 offering `public-files-v2` with the same terms
+(`offeringValues`, `offerings`; `treeOfferingId()` names it).
 
 ## Contract
 

@@ -1,6 +1,6 @@
 # Large public shares plan
 
-Roadmap milestone 20. Implemented against the pinned
+Roadmap milestone 20, complete (23 of 23 steps). Implemented against the pinned
 [42213c7](https://github.com/beothorn/CR2SE/tree/42213c7764ef7e29c8512741ad25269a9d754a03), which adds File Sharing version 2
 ([section 23](https://github.com/beothorn/CR2SE/blob/42213c7764ef7e29c8512741ad25269a9d754a03/modules/file-sharing/README.md#23-version-2-service-hash-tree-manifests)).
 
@@ -46,10 +46,10 @@ format and remove the dependency on piece size. Steps 19 to 23 make long transfe
 - [x] **17.** Offer File Sharing version 2 beside version 1 in offerings, the Board and Discovery.
 - [x] **18.** Build version 2 shares with 16 KiB pieces by default while still downloading version 1 shares.
 - [x] **19.** Move verified files into the destination instead of copying them when possible.
-- [ ] **20.** Report download progress and keep long downloads running until finished or stopped.
-- [ ] **21.** Choose default prices and host capacity that suit multi-gigabyte shares.
-- [ ] **22.** Download a multi-gigabyte share from two hosts across an interruption in a process test.
-- [ ] **23.** Update documentation, help and acceptance evidence and remove the size limit from the known limits.
+- [x] **20.** Report download progress and keep long downloads running until finished or stopped.
+- [x] **21.** Choose default prices and host capacity that suit multi-gigabyte shares.
+- [x] **22.** Download a multi-gigabyte share from two hosts across an interruption in a process test.
+- [x] **23.** Update documentation, help and acceptance evidence and remove the size limit from the known limits.
 
 ## Details
 
@@ -220,11 +220,17 @@ already re-verified on read. Keep the copy mode for removable or changing source
 makes the host withdraw the share and fail the current download without charging it. Test modification, replacement by a
 symlink, and deletion while a download runs.
 
+**Done.** In-place shares are the default; `--copy` keeps a copy. Stamps come from the build, so nothing is read twice.
+In-place shares do not count toward the byte capacity, which bounds only the store's own copies.
+
 ### 13. Compute piece hash trees and range proofs that match the pinned vectors
 
 Add a `tree` module under `file_sharing/manifest/` with roots, proofs for a consecutive range, and proof verification,
 using checked arithmetic up to `2^32-1` leaves. Test every pinned vector, all ranges of small trees exhaustively, and every
 mutation of a proof (a flipped bit, a missing hash, an extra hash, reordered hashes).
+
+**Done** in `manifest/tree.rs`. The tree's subtree and proof logic works over any level store (`Levels`), so hosts
+serve proofs from files.
 
 ### 14. Encode, decode and build version 2 manifests that match the pinned vectors
 
@@ -232,11 +238,17 @@ Extend the codec so it accepts version 1 and version 2 manifests, enforcing each
 version 2 manifests by streaming file bytes. Memory is bounded by tree height, not piece count. Test the pinned
 manifest vector and a manifest of a large sparse file built without reading it all into memory.
 
+**Done.** `build_version` returns the piece hashes for the host's trees. The builder keeps them in memory: 32 bytes
+per piece, about 84 MB for 43 GB at 16 KiB pieces. Every build also returns per-file stamps for step 12.
+
 ### 15. Keep each hosted file's hash tree on disk so hosts build proofs quickly
 
 Store each file's tree layers beside the share, about 64 bytes per piece (168 MB for 43 GB at 16 KiB pieces). Verify them
 against the root when loading, and rebuild them if they are missing. Test damaged tree files and proof time, which grows
 with the logarithm of the piece count.
+
+**Done.** The host keeps each file's tree in `tree-N` (about 64 bytes per piece) and checks it against the root when
+it is written. Reads verify pieces against the tree's leaves, and a damaged tree fails reads.
 
 ### 16. Return range proofs with version 2 downloads and verify them before storing pieces
 
@@ -244,16 +256,27 @@ Hosts add `proof` to version 2 download outputs. Requesters hash the returned pi
 root before storing anything, and drop the host for a bad proof as they already do for bad bytes. Price counts data only.
 Run the pinned acceptance cases, including a range fetched from two hosts.
 
+**Done.** Responses carry `proof`. The requester contract checks it before Services accepts a result. The downloader
+stores a range only when its proof verifies and records each proven piece hash.
+
 ### 17. Offer File Sharing version 2 beside version 1 in offerings, the Board and Discovery
 
 Advertise and register both versions as step 1 settles them. Publish version 2 share records the way the pinned Discovery
 revision requires. A requester picks the version matching the manifest it holds. Test mixed hosts where one offers only
 version 1.
 
+**Done.** A `files` section publishes `public-files` (version 1) and `public-files-v2` (version 2), each with its
+pinned definition, client and provider; one engine and participant serve both. A share of the other version is
+`share_unavailable`, catalogs list their own version, and recovery resumes both. Discovery records are unchanged.
+
 ### 18. Build version 2 shares with 16 KiB pieces by default while still downloading version 1 shares
 
 `files-share` builds version 2 by default, and `--manifest-version 1` and `--piece-size` remain for compatibility.
 Existing hosted version 1 shares keep serving. Test both versions end to end, plus a node restart between them.
+
+**Done.** `files-share` builds version 2 unless `--manifest-version 1` is given. Manifest requests ask version 2
+first and version 1 after an uncharged `share_unavailable`; this probe is not recorded as a host failure. Downloads go to
+the offering of their manifest's version. `files-catalog` takes `--version`.
 
 ### 19. Move verified files into the destination instead of copying them when possible
 
@@ -261,17 +284,44 @@ Extraction (`download/extract.rs`) copies every file. When the partial file and 
 rename it into place under the existing rules: no replacing, no following links, no crossing mounts. Otherwise copy it and
 verify it again. Test both paths and a destination that already holds the name.
 
+**Done.** A file is verified completely and then moved into place on the same file system, otherwise copied; a share
+with moved files leaves the download store.
+
 ### 20. Report download progress and keep long downloads running until finished or stopped
 
 A 43 GB download runs for hours, so add `node-ctl files-status SHARE` for pieces held, bytes, spending and hosts in use.
 Make sure no control or request timeout ends `files-download` early, and that interrupting it leaves verified pieces for
 the next run. Update help and CLI tests together.
 
+**Done, with a smaller design than the plan.** `files-download` stays a command that returns when the download ends,
+but nothing ends it early:
+
+- Each paid request has the full control request time, instead of a deadline counted from the command's start.
+- `node-ctl` waits up to 30 days for `files-download`.
+- `node-ctl files` reports stored and total pieces and bytes, and whether a download is running.
+- A second `files-download` of the same share is refused while one runs. Otherwise closing a terminal and running the
+  command again would pay twice for the same pieces.
+- An interrupted download, including a crashed node, resumes with only the missing pieces.
+
+Downloads that continue in the background after the node restarts are left open in the handoff.
+
 ### 21. Choose default prices and host capacity that suit multi-gigabyte shares
 
 At the current default of 1/256 credit per byte, 43 GB costs about 168 million credits, and the default capacity is
 256 MiB. Choose defaults that make gigabyte shares reasonable, such as a per-MiB rate, and have reference-mode shares
 count against capacity. Document how operators change these settings. Test configuration validation at the new bounds.
+
+**Done:**
+
+- **Price.** One credit per MiB moved, at least one per request. A 43 GB share costs about 41000 credits, within a
+  node's default issuance.
+- **Disk space.** The downloader's store no longer has a byte cap. Instead a download is refused when it begins if it
+  does not fit the free disk space.
+- **Copies.** The host's byte capacity bounds only copied shares.
+- **Files per share.** Up to 16384 instead of 256, since a version 2 manifest is about 100 bytes per file.
+- **Trust** (added at the user's request). Having credits is not enough to occupy a host: an identity the host does not
+  trust may have one download in progress there, and a trusted one the policy's `pending` quota (8 by default). A request
+  beyond that is refused before acceptance with `resource_limit` and costs nothing.
 
 ### 22. Download a multi-gigabyte share from two hosts across an interruption in a process test
 
@@ -280,8 +330,26 @@ both, kill the downloader partway, resume with only the other host, and extract 
 default and documented in `docs/files/`. Record one manual run with a share over 40 GB in the acceptance evidence,
 including the time taken and the throughput.
 
+**Done:** `tests/files_large.rs`, ignored by default, run with `TMPDIR` on a disk:
+
+- Two hosts serve one sparse file in place as a version 2 share.
+- The downloader fetches from both, is killed after a quarter of the pieces and restarts.
+- It fetches only the missing pieces from the second host and extracts a file equal to the source byte for byte.
+
+Recorded 4 GiB run: 256 MiB from two hosts at 1.70 MiB/s, a crash, then 3.75 GiB from one host at 1.54 MiB/s, extracted
+byte for byte. The run exposed and fixed two defects: one unknown outcome dropped a host for the rest of the run, and a
+host offering cached beyond the 300-second Board cache lifetime failed every later request locally. A run over 40 GB was
+not possible on the test machine: the downloader keeps a real copy, and only 16 GB were free.
+
 ### 23. Update documentation, help and acceptance evidence and remove the size limit from the known limits
 
 Update the module README, `profile.md`, companion files, the handoff, `talksphere help files`, the root README and the
 roadmap. Remaining limits, such as the file count per share and other implementations' support for version 2, stay listed.
 Run every command required by AGENTS.md and measure production coverage.
+
+**Done.** Module README, profile, companion documents, handoff, acceptance evidence (FS-15 to FS-18, the benchmark and the
+recorded 4 GiB run), `talksphere help files` and `help node-ctl`, the root README, the regenerated walkthrough and the
+roadmap are updated. Remaining limits stay listed: throughput, file count per share, version 2 support in other
+implementations, and downloads that stop with the node. Checks: fmt, clippy -D warnings, 1607 tests passing with 2 ignored
+benchmarks, build, `--help`; production coverage 93.39% (52577/56297) and 94.07% for File Sharing with the compaction and
+chunked storage code (measured before the last two small downloader fixes, which have their own tests).

@@ -10,4 +10,7 @@
   injection around the share and piece stores (writes are atomic per share and per piece) and cross-check manifests with an
   independent encoder (the pinned vector already matches).
 
-Open points: automatic republication of share records before expiry; shares larger than the profile bound.
+Open points: automatic republication of share records before expiry; faster transfers (each request is copied and hashed
+several times through Services, Peer Protocol and the journals; streaming bodies would remove most of it); background
+downloads that survive the control command and a node restart (today a download stops when the node stops and resumes when
+run again).

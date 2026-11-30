@@ -312,19 +312,25 @@ The indexers need credits for each other and for the client (`grant`, or earned)
 ## Public file sharing
 
 A node root whose `node.json` has `"files":{}` hosts immutable public shares; any node downloads them, verifying every piece
-(see `talksphere help files`):
+(see `talksphere help files`). As with torrents, a share has no practical size limit: a version 2 share (the default)
+records one hash-tree root per file, every 4 MiB request carries a proof that its pieces belong to that root, and an
+interrupted download resumes with only the missing pieces, from the same or other hosts.
 
 ```sh
 echo '{"version":1,"files":{}}' > host.json
 cargo run --locked -- node-init --node-root /tmp/ts-host --config host.json
 cargo run --locked -- serve --node-root /tmp/ts-host --listen 127.0.0.1:7301 &
 cargo run --locked -- node-ctl --node-root /tmp/ts-host files-share --path ./my-folder
-cargo run --locked -- node-ctl --node-root /tmp/ts-client files-download --share <SHARE-ID> --via <HOST-ID> --max-spend 500 --output ./downloaded
+cargo run --locked -- node-ctl --node-root /tmp/ts-client files-download --share <SHARE-ID> --via <HOST-ID> --max-spend 50000 --output ./downloaded
+cargo run --locked -- node-ctl --node-root /tmp/ts-client files    # progress, from another terminal
 cargo test --locked --test files_process
 ```
 
-The downloader needs credits at the host (`grant`, or earned). Shares are public, bounded to about 16 MiB here, and pieces
-above 16 KiB cannot be downloaded; the [large shares plan](plans/19_Large_file_sharing/PLAN.md) removes these limits. See the [walkthrough](docs/files/WALKTHROUGH.md) and
+Hosts serve files where they are (`--copy` stores a copy) and withdraw a share whose file changes. The default price is
+one credit per MiB, and the downloader needs credits at the host (`grant`, or earned). An identity the host does not trust
+may run one download at a time there. Throughput between two local nodes is about 1.5 MiB/s on a 2015 laptop (a
+4 GiB share took 45 minutes), bounded by per-request copying, hashing and durable writes. See the
+[walkthrough](docs/files/WALKTHROUGH.md), the [large shares plan](plans/19_Large_file_sharing/PLAN.md) and the
 [acceptance evidence](src/modules/file_sharing/ACCEPTANCE.md).
 
 ## Native Storage exercise

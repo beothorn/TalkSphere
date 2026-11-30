@@ -40,8 +40,8 @@ for h in a b; do
   run $TS node-ctl --node-root $h files-publish --share "$SHARE" --via "$IX" --max-spend 10
 done
 run $TS node-ctl --node-root k files-catalog --via "$A?address=127.0.0.1&port=7352" --max-spend 5
-run $TS node-ctl --node-root k files-download --share "$SHARE" --locate --indexers "$IX" --max-spend 80
+run $TS node-ctl --node-root k files-download --share "$SHARE" --locate --indexers "$IX" --max-spend 5
+run $TS node-ctl --node-root k files
 run $TS node-ctl --node-root k files-download --share "$SHARE" --locate --indexers "$IX" --max-spend 400 --output "$W/downloaded"
 run cat downloaded/readme.txt
-run $TS node-ctl --node-root k files
 run $TS node-ctl --node-root k balance --peer "$A"

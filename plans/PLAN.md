@@ -178,11 +178,19 @@ TalkSphere. Implement each independently and register only complete capabilities
   resumable multi-host downloads, safe extraction, a `files` section in node roots, `node-ctl` file commands and process
   tests; see the [acceptance evidence](../src/modules/file_sharing/ACCEPTANCE.md) and
   [handoff](../src/modules/file_sharing/HANDOFF.md). Shares with pieces above 16 KiB cannot be downloaded.
-- [ ] **20. [Large public shares](19_Large_file_sharing/PLAN.md).** Remove the practical share size limit as torrents
-  do: compact finished Services and Ledger operations, carry downloads and manifests of up to 4 MiB, keep sparse resumable
-  piece files, serve shares in place, and adopt the version 2 hash-tree manifest proposed in
-  [#24](https://github.com/beothorn/CR2SE/issues/24) so 16 KiB pieces suit shares of any size, proven with a multi-gigabyte
-  download from two hosts across an interruption.
+- [x] **20. [Large public shares](19_Large_file_sharing/PLAN.md).** Remove the practical share size limit as torrents
+  do. Completed in 23 steps against [42213c7](https://github.com/beothorn/CR2SE/tree/42213c7764ef7e29c8512741ad25269a9d754a03),
+  which settles [#24](https://github.com/beothorn/CR2SE/issues/24) as File Sharing version 2 (hash-tree manifests and
+  range proofs). The milestone added:
+  - compaction of finished Services and Ledger operations, and chunked coordinator storage;
+  - 4 MiB downloads and manifests, with sparse resumable piece files;
+  - in-place hosting and extraction by move;
+  - version 1 and version 2 offerings side by side, building version 2 by default;
+  - per-request deadlines, progress and a free-space check;
+  - prices of one credit per MiB, and trust-based limits on downloads in progress;
+  - a multi-gigabyte crash-and-resume test across two hosts.
+
+  See the [acceptance evidence](../src/modules/file_sharing/ACCEPTANCE.md).
 - [ ] **21. Computation module.** Add an explicitly authorized, bounded runtime,
   exact metered pricing/reservations, timeout/error results and local checking.
 - [ ] **22. Node API module.** Add authenticated local client access, versioned

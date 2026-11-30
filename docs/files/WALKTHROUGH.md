@@ -12,10 +12,13 @@ docs/files/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 Identities, IDs and times differ on every run. The output below is from a real run with the temporary directory removed
 from paths. What to notice:
 
-- `files-share` prints the share ID and its files; both hosts compute the same ID from the same bytes.
+- `files-share` prints the share ID, its files, `manifestVersion` 2 (one piece root per file: 210 bytes here, and about
+  the same for a file of any size) and `inPlace` (the files are served where they are). Both hosts compute the same ID.
 - A host's signed record is indexed for 2 credits and the catalog page costs 1.
-- The first download stops at its spending bound of 80 after the manifest and one 16 KiB piece (64 credits); the second
-  resumes, takes pieces from both hosts and extracts the verified tree into a new directory.
+- The first download stops at its spending bound of 5: 3 for the lookups, 1 for the manifest and 1 for one request, which
+  returned all three pieces of `big.txt` with their range proof (one credit per MiB, at least one per request).
+- `files` shows the progress without contacting anyone: pieces and bytes stored of the total, and no download running.
+- The second download fetches only the missing piece and extracts the verified tree into a new directory.
 
 ```text
 $ talksphere node-ctl --node-root a files-share --path share
@@ -35,120 +38,126 @@ $ talksphere node-ctl --node-root a files-share --path share
       ]
     }
   ],
-  "manifestBytes": 274,
-  "share": "fea74118d718dfb782690d1a692587a0029a5123dc350898fd47b706eeb149ec"
+  "inPlace": true,
+  "manifestBytes": 210,
+  "manifestVersion": 2,
+  "share": "11bb6456eeb52424b5411d2a5c4d4c5923bc5359b7ba1a756466f10fdfadfeba"
 }
 
-$ talksphere node-ctl --node-root a files-publish --share fea74118d718dfb782690d1a692587a0029a5123dc350898fd47b706eeb149ec --via cr2se:4FRSM67WX2UGRHGOWJVPW5ZO4UZ57PVSCAG34FCX6FY62O6GHTUQ --max-spend 10
+$ talksphere node-ctl --node-root a files-publish --share 11bb6456eeb52424b5411d2a5c4d4c5923bc5359b7ba1a756466f10fdfadfeba --via cr2se:UKSGUOMUWPHEQLKTYSRRPLDPLET74U4U5GQWPZCI42DXDNAATS6Q --max-spend 10
 {
   "hosts": [
     {
-      "host": "cr2se:4FRSM67WX2UGRHGOWJVPW5ZO4UZ57PVSCAG34FCX6FY62O6GHTUQ",
-      "indexId": "abdd6bc30e8306aa9e1f84768dc1b6c31a00d39705ba433d06c07cca29eb2c7d",
+      "host": "cr2se:UKSGUOMUWPHEQLKTYSRRPLDPLET74U4U5GQWPZCI42DXDNAATS6Q",
+      "indexId": "9e50092655b4619f5265ea9d0f37ce731910011aae938fe0c278d1077fbf18ff",
       "price": 2,
-      "storedUntil": 1796592752
+      "storedUntil": 1796646793
     }
   ],
   "sequence": 1,
-  "share": "fea74118d718dfb782690d1a692587a0029a5123dc350898fd47b706eeb149ec"
+  "share": "11bb6456eeb52424b5411d2a5c4d4c5923bc5359b7ba1a756466f10fdfadfeba"
 }
 
-$ talksphere node-ctl --node-root b files-publish --share fea74118d718dfb782690d1a692587a0029a5123dc350898fd47b706eeb149ec --via cr2se:4FRSM67WX2UGRHGOWJVPW5ZO4UZ57PVSCAG34FCX6FY62O6GHTUQ --max-spend 10
+$ talksphere node-ctl --node-root b files-publish --share 11bb6456eeb52424b5411d2a5c4d4c5923bc5359b7ba1a756466f10fdfadfeba --via cr2se:UKSGUOMUWPHEQLKTYSRRPLDPLET74U4U5GQWPZCI42DXDNAATS6Q --max-spend 10
 {
   "hosts": [
     {
-      "host": "cr2se:4FRSM67WX2UGRHGOWJVPW5ZO4UZ57PVSCAG34FCX6FY62O6GHTUQ",
-      "indexId": "ff4e253a60f791f9e36dd061938dde559494c462da9558d5f9a3cca182173152",
+      "host": "cr2se:UKSGUOMUWPHEQLKTYSRRPLDPLET74U4U5GQWPZCI42DXDNAATS6Q",
+      "indexId": "cf7989f6c99a5c98080f1c22b135bc4ae6edb6f91c34a67abb119c446c5e5d68",
       "price": 2,
-      "storedUntil": 1796592753
+      "storedUntil": 1796646794
     }
   ],
   "sequence": 1,
-  "share": "fea74118d718dfb782690d1a692587a0029a5123dc350898fd47b706eeb149ec"
+  "share": "11bb6456eeb52424b5411d2a5c4d4c5923bc5359b7ba1a756466f10fdfadfeba"
 }
 
-$ talksphere node-ctl --node-root k files-catalog --via cr2se:ILDPA2A5PNLSHQE5SM4JPKUA5E67GUPUXIW345YQFLWY3U47CBQQ?address=127.0.0.1&port=7352 --max-spend 5
+$ talksphere node-ctl --node-root k files-catalog --via cr2se:4QB22AJORIOANHH2HTKWJHIGKSW4V32TFBM4KFP73ZWIWEYFOC4A?address=127.0.0.1&port=7352 --max-spend 5
 {
-  "host": "cr2se:ILDPA2A5PNLSHQE5SM4JPKUA5E67GUPUXIW345YQFLWY3U47CBQQ",
+  "host": "cr2se:4QB22AJORIOANHH2HTKWJHIGKSW4V32TFBM4KFP73ZWIWEYFOC4A",
   "more": false,
   "price": 1,
   "shares": [
     {
-      "expiresAt": 1796592752,
-      "share": "fea74118d718dfb782690d1a692587a0029a5123dc350898fd47b706eeb149ec"
+      "expiresAt": 1796646793,
+      "share": "11bb6456eeb52424b5411d2a5c4d4c5923bc5359b7ba1a756466f10fdfadfeba"
     }
   ]
 }
 
-$ talksphere node-ctl --node-root k files-download --share fea74118d718dfb782690d1a692587a0029a5123dc350898fd47b706eeb149ec --locate --indexers cr2se:4FRSM67WX2UGRHGOWJVPW5ZO4UZ57PVSCAG34FCX6FY62O6GHTUQ --max-spend 80
+$ talksphere node-ctl --node-root k files-download --share 11bb6456eeb52424b5411d2a5c4d4c5923bc5359b7ba1a756466f10fdfadfeba --locate --indexers cr2se:UKSGUOMUWPHEQLKTYSRRPLDPLET74U4U5GQWPZCI42DXDNAATS6Q --max-spend 5
 {
   "complete": false,
   "extractedFiles": null,
   "hosts": [
     {
       "dropped": "spending_bound",
-      "host": "cr2se:5SOKKJF47I52CSCQNTMR25EJPAUT4WDVIUGZV4COW5OBINK4OLLA",
-      "spent": 66
+      "host": "cr2se:4QB22AJORIOANHH2HTKWJHIGKSW4V32TFBM4KFP73ZWIWEYFOC4A",
+      "spent": 2
     },
     {
       "dropped": "spending_bound",
-      "host": "cr2se:ILDPA2A5PNLSHQE5SM4JPKUA5E67GUPUXIW345YQFLWY3U47CBQQ",
+      "host": "cr2se:2OR5J7QKNCHKGT37LF6MA4VLMPSZTMFLBOROLBQXDNGN7TRTQYGA",
       "spent": 0
     }
   ],
   "locateSpent": 3,
-  "missingPieces": 3,
-  "share": "fea74118d718dfb782690d1a692587a0029a5123dc350898fd47b706eeb149ec",
-  "spent": 69,
-  "storedPieces": 1,
+  "missingPieces": 1,
+  "share": "11bb6456eeb52424b5411d2a5c4d4c5923bc5359b7ba1a756466f10fdfadfeba",
+  "spent": 5,
+  "storedPieces": 3,
   "uncertainPieces": 0
 }
 
-$ talksphere node-ctl --node-root k files-download --share fea74118d718dfb782690d1a692587a0029a5123dc350898fd47b706eeb149ec --locate --indexers cr2se:4FRSM67WX2UGRHGOWJVPW5ZO4UZ57PVSCAG34FCX6FY62O6GHTUQ --max-spend 400 --output downloaded
+$ talksphere node-ctl --node-root k files
+{
+  "at": 1796041997,
+  "downloads": [
+    {
+      "active": false,
+      "missingPieces": 1,
+      "share": "11bb6456eeb52424b5411d2a5c4d4c5923bc5359b7ba1a756466f10fdfadfeba",
+      "storedBytes": 40000,
+      "storedPieces": 3,
+      "totalBytes": 40026,
+      "totalPieces": 4
+    }
+  ],
+  "hosted": null
+}
+
+$ talksphere node-ctl --node-root k files-download --share 11bb6456eeb52424b5411d2a5c4d4c5923bc5359b7ba1a756466f10fdfadfeba --locate --indexers cr2se:UKSGUOMUWPHEQLKTYSRRPLDPLET74U4U5GQWPZCI42DXDNAATS6Q --max-spend 400 --output downloaded
 {
   "complete": true,
   "extractedFiles": 2,
   "hosts": [
     {
       "dropped": null,
-      "host": "cr2se:5SOKKJF47I52CSCQNTMR25EJPAUT4WDVIUGZV4COW5OBINK4OLLA",
-      "spent": 65
+      "host": "cr2se:4QB22AJORIOANHH2HTKWJHIGKSW4V32TFBM4KFP73ZWIWEYFOC4A",
+      "spent": 1
     },
     {
       "dropped": null,
-      "host": "cr2se:ILDPA2A5PNLSHQE5SM4JPKUA5E67GUPUXIW345YQFLWY3U47CBQQ",
-      "spent": 29
+      "host": "cr2se:2OR5J7QKNCHKGT37LF6MA4VLMPSZTMFLBOROLBQXDNGN7TRTQYGA",
+      "spent": 0
     }
   ],
   "locateSpent": 3,
   "missingPieces": 0,
-  "share": "fea74118d718dfb782690d1a692587a0029a5123dc350898fd47b706eeb149ec",
-  "spent": 97,
-  "storedPieces": 3,
+  "share": "11bb6456eeb52424b5411d2a5c4d4c5923bc5359b7ba1a756466f10fdfadfeba",
+  "spent": 4,
+  "storedPieces": 1,
   "uncertainPieces": 0
 }
 
 $ cat downloaded/readme.txt
 Hello from a shared tree.
 
-$ talksphere node-ctl --node-root k files
-{
-  "at": 1795987965,
-  "downloads": [
-    {
-      "missingPieces": 0,
-      "share": "fea74118d718dfb782690d1a692587a0029a5123dc350898fd47b706eeb149ec"
-    }
-  ],
-  "hosted": null
-}
-
-$ talksphere node-ctl --node-root k balance --peer cr2se:ILDPA2A5PNLSHQE5SM4JPKUA5E67GUPUXIW345YQFLWY3U47CBQQ
+$ talksphere node-ctl --node-root k balance --peer cr2se:4QB22AJORIOANHH2HTKWJHIGKSW4V32TFBM4KFP73ZWIWEYFOC4A
 {
   "issued": 0,
-  "owned": 970,
-  "peer": "cr2se:ILDPA2A5PNLSHQE5SM4JPKUA5E67GUPUXIW345YQFLWY3U47CBQQ",
+  "owned": 996,
+  "peer": "cr2se:4QB22AJORIOANHH2HTKWJHIGKSW4V32TFBM4KFP73ZWIWEYFOC4A",
   "trust": 1
 }
-
 ```
