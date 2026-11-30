@@ -178,12 +178,17 @@ TalkSphere. Implement each independently and register only complete capabilities
   resumable multi-host downloads, safe extraction, a `files` section in node roots, `node-ctl` file commands and process
   tests; see the [acceptance evidence](../src/modules/file_sharing/ACCEPTANCE.md) and
   [handoff](../src/modules/file_sharing/HANDOFF.md). Shares with pieces above 16 KiB cannot be downloaded.
-- [ ] **20. Computation module.** Add an explicitly authorized, bounded runtime,
+- [ ] **20. [Large public shares](19_Large_file_sharing/PLAN.md).** Remove the practical share size limit as torrents
+  do: compact finished Services and Ledger operations, carry downloads and manifests of up to 4 MiB, keep sparse resumable
+  piece files, serve shares in place, and adopt the version 2 hash-tree manifest proposed in
+  [#24](https://github.com/beothorn/CR2SE/issues/24) so 16 KiB pieces suit shares of any size, proven with a multi-gigabyte
+  download from two hosts across an interruption.
+- [ ] **21. Computation module.** Add an explicitly authorized, bounded runtime,
   exact metered pricing/reservations, timeout/error results and local checking.
-- [ ] **21. Node API module.** Add authenticated local client access, versioned
+- [ ] **22. Node API module.** Add authenticated local client access, versioned
   JSON-line messages, bounded blobs, session-scoped handles, cancellation and
   explicit spending/issuer authority. Test isolation and out-of-order replies.
-- [ ] **22. Full-feature PoC and portability.** Complete the upstream feature
+- [ ] **23. Full-feature PoC and portability.** Complete the upstream feature
   matrix with three identities, independent encrypted replicas, retained keys
   and recovery catalog, recovery on replacement hardware with a provider
   offline, crash injection and uncertain-delivery tests. Cross-check canonical

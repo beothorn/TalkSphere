@@ -1,0 +1,225 @@
+# Large public shares plan
+
+Roadmap milestone 20. Planned only; no step is implemented yet.
+
+**Goal.** As with torrents, a share has no practical size limit: a 43 GB file shares with 16 KiB pieces, and a download
+that stops resumes where it stopped, from the same hosts or different ones. Today a share is capped at about 16 MiB
+(see [the File Sharing profile](../../src/modules/file_sharing/profile.md)).
+
+**Where the cap comes from.** Planning against
+[cbe4e31](https://github.com/beothorn/CR2SE/tree/cbe4e31056b98311f0e2b05075057038373a9062) found two causes:
+
+- **Protocol.** A version 1 manifest lists 32 bytes per piece and moves in one unresumable invocation
+  ([§6](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/README.md#6-canonical-manifest), [§12](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/file-sharing/README.md#12-manifest-operation)). A 43 GB
+  file with 16 KiB pieces needs an 84 MB manifest. This is reported as
+  [0019](../../CR2SE%20bugs/0019-file-sharing-manifest-bounds-share-size.md)
+  ([#24](https://github.com/beothorn/CR2SE/issues/24)), with a proposed hash-tree manifest (version 2).
+- **TalkSphere.** The Services coordinator and the Ledger keep every finished operation and refuse new ones after 4096,
+  or earlier once retained results fill 16 MiB of state. CR2SE allows this history to be compacted
+  ([Ledger](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/ledger/README.md#reservation-and-persistence)). Download values are capped at 64 KiB, so pieces above
+  16 KiB can't be downloaded. Downloaders keep one file per piece, and hosts copy every shared byte into their store.
+
+Steps 2 to 12 fix the local causes and need no protocol change. Together they make large version 1 shares work when built
+with large pieces: about 512 GiB with 4 MiB pieces and a 4 MiB manifest. Steps 13 to 18 need step 1's settled version 2
+format and remove the dependency on piece size. Steps 19 to 23 make long transfers usable and prove them.
+
+## Checklist
+
+- [ ] **1.** Settle the version 2 hash-tree manifest upstream and pin the resulting revision.
+- [ ] **2.** Show with failing tests that a node stops accepting paid operations after a fixed number.
+- [ ] **3.** Compact finished Services coordinator operations while keeping their replay guards.
+- [ ] **4.** Compact settled Ledger reservations and releases while keeping their replay guards.
+- [ ] **5.** Persist coordinator and Ledger changes without rewriting their whole state each time.
+- [ ] **6.** Add a benchmark that runs a hundred thousand paid downloads between two local nodes.
+- [ ] **7.** Store downloaded pieces in one sparse file per shared file with a durable piece log.
+- [ ] **8.** Carry download data and manifests as bounded detached bodies of up to 4 MiB.
+- [ ] **9.** Keep result hashes and piece references in journals instead of piece data.
+- [ ] **10.** Raise the download bound to 4 MiB so shares with any valid piece size download.
+- [ ] **11.** Raise the manifest bound to 4 MiB for version 1 shares.
+- [ ] **12.** Serve hosted shares from their original files instead of copying them.
+- [ ] **13.** Compute piece hash trees and range proofs that match the pinned vectors.
+- [ ] **14.** Encode, decode and build version 2 manifests that match the pinned vectors.
+- [ ] **15.** Keep each hosted file's hash tree on disk so hosts build proofs quickly.
+- [ ] **16.** Return range proofs with version 2 downloads and verify them before storing pieces.
+- [ ] **17.** Offer File Sharing version 2 beside version 1 in offerings, the Board and Discovery.
+- [ ] **18.** Build version 2 shares with 16 KiB pieces by default while still downloading version 1 shares.
+- [ ] **19.** Move verified files into the destination instead of copying them when possible.
+- [ ] **20.** Report download progress and keep long downloads running until finished or stopped.
+- [ ] **21.** Choose default prices and host capacity that suit multi-gigabyte shares.
+- [ ] **22.** Download a multi-gigabyte share from two hosts across an interruption in a process test.
+- [ ] **23.** Update documentation, help and acceptance evidence and remove the size limit from the known limits.
+
+## Details
+
+### 1. Settle the version 2 hash-tree manifest upstream and pin the resulting revision
+
+Report 0019 and [#24](https://github.com/beothorn/CR2SE/issues/24) propose the format: each file record carries the
+RFC 9162 Merkle root of its piece hashes instead of the hashes themselves, and each download returns the subtree hashes
+that prove its consecutive range against that root. Settle it in CR2SE, including the following:
+
+- the empty-file root;
+- the exact proof order and length;
+- whether the change is service version 2, and how offerings advertise it;
+- whether Discovery share records name the manifest version;
+- vectors (trees of 0, 1, 2, 3 and 5 leaves, start, middle and end range proofs, one version 2 manifest with its share ID);
+- acceptance cases (a forged proof, a proof of the wrong length, a range fetched from two hosts).
+
+Recompute every vector independently, close the issue, mark 0019 resolved and pin the revision in this plan. Steps 13 to
+18 wait for this; steps 2 to 12 don't. If upstream settles on a different design, rewrite steps 13 to 18 to match it
+before implementing them.
+
+### 2. Show with failing tests that a node stops accepting paid operations after a fixed number
+
+The coordinator's admission (`services/runtime/admission.rs`) refuses with `Limit` once `records.len()` reaches
+`limits.operations` (4096), and nothing removes a record. Each record also keeps its complete result, so 16 KiB downloads
+fill the 16 MiB `state_bytes` after about 1000 operations. The Ledger reservation table (`ledger/reservation.rs`) has the
+same cap. Add tests that drive completed operations past each cap, with small limits so they run quickly, and confirm they
+fail today. Mark them `#[ignore]` in this commit, with a comment naming steps 3 and 4. A long-running Storage or Messaging
+node is affected too, so add one realistic Messaging case.
+
+### 3. Compact finished Services coordinator operations while keeping their replay guards
+
+Generic invocations have no cross-connection replay guarantee
+([Services](https://github.com/beothorn/CR2SE/blob/cbe4e31056b98311f0e2b05075057038373a9062/modules/services/README.md#success-failures-and-interruption)), and an operation key includes the connection and stream instance. A record
+can therefore be removed once it is settled (committed or aborted with its Ledger effect applied), its result has been
+handed to the caller, and its connection is closed. Recovery for an uncertain outcome must still find it: an unresolved
+record is never removed. The check that missing history is no authorization to reuse a key still applies: keep a
+compact guard, such as a per-connection-instance high-water mark or a bounded set of retired keys, so that a compacted key
+is refused, not accepted again. Unignore the Services tests from step 2. Add tests for a restart after compaction, for a
+retired key that is refused, and for an uncertain operation that survives compaction.
+
+### 4. Compact settled Ledger reservations and releases while keeping their replay guards
+
+Ledger may compact "historical accounting … when it no longer protects obligations, retries, or balances". Transfer replay
+IDs and consumed claims are kept for the life of the ledger, as required. Remove a reservation and its release once they
+are settled and the coordinator has compacted the matching operation. Keep the same retired-key guard as step 3 so that
+`accounting.status` can't report a compacted key as unknown. Unignore the Ledger tests, and test balances across
+compaction and restart.
+
+### 5. Persist coordinator and Ledger changes without rewriting their whole state each time
+
+Every save re-encodes and rewrites the whole record map (`services/runtime/mod.rs`), and the Ledger does the same with its
+state image. Even when compacted, accounts, trust, transfers and claims stay, so each download pays for rewriting them
+twice. Append each change to a checksummed log, then fold it into a snapshot at a size threshold. Keep the existing
+strict loader rules: a torn final entry is discarded, and anything else that is malformed is refused. Test crash points
+between append, sync and snapshot.
+
+### 6. Add a benchmark that runs a hundred thousand paid downloads between two local nodes
+
+This shows that steps 2 to 5 removed the operation cap and gives a throughput baseline in MiB/s for steps 7 to 10. Run it
+as an ignored test or a separate bench target documented in the module README, never in the default test run. Record
+results, without machine-specific paths, in the acceptance evidence.
+
+### 7. Store downloaded pieces in one sparse file per shared file with a durable piece log
+
+The download store (`file_sharing/download/pieces.rs`) writes one file per piece, which is 2.6 million files for 43 GB, and
+lists all missing pieces at once. Instead:
+
+- write each verified piece at its offset in a per-file partial file, sync it, then append its index to a piece log;
+- fold the log into a bitmap now and then;
+- on restart, rebuild the set from the bitmap and log, treat a piece logged without its data as missing, and keep
+  re-verifying pieces when reading them;
+- iterate missing ranges lazily instead of collecting every pair.
+
+Read pieces from the old layout once and migrate them into the new one. Test interruption between write, sync and log,
+damage to a stored piece, and resuming with a different set of hosts.
+
+### 8. Carry download data and manifests as bounded detached bodies of up to 4 MiB
+
+Every Services value is bounded by a 64 KiB budget today (`composition/node/owners.rs`). Peer Protocol already moves
+detached bodies, but its endpoint state is bounded at 1 MiB. Let File Sharing carry `data` and `manifest` as detached
+bodies of up to 4 MiB plus framing, with a node-wide bound on bodies in flight so memory stays finite. Keep the 64 KiB
+budget for every other value and family. Test the exact bound, one byte over it, the in-flight cap, and a body interrupted
+partway, which is an uncharged failure.
+
+### 9. Keep result hashes and piece references in journals instead of piece data
+
+The File Sharing host journal and the coordinator retain each staged result, so 4 MiB downloads would hold up to 1 GiB.
+For a download, retain the share, range and result hash, and regenerate the exact bytes from the immutable share when a
+lost reply is answered. If the share has since been withdrawn or damaged, that is a service failure and is not charged. Test
+answering a lost reply after a restart and after withdrawal.
+
+### 10. Raise the download bound to 4 MiB so shares with any valid piece size download
+
+Set `MAXIMUM_DOWNLOAD_BYTES` to 4194304, the largest piece the specification allows. The downloader requests as many
+consecutive pieces as fit, subject to spending bounds. This removes the known limit that shares built elsewhere with pieces
+above 16 KiB can't be downloaded. Test 16 KiB, 1 MiB and 4 MiB piece shares, and a final short piece.
+
+### 11. Raise the manifest bound to 4 MiB for version 1 shares
+
+At 4 MiB pieces this allows version 1 shares of about 512 GiB, which suits peers that don't support version 2 yet. Test the
+bound and the error for a larger manifest. Version 2 manifests are bounded by file count and path length, not share size.
+
+### 12. Serve hosted shares from their original files instead of copying them
+
+`files-share` copies every byte into the host store (`host/store.rs`), which doubles disk use. Add a reference mode that
+records each file's path and identity (device, inode, size, modification time) and reads pieces from it. Pieces are
+already re-verified on read. Keep the copy mode for removable or changing sources. A source that changed or disappeared
+makes the host withdraw the share and fail the current download without charging it. Test modification, replacement by a
+symlink, and deletion while a download runs.
+
+### 13. Compute piece hash trees and range proofs that match the pinned vectors
+
+Add a `tree` module under `file_sharing/manifest/` with roots, proofs for a consecutive range, and proof verification,
+using checked arithmetic up to `2^32-1` leaves. Test every pinned vector, all ranges of small trees exhaustively, and every
+mutation of a proof (a flipped bit, a missing hash, an extra hash, reordered hashes).
+
+### 14. Encode, decode and build version 2 manifests that match the pinned vectors
+
+Extend the codec so it accepts version 1 and version 2 manifests, enforcing each version's canonical rules, and build
+version 2 manifests by streaming file bytes. Memory is bounded by tree height, not piece count. Test the pinned
+manifest vector and a manifest of a large sparse file built without reading it all into memory.
+
+### 15. Keep each hosted file's hash tree on disk so hosts build proofs quickly
+
+Store each file's tree layers beside the share, about 64 bytes per piece (168 MB for 43 GB at 16 KiB pieces). Verify them
+against the root when loading, and rebuild them if they are missing. Test damaged tree files and proof time, which grows
+with the logarithm of the piece count.
+
+### 16. Return range proofs with version 2 downloads and verify them before storing pieces
+
+Hosts add `proof` to version 2 download outputs. Requesters hash the returned pieces, verify the proof against the file's
+root before storing anything, and drop the host for a bad proof as they already do for bad bytes. Price counts data only.
+Run the pinned acceptance cases, including a range fetched from two hosts.
+
+### 17. Offer File Sharing version 2 beside version 1 in offerings, the Board and Discovery
+
+Advertise and register both versions as step 1 settles them. Publish version 2 share records the way the pinned Discovery
+revision requires. A requester picks the version matching the manifest it holds. Test mixed hosts where one offers only
+version 1.
+
+### 18. Build version 2 shares with 16 KiB pieces by default while still downloading version 1 shares
+
+`files-share` builds version 2 by default, and `--manifest-version 1` and `--piece-size` remain for compatibility.
+Existing hosted version 1 shares keep serving. Test both versions end to end, plus a node restart between them.
+
+### 19. Move verified files into the destination instead of copying them when possible
+
+Extraction (`download/extract.rs`) copies every file. When the partial file and the destination are on one filesystem,
+rename it into place under the existing rules: no replacing, no following links, no crossing mounts. Otherwise copy it and
+verify it again. Test both paths and a destination that already holds the name.
+
+### 20. Report download progress and keep long downloads running until finished or stopped
+
+A 43 GB download runs for hours, so add `node-ctl files-status SHARE` for pieces held, bytes, spending and hosts in use.
+Make sure no control or request timeout ends `files-download` early, and that interrupting it leaves verified pieces for
+the next run. Update help and CLI tests together.
+
+### 21. Choose default prices and host capacity that suit multi-gigabyte shares
+
+At the current default of 1/256 credit per byte, 43 GB costs about 168 million credits, and the default capacity is
+256 MiB. Choose defaults that make gigabyte shares reasonable, such as a per-MiB rate, and have reference-mode shares
+count against capacity. Document how operators change these settings. Test configuration validation at the new bounds.
+
+### 22. Download a multi-gigabyte share from two hosts across an interruption in a process test
+
+Use sparse files so no real data has to be generated. Build a share of several GiB on two hosts, start downloading from
+both, kill the downloader partway, resume with only the other host, and extract and compare hashes. Run it ignored by
+default and documented in `docs/files/`. Record one manual run with a share over 40 GB in the acceptance evidence,
+including the time taken and the throughput.
+
+### 23. Update documentation, help and acceptance evidence and remove the size limit from the known limits
+
+Update the module README, `profile.md`, companion files, the handoff, `talksphere help files`, the root README and the
+roadmap. Remaining limits, such as the file count per share and other implementations' support for version 2, stay listed.
+Run every command required by AGENTS.md and measure production coverage.

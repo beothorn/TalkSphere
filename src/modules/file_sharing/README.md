@@ -20,7 +20,7 @@ coordinator's journal. Peer Protocol moves large values as detached bodies up to
 so the Services budget is the binding bound. A download value of 32768 bytes would also fit it, but the profile keeps the
 specification's minimum, in line with the Storage and Hosted Publications bounds: one 16384-byte piece per download and
 manifests of at most 32768 bytes (about 1000 pieces, 16 MiB per share). Widening them means widening a budget shared by every
-family and was not attempted. See [profile.md](profile.md).
+family and was not attempted. See [profile.md](profile.md); the [large shares plan](../../../plans/19_Large_file_sharing/PLAN.md) removes this limit.
 
 **Known limit.** A piece cannot be split, so a share built elsewhere with pieces larger than 16384 bytes cannot be downloaded
 by this node. The request is refused as a whole; no partial piece is returned or reported as downloaded.

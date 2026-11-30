@@ -324,7 +324,7 @@ cargo test --locked --test files_process
 ```
 
 The downloader needs credits at the host (`grant`, or earned). Shares are public, bounded to about 16 MiB here, and pieces
-above 16 KiB cannot be downloaded. See the [walkthrough](docs/files/WALKTHROUGH.md) and
+above 16 KiB cannot be downloaded; the [large shares plan](plans/19_Large_file_sharing/PLAN.md) removes these limits. See the [walkthrough](docs/files/WALKTHROUGH.md) and
 [acceptance evidence](src/modules/file_sharing/ACCEPTANCE.md).
 
 ## Native Storage exercise

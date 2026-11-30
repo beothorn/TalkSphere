@@ -1,12 +1,12 @@
 # Public File Sharing handoff to the remaining milestones
 
-- **Computation (milestone 20)** needs nothing from File Sharing; a share ID could name program inputs, retrieved with
+- **Computation (milestone 21)** needs nothing from File Sharing; a share ID could name program inputs, retrieved with
   `download::fetch` and verified by the manifest.
-- **Node API (milestone 21)** can expose these operations to local clients: the `files-*` control commands map to share,
+- **Node API (milestone 22)** can expose these operations to local clients: the `files-*` control commands map to share,
   withdraw, publish, catalog, manifest and download with explicit spending bounds, and `download::Pieces` and
   `download::extract` already separate verified content from a destination path. A client API should stream verified file
   bytes instead of asking the node to write paths.
-- **Full-feature PoC (milestone 22)** should restore shares on replacement hardware from retained catalog IDs, add crash
+- **Full-feature PoC (milestone 23)** should restore shares on replacement hardware from retained catalog IDs, add crash
   injection around the share and piece stores (writes are atomic per share and per piece) and cross-check manifests with an
   independent encoder (the pinned vector already matches).
 
