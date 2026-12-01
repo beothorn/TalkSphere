@@ -83,7 +83,11 @@ fn execute_node(
             Status::ConnectionClosed => println!("connection-closed"),
             Status::Stopped => println!("stopped"),
         },
-        |started| control::start(&layout, started),
+        |started| {
+            let control = control::start(&layout, started)?;
+            let api = crate::composition::node::api::start(&layout, started)?;
+            Ok((control, api))
+        },
     )
 }
 // Unsupported platforms never fall back to an unprotected node.

@@ -19,3 +19,5 @@ Storage owners validate the offering terms again when the node starts.
 
 The `families` field holds the optional family sections; a node with none behaves
 exactly as before they existed.
+
+The optional `nodeApi` section enables the [Node API](api/config.md); without it the node opens no Node API listener.

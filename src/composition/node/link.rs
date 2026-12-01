@@ -24,12 +24,13 @@ use std::{
 
 /// A request a worker asks the node loop to perform.
 pub enum Command {
-    /// Open an outgoing connection pinned to the expected peer; the reply arrives after authentication.
+    /// Open an outgoing connection, pinned to the expected peer when one is given; the reply arrives after
+    /// authentication.
     Connect {
         /// Remote endpoint.
         address: SocketAddr,
-        /// Identity the handshake must prove.
-        peer: IdentityId,
+        /// Identity the handshake must prove, or `None` to learn it from the handshake.
+        peer: Option<IdentityId>,
         /// Receives the authenticated connection or a failure description.
         reply: SyncSender<Result<ConnectionHandle, String>>,
     },
@@ -41,6 +42,20 @@ pub enum Command {
         factory: Arc<dyn Factory>,
         /// Receives the admission result; the exchange outcome arrives on the plan's own channel.
         reply: SyncSender<Result<(), String>>,
+    },
+    /// Start a graceful drain of a connection.
+    Close {
+        /// The connection to drain.
+        connection: ConnectionHandle,
+    },
+    /// Ping a connection; the reply says whether its pong arrived in time.
+    Ping {
+        /// The connection to ping.
+        connection: ConnectionHandle,
+        /// How long the peer has to answer.
+        timeout: Duration,
+        /// Receives whether the matching pong arrived.
+        reply: SyncSender<bool>,
     },
 }
 
@@ -60,7 +75,15 @@ pub struct Link {
     signal: Signal,
     sessions: Arc<Mutex<BTreeMap<IdentityId, Session>>>,
     peers: Peers,
+    pings: Arc<Mutex<Vec<Waiting>>>,
 }
+
+// A ping a worker waits for: the connection, the token and where its result goes.
+type Waiting = (
+    crate::modules::transport::handles::ConnectionId,
+    [u8; 8],
+    SyncSender<bool>,
+);
 
 impl Link {
     /// Create the link and the receiver the node loop drains.
@@ -73,6 +96,7 @@ impl Link {
                 signal,
                 sessions: Arc::new(Mutex::new(BTreeMap::new())),
                 peers: Peers::new(),
+                pings: Arc::default(),
             },
             receiver,
         )
@@ -108,7 +132,7 @@ impl Link {
         let (reply, receiver) = sync_channel(1);
         self.send(Command::Connect {
             address,
-            peer,
+            peer: Some(peer),
             reply,
         })?;
         let connection = receiver
@@ -121,6 +145,102 @@ impl Link {
                 cache: None,
             },
         ))
+    }
+
+    /// Connect to `address`, proving `expected` when given and otherwise accepting whichever identity authenticates,
+    /// and return the authenticated peer with its session.
+    /// # Errors
+    /// As [`Link::connect`], and when the authenticated peer cannot be determined.
+    pub fn connect_to(
+        &self,
+        address: SocketAddr,
+        expected: Option<IdentityId>,
+        timeout: Duration,
+    ) -> Result<(IdentityId, Session), String> {
+        tracing::trace!("Connecting to an endpoint for a local client");
+        if let Some(peer) = expected {
+            return self
+                .connect(peer, Some(address), timeout)
+                .map(|s| (peer, s));
+        }
+        let (reply, receiver) = sync_channel(1);
+        self.send(Command::Connect {
+            address,
+            peer: None,
+            reply,
+        })?;
+        let connection = receiver
+            .recv_timeout(timeout)
+            .map_err(|_| "connection did not authenticate in time".to_string())??;
+        let peer = self
+            .peers
+            .peer_of(connection.id())
+            .ok_or_else(|| "the authenticated peer is unknown".to_string())?;
+        let session = Session {
+            connection,
+            cache: None,
+        };
+        Ok((peer, self.remember(peer, session)))
+    }
+
+    /// Start a graceful drain of `connection`; a stopping node ignores it.
+    pub fn close(&self, connection: &ConnectionHandle) {
+        tracing::trace!("Asking the node loop to drain a connection");
+        let _ = self.send(Command::Close {
+            connection: connection.clone(),
+        });
+    }
+
+    /// Whether `connection` answers a ping within `timeout`; any failure or another connection's pong is `false`.
+    pub fn ping(&self, connection: &ConnectionHandle, timeout: Duration) -> bool {
+        tracing::trace!("Pinging a connection through the node loop");
+        let (reply, receiver) = sync_channel(1);
+        if self
+            .send(Command::Ping {
+                connection: connection.clone(),
+                timeout,
+                reply,
+            })
+            .is_err()
+        {
+            return false;
+        }
+        receiver
+            .recv_timeout(timeout + Duration::from_secs(1))
+            .unwrap_or(false)
+    }
+
+    /// Remember a ping the loop sent; called only by the node loop.
+    pub fn ping_sent(
+        &self,
+        connection: crate::modules::transport::handles::ConnectionId,
+        token: [u8; 8],
+        reply: SyncSender<bool>,
+    ) {
+        if let Ok(mut pings) = self.pings.lock() {
+            pings.push((connection, token, reply));
+        }
+    }
+
+    /// Deliver a finished ping to the worker waiting for exactly that connection and token; whether one was.
+    pub fn ping_finished(
+        &self,
+        connection: &crate::modules::transport::handles::ConnectionId,
+        token: [u8; 8],
+        answered: bool,
+    ) -> bool {
+        let Ok(mut pings) = self.pings.lock() else {
+            return false;
+        };
+        let Some(index) = pings
+            .iter()
+            .position(|(c, t, _)| c == connection && *t == token)
+        else {
+            return false;
+        };
+        let (_, _, reply) = pings.remove(index);
+        let _ = reply.send(answered);
+        true
     }
 
     /// Open an exchange for a prepared plan on `connection`.

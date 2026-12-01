@@ -34,6 +34,7 @@ pub fn run(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
             | Command::Board { .. }
             | Command::NodeInit { .. }
             | Command::NodeShow { .. }
+            | Command::ApiToken { .. }
             | Command::Ledger { .. })
     ) && let Err(error) = crate::composition::logging::initialize()
     {
@@ -107,6 +108,20 @@ pub fn run(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
             }
             Err(error) => {
                 tracing::error!(%error,"Node initialization failed; existing state is unchanged");
+                ExitCode::FAILURE
+            }
+        },
+        Ok(Command::ApiToken {
+            root,
+            client,
+            action,
+        }) => match node::api_token(&root, &client, &action) {
+            Ok(output) => {
+                print!("{output}");
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                tracing::error!(%error, "The Node API client token was not changed");
                 ExitCode::FAILURE
             }
         },

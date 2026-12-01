@@ -30,7 +30,7 @@ use crate::modules::{
     transport::{
         api::{
             Accepted, ConnectRequest, ConnectionRole, Event, ExpectedPeer, FailureOrigin,
-            PeerContext, Request, StreamOutcome, TransportControl,
+            PeerContext, Request, ShutdownReason, StreamOutcome, TransportControl,
         },
         handles::{ConnectionHandle, ConnectionId},
         ports::identity::IdentityId as WireId,
@@ -251,7 +251,14 @@ fn drive(
             bridge.stop();
             fail_pending(&mut pending);
         }
-        let mut busy = serve_commands(transport, bridge, commands, &mut pending, signal.stopping());
+        let mut busy = serve_commands(
+            transport,
+            bridge,
+            shared.link,
+            commands,
+            &mut pending,
+            signal.stopping(),
+        );
         for _ in 0..EVENTS_PER_TURN {
             let Poll::Ready(Some(event)) = transport.poll_event(&mut cx) else {
                 break;
@@ -300,6 +307,7 @@ fn drive(
 fn serve_commands(
     transport: &mut Transport,
     bridge: &mut Bridge,
+    link: &Link,
     commands: &Receiver<Command>,
     pending: &mut Pending,
     stopping: bool,
@@ -318,7 +326,10 @@ fn serve_commands(
                     let _ = reply.send(Err("the node is stopping".into()));
                     continue;
                 }
-                let request = ConnectRequest::new(address, ExpectedPeer::Known(WireId(peer.0)));
+                let expected = peer.map_or(ExpectedPeer::Unpinned, |peer| {
+                    ExpectedPeer::Known(WireId(peer.0))
+                });
+                let request = ConnectRequest::new(address, expected);
                 match request
                     .map_err(|_| "contact is not usable".to_string())
                     .and_then(|request| {
@@ -345,6 +356,34 @@ fn serve_commands(
                     .map(|_| ())
                     .map_err(|e| format!("exchange was refused: {e:?}"));
                 let _ = reply.send(result);
+            }
+            Command::Close { connection } => {
+                let _ = transport.submit(Request::Drain {
+                    connection,
+                    reason: ShutdownReason::Normal,
+                });
+            }
+            Command::Ping {
+                connection,
+                timeout,
+                reply,
+            } => {
+                let mut token = [0u8; 8];
+                if getrandom::fill(&mut token).is_err() {
+                    let _ = reply.send(false);
+                    continue;
+                }
+                let id = connection.id().clone();
+                match transport.submit(Request::Ping {
+                    connection,
+                    token,
+                    timeout,
+                }) {
+                    Ok(_) => link.ping_sent(id, token, reply),
+                    Err(_) => {
+                        let _ = reply.send(false);
+                    }
+                }
             }
         }
     }
@@ -381,6 +420,14 @@ fn route(
         Event::Authenticated(context) => Some(context.connection.clone()),
         _ => None,
     };
+    if let Event::PingFinished {
+        connection,
+        token,
+        result,
+    } = &event
+    {
+        link.ping_finished(connection, *token, result.is_ok());
+    }
     if let Event::PingFinished {
         connection,
         token,

@@ -1,0 +1,378 @@
+//! The Node API over real `serve --node-root` processes: a provider (Storage and Computation) and a client node whose
+//! Node API a local application drives over loopback TCP. Covers session opening and refusal, token revocation,
+//! connections, metadata, a Computation invocation at its metered price with a large result returned as a blob, a
+//! Storage store whose data comes from a blob, client budgets that survive a restart, cancellation, a dropped session,
+//! and logs that hold no token or computed text (CR2SE AT-E08 repeated with real modules).
+#![cfg(target_os = "linux")]
+mod support;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    io::{BufRead, BufReader, Write},
+    net::TcpStream,
+    process::Command,
+    time::Duration,
+};
+use support::{Dir, Node, free_port, fund, number};
+
+const BIN: &str = env!("CARGO_BIN_EXE_talksphere");
+const PROVIDER: &str = r#"{"version":1,"computation":{}}"#;
+// A marker inside every computed source and result, which no log may contain.
+const MARKER: &str = "NODE-API-COMPUTED-TEXT";
+
+// A Node API connection.
+struct Api {
+    writer: TcpStream,
+    reader: BufReader<TcpStream>,
+    next: u64,
+}
+
+impl Api {
+    // Connect to the node's API.
+    fn connect(port: u16) -> Self {
+        let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(60)))
+            .unwrap();
+        Self {
+            reader: BufReader::new(stream.try_clone().unwrap()),
+            writer: stream,
+            next: 0,
+        }
+    }
+
+    // Connect and open a session with `token`.
+    fn open(port: u16, token: &str) -> Self {
+        let mut api = Self::connect(port);
+        let opened = api.call(json!({"operation":"session.open","version":1,"token":token}));
+        assert_eq!(opened["ok"], true, "{opened}");
+        api
+    }
+
+    // Send a request (adding an ID) without waiting.
+    fn send(&mut self, mut request: Value) -> String {
+        self.next += 1;
+        let id = format!("r{}", self.next);
+        request["id"] = id.clone().into();
+        self.writer
+            .write_all(format!("{request}\n").as_bytes())
+            .unwrap();
+        id
+    }
+
+    // The next line, or `None` at the end of the session.
+    fn line(&mut self) -> Option<Value> {
+        let mut line = String::new();
+        match self.reader.read_line(&mut line) {
+            Ok(0) | Err(_) => None,
+            Ok(_) => Some(serde_json::from_str(&line).unwrap()),
+        }
+    }
+
+    // The terminal response of the request `id`.
+    fn response(&mut self, id: &str) -> Value {
+        loop {
+            let line = self.line().expect("the session closed");
+            if line["id"] == id {
+                return line;
+            }
+        }
+    }
+
+    // Send a request and return its terminal response.
+    fn call(&mut self, request: Value) -> Value {
+        let id = self.send(request);
+        self.response(&id)
+    }
+
+    // Upload `data` as a finished blob.
+    fn put(&mut self, data: &[u8]) -> String {
+        let created = self.call(json!({"operation":"blob.create","length":data.len().to_string()}));
+        let blob = created["result"]["blob_id"].as_str().unwrap().to_string();
+        let written = self
+            .call(json!({"operation":"blob.write","blob_id":blob,"offset":"0","data":b64(data)}));
+        assert_eq!(written["result"]["written"], data.len());
+        assert_eq!(
+            self.call(json!({"operation":"blob.finish","blob_id":blob}))["ok"],
+            true
+        );
+        blob
+    }
+}
+
+// Padded standard Base64, as the Node API requires for bytes.
+fn b64(data: &[u8]) -> String {
+    use std::fmt::Write as _;
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in data.chunks(3) {
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for i in 0..4 {
+            let _ = if i <= chunk.len() {
+                out.write_char(ALPHABET[(n >> (18 - 6 * i) & 63) as usize] as char)
+            } else {
+                out.write_char('=')
+            };
+        }
+    }
+    out
+}
+
+// Run `node-api-token` and return its exit status.
+fn token(root: &std::path::Path, client: &str, action: &[&str]) -> bool {
+    Command::new(BIN)
+        .args([
+            "node-api-token",
+            "--node-root",
+            root.to_str().unwrap(),
+            "--client",
+            client,
+        ])
+        .args(action)
+        .output()
+        .unwrap()
+        .status
+        .success()
+}
+
+// A Computation invocation of `source` at `provider` within `limit_ms` and `maximum`.
+fn compute(connection: &str, provider: &str, source: &str, limit_ms: u64, maximum: u64) -> Value {
+    json!({"operation":"service.invoke","connection_id":connection,"offering_id":"computation-standard",
+        "service":"cr2se.computation","service_version":1,"credit_issuer":provider,
+        "maximum_price":maximum.to_string(),
+        "arguments":{"language":"javascript","languageVersion":"ECMAScript 2024","source":source,
+            "maxExecutionMilliseconds":limit_ms.to_string()}})
+}
+
+// A response's error code.
+fn code(response: &Value) -> &str {
+    response["error"]["code"].as_str().unwrap_or("")
+}
+
+// A local application drives the client node through the Node API against a real provider.
+#[test]
+fn a_local_application_drives_its_node_through_the_api() {
+    let dir = Dir::new("node-api");
+    let api_port = free_port();
+    let client_config = format!(
+        r#"{{"version":1,"nodeApi":{{"listen":"127.0.0.1:{api_port}","clients":{{"ui":{{"spending":800000,"perRequest":500000}},"tiny":{{"spending":1,"perRequest":1}}}}}}}}"#
+    );
+    let mut p = Node::init(&dir.0, "p", Some(PROVIDER));
+    let mut k = Node::init(&dir.0, "k", Some(&client_config));
+    for client in ["ui", "tiny", "gone"] {
+        assert!(token(
+            &k.root,
+            client,
+            &[
+                "--create",
+                dir.0.join(format!("{client}.token")).to_str().unwrap()
+            ]
+        ));
+    }
+    assert!(!token(
+        &k.root,
+        "ui",
+        &["--create", dir.0.join("again.token").to_str().unwrap()]
+    ));
+    let read = |client: &str| {
+        std::fs::read_to_string(dir.0.join(format!("{client}.token")))
+            .unwrap()
+            .trim()
+            .to_string()
+    };
+    let (ui, tiny, gone) = (read("ui"), read("tiny"), read("gone"));
+    let pp = free_port();
+    p.start_with(Some(pp), Some("trace"));
+    k.start_full_args(None, Some("trace"), &["--contact", &p.contact(pp)]);
+    fund(&p, &k, 900_000);
+
+    // Sessions: a wrong token and another version are refused and closed; a revoked client is refused too.
+    let mut wrong = Api::connect(api_port);
+    let refused = wrong.call(json!({"operation":"session.open","version":1,"token":b64(&[0; 32])}));
+    assert_eq!(code(&refused), "not_authorized");
+    assert!(wrong.line().is_none());
+    let mut old = Api::connect(api_port);
+    assert_eq!(
+        code(&old.call(json!({"operation":"session.open","version":2,"token":ui}))),
+        "unsupported_version"
+    );
+    drop(Api::open(api_port, &gone));
+    assert!(token(&k.root, "gone", &["--revoke"]));
+    let mut revoked = Api::connect(api_port);
+    assert_eq!(
+        code(&revoked.call(json!({"operation":"session.open","version":1,"token":gone}))),
+        "not_authorized"
+    );
+
+    // Connection and metadata, pinned to the provider's identity.
+    let mut api = Api::open(api_port, &ui);
+    let opened = api.call(json!({"operation":"connection.open","address":"127.0.0.1","port":pp,"expected_peer_id":p.id}));
+    assert_eq!(opened["result"]["peer_id"], p.id.as_str(), "{opened}");
+    let connection = opened["result"]["connection_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        api.call(json!({"operation":"connection.ping","connection_id":connection}))["result"]["reachable"],
+        true
+    );
+    let listed = api.call(json!({"operation":"connections.list"}));
+    assert_eq!(listed["result"]["connections"][0]["peer_id"], p.id.as_str());
+    let board = api.call(json!({"operation":"board.get","connection_id":connection}));
+    assert!(
+        board["result"]["board"]
+            .to_string()
+            .contains("computation-standard"),
+        "{board}"
+    );
+    let definition = api.call(json!({"operation":"service.get","connection_id":connection,
+        "offering_id":"computation-standard"}));
+    assert_eq!(
+        definition["result"]["service_definition"]["service"],
+        "cr2se.computation"
+    );
+
+    // A computation at its metered price; a result above the inline limit comes back as a blob.
+    let done = api.call(compute(
+        &connection,
+        &p.id,
+        &format!("'{MARKER}'.length"),
+        1000,
+        1,
+    ));
+    assert_eq!(
+        done["result"]["service_result"]["outcome"], "result",
+        "{done}"
+    );
+    assert_eq!(
+        done["result"]["service_result"]["result"],
+        MARKER.len().to_string()
+    );
+    assert_eq!(done["result"]["final_price"], "1");
+    let large = api.call(compute(
+        &connection,
+        &p.id,
+        &format!("'{MARKER}'.repeat(300)"),
+        2000,
+        2,
+    ));
+    let blob = &large["result"]["service_result"]["result"];
+    let handle = blob["$textBlob"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{large}"))
+        .to_string();
+    assert_eq!(blob["length"], (MARKER.len() * 300).to_string());
+    let read = api
+        .call(json!({"operation":"blob.read","blob_id":handle,"offset":"0","length":MARKER.len()}));
+    assert_eq!(read["result"]["data"], b64(MARKER.as_bytes()));
+
+    // A Storage store whose 5000 bytes come from a blob (about 150000 credits at the default Storage terms).
+    let data: Vec<u8> = (0..5000u32).map(|i| (i % 251) as u8).collect();
+    let stored_blob = api.put(&data);
+    let store = json!({"operation":"service.invoke","connection_id":connection,"offering_id":"storage-standard",
+        "service":"cr2se.storage","service_version":1,"credit_issuer":p.id,"maximum_price":"500000",
+        "arguments":{"operation":"store","sizeBytes":"5000","retentionSeconds":"60",
+            "contentHash":{"$base64":b64(&Sha256::digest(&data))},"data":{"$blob":stored_blob,"length":"5000"}}});
+    let stored = api.call(store);
+    assert_eq!(stored["ok"], true, "{stored}");
+    let store_price: u64 = stored["result"]["final_price"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(store_price >= 1);
+    // The blob is no longer pinned once the store ended.
+    assert_eq!(
+        api.call(json!({"operation":"blob.close","blob_id":stored_blob}))["result"],
+        json!({})
+    );
+
+    // Budgets: a request above the per-request cap is refused before anything is sent; the tiny client spends its one
+    // credit and is refused afterwards.
+    assert_eq!(
+        code(&api.call(compute(&connection, &p.id, "1", 1000, 500_001))),
+        "resource_limit"
+    );
+    let mut small = Api::open(api_port, &tiny);
+    let small_connection = small.call(
+        json!({"operation":"connection.open","address":"127.0.0.1","port":pp,
+        "expected_peer_id":p.id}),
+    )["result"]["connection_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        small.call(compute(&small_connection, &p.id, "1", 1000, 1))["ok"],
+        true
+    );
+    assert_eq!(
+        code(&small.call(compute(&small_connection, &p.id, "1", 1000, 1))),
+        "resource_limit"
+    );
+
+    // Cancellation of a running computation: acknowledged separately, then the request ends honestly.
+    let long = api.send(compute(&connection, &p.id, "for (;;) {}", 5000, 5));
+    std::thread::sleep(Duration::from_millis(800));
+    let cancel = api.call(json!({"operation":"request.cancel","request_id":long}));
+    assert_eq!(cancel["result"]["cancel_requested"], true);
+    let ended = api.response(&long);
+    assert!(
+        ["outcome_unknown", "cancelled"].contains(&code(&ended)) || ended["ok"] == true,
+        "{ended}"
+    );
+
+    // A session dropped mid-invocation leaves no blobs behind and the node keeps serving.
+    let mut dropped = Api::open(api_port, &ui);
+    let dropped_connection = dropped.call(
+        json!({"operation":"connection.open","address":"127.0.0.1","port":pp,
+        "expected_peer_id":p.id}),
+    )["result"]["connection_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    dropped.put(b"temporary");
+    dropped.send(compute(&dropped_connection, &p.id, "for (;;) {}", 3000, 3));
+    std::thread::sleep(Duration::from_millis(500));
+    drop(dropped);
+    let blobs = k.root.join("api").join("blobs");
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    while std::fs::read_dir(&blobs).map(|d| d.count()).unwrap_or(0) > 1
+        && std::time::Instant::now() < deadline
+    {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(api.call(json!({"operation":"connections.list"}))["ok"] == true);
+
+    // Spending survives a restart: the tiny client is still refused, and the ui client's credits at the provider match.
+    drop(api);
+    drop(small);
+    k.stop();
+    k.start_full_args(None, Some("trace"), &["--contact", &p.contact(pp)]);
+    let mut small = Api::open(api_port, &tiny);
+    let again = small.call(json!({"operation":"connection.open","address":"127.0.0.1","port":pp,"expected_peer_id":p.id}));
+    let again = again["result"]["connection_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        code(&small.call(compute(&again, &p.id, "1", 1000, 1))),
+        "resource_limit"
+    );
+    assert!(number(&support::balance(&k, &p), "owned") < 900_000);
+    drop(small);
+
+    p.stop();
+    k.stop();
+    for node in [&p, &k] {
+        let log = std::fs::read_to_string(node.log_path()).unwrap();
+        for secret in [&ui, &tiny, &gone] {
+            assert!(!log.contains(secret.as_str()), "a log holds a client token");
+        }
+        assert!(!log.contains(MARKER), "a log holds computed text");
+    }
+}

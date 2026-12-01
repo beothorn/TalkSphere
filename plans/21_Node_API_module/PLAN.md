@@ -52,7 +52,7 @@ of inventing behavior:
 - [x] **3.** Decode bounded JSON lines from arbitrary reads and reject every malformed message.
 - [x] **4.** Parse request envelopes and encode responses and progress events.
 - [x] **5.** Open sessions only with version 1 and a matching client token.
-- [ ] **6.** Create, store and revoke client tokens with a CLI command.
+- [x] **6.** Create, store and revoke client tokens with a CLI command.
 - [x] **7.** Dispatch requests concurrently and correlate out-of-order responses.
 - [x] **8.** Implement session-owned blobs with exact lengths, chunks and quotas.
 - [x] **9.** Pin blobs during invocations and clean up everything when a session ends.
@@ -64,10 +64,10 @@ of inventing behavior:
 - [x] **15.** Serve service.check and service.offer.
 - [x] **16.** Serve the four Ledger operations.
 - [x] **17.** Serve request.cancel and progress, reporting cancelled or outcome_unknown honestly.
-- [ ] **18.** Add a nodeApi section to node.json and a loopback listener that is off by default.
-- [ ] **19.** Implement the real Ports in composition, adding connection close and ping to the node link.
-- [ ] **20.** Add a small example client for walkthroughs and tests.
-- [ ] **21.** Exercise the API against real node processes.
+- [x] **18.** Add a nodeApi section to node.json and a loopback listener that is off by default.
+- [x] **19.** Implement the real Ports in composition, adding connection close and ping to the node link.
+- [x] **20.** Add a small example client for walkthroughs and tests.
+- [x] **21.** Exercise the API against real node processes.
 - [ ] **22.** Document the Node API, record acceptance evidence and measure coverage.
 
 ## Details
@@ -136,6 +136,8 @@ Until `session.open` succeeds, nothing else is answered.
 Test API-01, including that no node detail appears in a refusal and that the token never reaches a log.
 
 ### 6. Create, store and revoke client tokens with a CLI command
+
+**Done.** `talksphere node-api-token --node-root DIR --client NAME (--create FILE | --revoke)`, help topic `node-api`.
 
 Add `talksphere node-api-token --node-root DIR --client NAME (--create FILE | --revoke)`:
 
@@ -278,6 +280,8 @@ Nothing is retried. Progress events report bytes for blob-backed transfers. Test
 
 ### 18. Add a nodeApi section to node.json and a loopback listener that is off by default
 
+**Done** in `src/composition/node/api/` (`config.rs`, `listener.rs`). The listener starts beside local control and stops before shutdown drains peer work.
+
 `"nodeApi": {"listen": "127.0.0.1:PORT", "maximumBlobBytes": N, "clients": {"NAME": {"spending": N, "perRequest": N}}}`
 
 - **Listen address:** only `127.0.0.1` or `::1` is accepted, and any other address is a configuration error.
@@ -288,6 +292,8 @@ Nothing is retried. Progress events report bytes for blob-backed transfers. Test
 Update `node-show`, help and the configuration tests.
 
 ### 19. Implement the real Ports in composition, adding connection close and ping to the node link
+
+**Done** in `api/ports.rs`, with `Link::connect_to` (unpinned connections when no expected ID is given), `close` and `ping`, and Peer Protocol's claim redemption taking an optional expected ID. The adapter answers its limits explicitly: third-party credits are `unsupported`; `service.check` is `inconclusive` because the node keeps no expectations for API invocations; `service.offer` fulfils only wanted Storage offerings whose largest store fits the resource price; cancellation abandons an open exchange instead of sending Transport CANCEL.
 
 The adapter in `src/composition/node/api/` maps each port onto `Link` and the existing requester plans:
 
@@ -301,10 +307,14 @@ process.
 
 ### 20. Add a small example client for walkthroughs and tests
 
+**Done**: `examples/node_api_client.rs`.
+
 `examples/node_api_client.rs` opens a session with a token file, sends JSON requests from its arguments or stdin,
 prints the responses and streams blobs to and from files. It is a test and documentation aid, not a product client.
 
 ### 21. Exercise the API against real node processes
+
+**Done** in `tests/node_api_process.rs`. A Storage store through a blob replaced the planned store-and-retrieve, because retrieval needs an exact fixed price that a test client would have to recompute from the terms; large results are covered by a Computation result returned as a text blob. File Sharing is not exercised separately: it goes through the same `service.invoke` path.
 
 A provider (Storage, File Sharing and Computation) and a client node with the Node API enabled run, with the example
 client driving the API. Cover:

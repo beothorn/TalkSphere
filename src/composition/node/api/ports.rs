@@ -1,0 +1,630 @@
+//! The real Node API ports: the node's Transport, Peer Protocol, Services and Ledger, reached through its link.
+//!
+//! Callers: the Node API sessions, through the [`Ports`] trait. Connections are opened through the node loop, pinned to the
+//! expected identity when the client gives one, and refused for private network destinations unless the operator allows
+//! them. Each connection keeps the direct metadata cache read over it, so an invocation selects exactly the Board and
+//! definition the client was shown. Every remote operation is one Peer Protocol exchange; once an exchange has been
+//! opened, silence or a cancellation that arrives too late is `outcome_unknown` for paid work and is never retried.
+//!
+//! Limits of this adapter, each answered explicitly: third-party credit invocations are `unsupported`; `service.check`
+//! is `inconclusive` without contacting the provider, because the node keeps no expectations for invocations made through
+//! this API; `service.offer` fulfils only wanted Storage offerings, and only when `maximum_resource_price` covers the
+//! largest store the offering allows; a cancelled exchange is abandoned rather than sent a Transport CANCEL.
+use crate::{
+    composition::node::{link::Link, owners::Owners},
+    modules::{
+        board::selection::Selection as BoardSelection,
+        identity::api::IdentityId,
+        ledger::transfer::Order,
+        node_api::{
+            error::{ApiError, Code},
+            ports::{
+                Call, Checked, Endpoint, Invoked, Offer, Opened, Ports, Redeemed, Selection,
+                Transfer,
+            },
+        },
+        peer_protocol::{
+            self as peer,
+            engine::endpoint::{
+                cache::PeerCache,
+                requests::{Ceiling, FeeConsent, Invocation, Plan, Reply},
+                wanted::Invitation,
+            },
+            requester::Spending,
+        },
+        services::{self, contract::OperationKey, value::Value},
+        storage,
+        transport::handles::ConnectionHandle,
+    },
+};
+use serde_json::{Value as Json, json};
+use std::{
+    collections::HashMap,
+    net::{IpAddr, SocketAddr, ToSocketAddrs},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicU64, Ordering},
+        mpsc::RecvTimeoutError,
+    },
+    time::{Duration, Instant},
+};
+
+/// Grant budget for Services observation and coordination grants.
+const GRANT_BYTES: usize = 16_777_216;
+/// How often a waiting exchange checks for cancellation.
+const CANCEL_POLL: Duration = Duration::from_millis(50);
+
+// One connection a client opened.
+struct Entry {
+    peer: IdentityId,
+    connection: ConnectionHandle,
+    cache: Option<Arc<PeerCache>>,
+    fresh: bool,
+}
+
+/// The node's ports.
+pub struct NodePorts {
+    owners: Arc<Owners>,
+    link: Link,
+    allow_private: bool,
+    entries: Mutex<HashMap<u64, Entry>>,
+    next: AtomicU64,
+}
+
+impl NodePorts {
+    /// Ports over a ready node; `allow_private` permits private network destinations.
+    pub fn new(owners: Arc<Owners>, link: Link, allow_private: bool) -> Self {
+        Self {
+            owners,
+            link,
+            allow_private,
+            entries: Mutex::new(HashMap::new()),
+            next: AtomicU64::new(1),
+        }
+    }
+
+    fn entries(&self) -> MutexGuard<'_, HashMap<u64, Entry>> {
+        self.entries.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    // The peer and connection of a key.
+    fn entry(&self, key: u64) -> Result<(IdentityId, ConnectionHandle), ApiError> {
+        self.entries()
+            .get(&key)
+            .map(|e| (e.peer, e.connection.clone()))
+            .ok_or(ApiError::new(
+                Code::NotAvailable,
+                "the connection is closed",
+            ))
+    }
+
+    // The metadata cache of a key, creating an empty one on first use.
+    fn cache(&self, key: u64) -> Result<Arc<PeerCache>, ApiError> {
+        let mut entries = self.entries();
+        let entry = entries.get_mut(&key).ok_or(ApiError::new(
+            Code::NotAvailable,
+            "the connection is closed",
+        ))?;
+        if let Some(cache) = &entry.cache {
+            return Ok(cache.clone());
+        }
+        let cache = Arc::new(
+            PeerCache::new(self.owners.registry.clone(), Default::default()).map_err(|_| {
+                ApiError::new(Code::InternalError, "the metadata cache is unavailable")
+            })?,
+        );
+        entry.cache = Some(cache.clone());
+        Ok(cache)
+    }
+
+    // Run one exchange to completion. Before it opens, cancellation is `cancelled`; after, silence or cancellation is
+    // `outcome_unknown` for paid work and `not_available` otherwise.
+    fn exchange(&self, key: u64, plan: Plan, paid: bool, call: &Call) -> Result<Reply, ApiError> {
+        let (_, connection) = self.entry(key)?;
+        if call.is_cancelled() {
+            return Err(ApiError::new(
+                Code::Cancelled,
+                "the request was cancelled before any effect",
+            ));
+        }
+        let (request, completed) = self.owners.endpoint.request(plan);
+        self.link
+            .open(&connection, Arc::new(request), remaining(call))
+            .map_err(|_| ApiError::new(Code::NotAvailable, "the exchange could not be opened"))?;
+        let lost = || {
+            if paid {
+                ApiError::new(
+                    Code::OutcomeUnknown,
+                    "no completion was observed; the outcome is unknown",
+                )
+            } else {
+                ApiError::new(Code::NotAvailable, "the peer did not answer in time")
+            }
+        };
+        let completion = loop {
+            match completed.recv_timeout(CANCEL_POLL) {
+                Ok(completion) => break completion,
+                Err(RecvTimeoutError::Timeout)
+                    if Instant::now() < call.deadline && !call.is_cancelled() => {}
+                Err(_) => return Err(lost()),
+            }
+        };
+        if let Some(failure) = &completion.failure {
+            return Err(ApiError::from_peer(failure.code));
+        }
+        // A local spending refusal at the quote comes before acceptance, so no remote work exists.
+        if matches!(
+            (&completion.result, &completion.cause),
+            (Err(peer::Error::Unknown), Some(peer::Error::Insufficient))
+        ) {
+            return Err(ApiError::new(
+                Code::PriceRejected,
+                "the quote is above the spending bound",
+            ));
+        }
+        completion.result.map_err(|error| peer_error(error, paid))
+    }
+
+    // The committed output and price of an operation, releasing its coordinator record afterwards.
+    fn completed(&self, key: OperationKey, call: &Call) -> Result<(Value, u64), ApiError> {
+        let internal = || {
+            ApiError::new(
+                Code::InternalError,
+                "the committed result could not be read",
+            )
+        };
+        let observe = self
+            .owners
+            .services
+            .grant(
+                self.owners.local,
+                services::authority::Action::Observe,
+                GRANT_BYTES,
+            )
+            .map_err(|_| internal())?;
+        let (_, completion) = self
+            .owners
+            .runtime
+            .completed(&context(&observe, call), key)
+            .map_err(|_| internal())?;
+        if let Ok(grant) = self.owners.services.grant(
+            self.owners.local,
+            services::authority::Action::Coordinate,
+            GRANT_BYTES,
+        ) && self
+            .owners
+            .runtime
+            .release(&context(&grant, call), key)
+            .is_err()
+        {
+            tracing::warn!(
+                "A consumed Node API result could not be released; it stays until compaction"
+            );
+        }
+        Ok((completion.output, completion.price))
+    }
+
+    // The fresh selection of an offering the client named, which must be issued by `issuer`.
+    fn select(
+        &self,
+        key: u64,
+        selection: &Selection,
+    ) -> Result<(BoardSelection, Arc<PeerCache>), ApiError> {
+        let (peer, _) = self.entry(key)?;
+        let cache = self.cache(key)?;
+        let chosen = cache
+            .selection(
+                peer,
+                &selection.offering_id,
+                &selection.service,
+                selection.version,
+            )
+            .map_err(|_| {
+                ApiError::new(
+                    Code::TermsChanged,
+                    "the offering is not current; read it again",
+                )
+            })?;
+        if chosen.offering().issuer != selection.issuer {
+            return Err(ApiError::new(
+                Code::TermsChanged,
+                "the offering's credit issuer is another identity",
+            ));
+        }
+        Ok((chosen, cache))
+    }
+
+    // Whether `ip` is a destination this node lets clients reach.
+    fn allowed(&self, ip: IpAddr) -> bool {
+        if ip.is_unspecified() || ip.is_multicast() {
+            return false;
+        }
+        let private = match ip {
+            IpAddr::V4(v4) => v4.is_private() || v4.is_link_local() || v4.is_broadcast(),
+            IpAddr::V6(v6) => {
+                (v6.segments()[0] & 0xfe00) == 0xfc00 || (v6.segments()[0] & 0xffc0) == 0xfe80
+            }
+        };
+        self.allow_private || !private
+    }
+}
+
+impl Ports for NodePorts {
+    fn open(
+        &self,
+        endpoint: &Endpoint,
+        expected: Option<IdentityId>,
+        call: &Call,
+    ) -> Result<Opened, ApiError> {
+        tracing::trace!("Opening a connection for a Node API client");
+        let unreachable = || ApiError::new(Code::NotAvailable, "the endpoint could not be reached");
+        let address: SocketAddr = (endpoint.address.as_str(), endpoint.port)
+            .to_socket_addrs()
+            .map_err(|_| unreachable())?
+            .next()
+            .ok_or_else(unreachable)?;
+        if !self.allowed(address.ip()) {
+            return Err(ApiError::new(
+                Code::NotAuthorized,
+                "the node does not allow this destination",
+            ));
+        }
+        let fresh = expected.is_none_or(|peer| self.link.peers().connection_to(peer).is_none());
+        let (peer, session) = self
+            .link
+            .connect_to(address, expected, remaining(call))
+            .map_err(|_| unreachable())?;
+        if expected.is_some_and(|e| e != peer) {
+            return Err(ApiError::new(
+                Code::NotAuthorized,
+                "the peer is another identity",
+            ));
+        }
+        let key = self.next.fetch_add(1, Ordering::SeqCst);
+        self.entries().insert(
+            key,
+            Entry {
+                peer,
+                connection: session.connection,
+                cache: None,
+                fresh,
+            },
+        );
+        Ok(Opened { key, peer })
+    }
+
+    // Only a connection this API opened itself is drained; one the node already had keeps serving it.
+    fn close(&self, key: u64) {
+        if let Some(entry) = self.entries().remove(&key)
+            && entry.fresh
+        {
+            self.link.close(&entry.connection);
+        }
+    }
+
+    fn connected(&self, key: u64) -> bool {
+        self.entry(key)
+            .is_ok_and(|(_, c)| self.link.peers().peer_of(c.id()).is_some())
+    }
+
+    fn ping(&self, key: u64, call: &Call) -> bool {
+        self.entry(key).is_ok_and(|(_, c)| {
+            self.link
+                .ping(&c, remaining(call).min(Duration::from_secs(10)))
+        })
+    }
+
+    fn board(&self, key: u64, call: &Call) -> Result<Json, ApiError> {
+        let cache = self.cache(key)?;
+        let Reply::Metadata(remote) = self.exchange(key, Plan::Board(cache), false, call)? else {
+            return Err(ApiError::new(
+                Code::InternalError,
+                "the peer returned no Board",
+            ));
+        };
+        serde_json::from_slice(remote.bytes())
+            .map_err(|_| ApiError::new(Code::InternalError, "the Board is unreadable"))
+    }
+
+    fn definition(&self, key: u64, offering: &str, call: &Call) -> Result<Json, ApiError> {
+        let (peer, _) = self.entry(key)?;
+        let board = self.board(key, call)?;
+        let entry = board["providedServices"]
+            .as_array()
+            .into_iter()
+            .chain(board["wantedServices"].as_array())
+            .flatten()
+            .find(|o| o["id"] == offering)
+            .cloned()
+            .ok_or(ApiError::new(
+                Code::NotAvailable,
+                "the peer has no such offering",
+            ))?;
+        let plan = Plan::Definition {
+            cache: self.cache(key)?,
+            offering: offering.to_string(),
+        };
+        self.exchange(key, plan, false, call)?;
+        let service = entry["service"].as_str().unwrap_or_default();
+        let version = entry["serviceVersion"]
+            .as_u64()
+            .and_then(|v| u32::try_from(v).ok())
+            .unwrap_or(0);
+        let selection = self
+            .cache(key)?
+            .selection(peer, offering, service, version)
+            .map_err(|_| {
+                ApiError::new(
+                    Code::Unsupported,
+                    "this node does not understand that service",
+                )
+            })?;
+        Ok(selection.definition().document.value().clone())
+    }
+
+    fn invoke(
+        &self,
+        key: u64,
+        selection: &Selection,
+        input: Value,
+        maximum: u64,
+        call: &Call,
+    ) -> Result<Invoked, ApiError> {
+        tracing::trace!("Invoking a service for a Node API client");
+        let (peer, _) = self.entry(key)?;
+        if selection.issuer != peer {
+            return Err(ApiError::new(
+                Code::Unsupported,
+                "this node pays only with credits issued by the provider",
+            ));
+        }
+        let (chosen, cache) = self.select(key, selection)?;
+        let plan = Plan::Invoke(Box::new(Invocation {
+            selection: chosen,
+            cache,
+            input,
+            spending: Spending {
+                maximum,
+                payment: Default::default(),
+            },
+            consent: Arc::new(Ceiling(maximum)),
+        }));
+        let Reply::Work(operation) = self.exchange(key, plan, true, call)? else {
+            return Err(ApiError::new(
+                Code::OutcomeUnknown,
+                "the peer returned no work result",
+            ));
+        };
+        let (output, final_price) = self.completed(operation, call)?;
+        Ok(Invoked {
+            output,
+            final_price,
+            third_party: None,
+        })
+    }
+
+    // Without expectations kept for this invocation nothing can be concluded, and no evidence is bought.
+    fn check(
+        &self,
+        key: u64,
+        selection: &Selection,
+        _: Value,
+        _: u64,
+        _: &Call,
+    ) -> Result<Checked, ApiError> {
+        self.select(key, selection)?;
+        Ok(Checked {
+            check_result: Value::Object(vec![(
+                "outcome".into(),
+                Value::String("inconclusive".into()),
+            )]),
+            final_price: 0,
+        })
+    }
+
+    fn offer(&self, key: u64, offer: &Offer, call: &Call) -> Result<Invoked, ApiError> {
+        tracing::trace!("Offering an installed provider for a Node API client");
+        if offer.selection.service != "cr2se.storage" {
+            return Err(ApiError::new(
+                Code::Unsupported,
+                "this node can fulfil only wanted Storage offerings",
+            ));
+        }
+        let (chosen, cache) = self.select(key, &offer.selection)?;
+        let terms = storage::terms::Terms::parse(chosen.offering()).map_err(|_| {
+            ApiError::new(Code::Unsupported, "the wanted Storage terms are not usable")
+        })?;
+        let largest = storage::pricing::store(
+            terms.maximum_bytes,
+            terms.maximum_seconds,
+            terms.upload,
+            terms.retention,
+            terms.minimum_price,
+        )
+        .map_err(|_| {
+            ApiError::new(
+                Code::ResourceLimit,
+                "the wanted offering's largest store is not representable",
+            )
+        })?;
+        if largest > offer.maximum_resource_price {
+            return Err(ApiError::new(
+                Code::ResourceLimit,
+                "the wanted offering allows stores above the resource price",
+            ));
+        }
+        let plan = Plan::Offer(Box::new(Invitation {
+            selection: chosen,
+            cache,
+        }));
+        let Reply::Work(operation) = self.exchange(key, plan, true, call)? else {
+            return Err(ApiError::new(
+                Code::OutcomeUnknown,
+                "the peer returned no work result",
+            ));
+        };
+        let (output, final_price) = self.completed(operation, call)?;
+        Ok(Invoked {
+            output,
+            final_price,
+            third_party: None,
+        })
+    }
+
+    fn balance(&self, key: u64, call: &Call) -> Result<u64, ApiError> {
+        match self.exchange(key, Plan::Balance, false, call)? {
+            Reply::Ledger(peer::ledger_control::query::Response::Balance(balance)) => Ok(balance),
+            _ => Err(ApiError::new(
+                Code::InternalError,
+                "the issuer returned another response",
+            )),
+        }
+    }
+
+    fn transfer(&self, key: u64, transfer: &Transfer, call: &Call) -> Result<Json, ApiError> {
+        let order = Order::decode(&transfer.order)
+            .map_err(|_| ApiError::invalid("the transfer order is not canonical"))?;
+        let signed = peer::ledger_control::transfer_client::Signed {
+            order,
+            key: transfer.public_key,
+            signature: transfer.signature,
+            maximum_fee: transfer.maximum_fee,
+        };
+        let plan = Plan::Transfer {
+            signed: Box::new(signed),
+            consent: Arc::new(AtMost(transfer.maximum_fee)),
+        };
+        let Reply::Transfer(completion) = self.exchange(key, plan, true, call)? else {
+            return Err(ApiError::new(
+                Code::OutcomeUnknown,
+                "the issuer returned another response",
+            ));
+        };
+        Ok(transfer_json(completion.proof()))
+    }
+
+    fn transfer_get(
+        &self,
+        key: u64,
+        owner: IdentityId,
+        transfer_id: [u8; 16],
+        call: &Call,
+    ) -> Result<Json, ApiError> {
+        match self.exchange(
+            key,
+            Plan::TransferGet {
+                owner,
+                id: transfer_id,
+            },
+            false,
+            call,
+        )? {
+            Reply::Ledger(peer::ledger_control::query::Response::Transfer(transfer)) => {
+                Ok(transfer_json(&transfer))
+            }
+            _ => Err(ApiError::new(
+                Code::InternalError,
+                "the issuer returned another response",
+            )),
+        }
+    }
+
+    fn redeem(
+        &self,
+        key: u64,
+        envelope: &[u8],
+        expected: Option<[u8; 32]>,
+        call: &Call,
+    ) -> Result<Redeemed, ApiError> {
+        let plan = Plan::Claim {
+            envelope: envelope.to_vec(),
+            id: expected,
+        };
+        let Reply::Claim(redeemed) = self.exchange(key, plan, true, call)? else {
+            return Err(ApiError::new(
+                Code::OutcomeUnknown,
+                "the issuer returned another response",
+            ));
+        };
+        Ok(Redeemed {
+            claim_id: redeemed.id,
+            amount: redeemed.amount,
+        })
+    }
+}
+
+// Approve a transfer fee no greater than the client's maximum.
+struct AtMost(u64);
+
+impl FeeConsent for AtMost {
+    fn approve(
+        &self,
+        offer: &peer::ledger_control::transfer_client::Offer,
+    ) -> Result<(), peer::Error> {
+        if offer.fee() > self.0 {
+            Err(peer::Error::Insufficient)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+// The issuer's transfer result as JSON.
+fn transfer_json(transfer: &peer::ledger_control::query::Transfer) -> Json {
+    let result = transfer.result();
+    let order = &result.order;
+    let format = crate::modules::identity::text::format;
+    json!({
+        "issuer_id": format(transfer.issuer()), "transfer_id": peer::base64::encode(&order.transfer_id),
+        "owner_id": format(order.owner), "new_owner_id": format(order.new_owner),
+        "amount": order.amount.to_string(), "fee": result.fee.to_string(),
+    })
+}
+
+// A peer protocol failure without a remote code.
+fn peer_error(error: peer::Error, paid: bool) -> ApiError {
+    match error {
+        peer::Error::Unknown if paid => {
+            ApiError::new(Code::OutcomeUnknown, "the outcome is unknown")
+        }
+        peer::Error::Insufficient => ApiError::new(
+            Code::InsufficientCredits,
+            "not enough credits at the issuer",
+        ),
+        peer::Error::Invalid => {
+            ApiError::new(Code::InvalidRequest, "the request or reply is not valid")
+        }
+        peer::Error::Denied => ApiError::new(
+            Code::NotAuthorized,
+            "the peer did not authorize the request",
+        ),
+        peer::Error::Limit => ApiError::new(Code::ResourceLimit, "a limit was reached"),
+        peer::Error::Unsupported => ApiError::new(
+            Code::Unsupported,
+            "the peer or this node does not support it",
+        ),
+        peer::Error::Cancelled => ApiError::new(
+            Code::Cancelled,
+            "the request was cancelled before any effect",
+        ),
+        _ => ApiError::new(Code::NotAvailable, "the peer did not complete the request"),
+    }
+}
+
+// The time left before a call's deadline.
+fn remaining(call: &Call) -> Duration {
+    call.deadline.saturating_duration_since(Instant::now())
+}
+
+// A Services context bounded by a call's deadline.
+fn context<'a>(
+    grant: &'a services::authority::Grant,
+    call: &Call,
+) -> services::contract::Context<'a> {
+    services::contract::Context {
+        version: 1,
+        grant,
+        deadline: call.deadline,
+        cancelled: false,
+    }
+}

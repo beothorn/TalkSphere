@@ -29,6 +29,12 @@ pub(super) enum Command {
     NodeCtl(super::node_ctl::Ctl),
     /// The hidden one-evaluation worker a node starts for each computation.
     ComputeWorker,
+    /// Create or revoke a Node API client token.
+    ApiToken {
+        root: std::path::PathBuf,
+        client: String,
+        action: super::node::TokenAction,
+    },
 }
 
 // Match supported forms and reject unknown or extra arguments with a usage error.
@@ -140,6 +146,34 @@ pub(super) fn parse(arguments: &[String]) -> Result<Command, String> {
         }
         [command, tail @ ..] if command == "serve" && tail.len() > 1 => {
             super::server_args::parse(tail).map(Command::ServeConfigured)
+        }
+        [command, option]
+            if command == "node-api-token" && matches!(option.as_str(), "--help" | "-h") =>
+        {
+            Ok(Command::Help(Topic::NodeApi))
+        }
+        [command, root_flag, root, client_flag, client, rest @ ..]
+            if command == "node-api-token"
+                && root_flag == "--node-root"
+                && !root.is_empty()
+                && client_flag == "--client" =>
+        {
+            let action = match rest {
+                [flag, file] if flag == "--create" && !file.is_empty() => {
+                    super::node::TokenAction::Create(file.into())
+                }
+                [flag] if flag == "--revoke" => super::node::TokenAction::Revoke,
+                _ => {
+                    return Err(
+                        "node-api-token needs exactly one of --create FILE and --revoke".into(),
+                    );
+                }
+            };
+            Ok(Command::ApiToken {
+                root: root.into(),
+                client: client.clone(),
+                action,
+            })
         }
         [command, option]
             if command == "compute-worker" && matches!(option.as_str(), "--help" | "-h") =>
@@ -283,6 +317,76 @@ mod tests {
             Ok(Command::Help(Topic::Computation))
         );
         assert!(parse_words(&["compute-worker", "extra"]).is_err());
+    }
+
+    // node-api-token needs the root, the client and exactly one of --create FILE and --revoke.
+    #[test]
+    fn node_api_token_forms() {
+        assert_eq!(
+            parse_words(&[
+                "node-api-token",
+                "--node-root",
+                "r",
+                "--client",
+                "ui",
+                "--create",
+                "t"
+            ]),
+            Ok(Command::ApiToken {
+                root: "r".into(),
+                client: "ui".into(),
+                action: super::super::node::TokenAction::Create("t".into())
+            })
+        );
+        assert!(matches!(
+            parse_words(&[
+                "node-api-token",
+                "--node-root",
+                "r",
+                "--client",
+                "ui",
+                "--revoke"
+            ]),
+            Ok(Command::ApiToken {
+                action: super::super::node::TokenAction::Revoke,
+                ..
+            })
+        ));
+        for words in [
+            vec!["node-api-token", "--node-root", "r", "--client", "ui"],
+            vec![
+                "node-api-token",
+                "--node-root",
+                "r",
+                "--client",
+                "ui",
+                "--create",
+            ],
+            vec![
+                "node-api-token",
+                "--node-root",
+                "r",
+                "--client",
+                "ui",
+                "--revoke",
+                "--create",
+                "t",
+            ],
+            vec![
+                "node-api-token",
+                "--client",
+                "ui",
+                "--node-root",
+                "r",
+                "--revoke",
+            ],
+        ] {
+            assert!(parse_words(&words).is_err(), "{words:?}");
+        }
+        assert_eq!(
+            parse_words(&["node-api-token", "--help"]),
+            Ok(Command::Help(Topic::NodeApi))
+        );
     }
 
     #[test]

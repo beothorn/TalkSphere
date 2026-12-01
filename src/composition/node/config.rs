@@ -84,6 +84,8 @@ pub struct NodeConfig {
     pub control: Control,
     /// Optional families this node provides (Messaging, Hosted Publications, direct pages and feeds); none by default.
     pub families: Families,
+    /// The optional Node API listener; none by default.
+    pub node_api: Option<super::api::config::ApiConfig>,
 }
 
 /// Storage offering terms as the standard definition fields (`pricing`, `checkPrice`, `info`).
@@ -134,6 +136,7 @@ impl Default for NodeConfig {
                 request_seconds: 60,
             },
             families: Families::default(),
+            node_api: None,
         }
     }
 }
@@ -165,6 +168,11 @@ impl NodeConfig {
                 "capacity" => parse_capacity(member, &mut config.capacity)?,
                 "credits" => parse_credits(member, &mut config.credits)?,
                 "control" => parse_control(member, &mut config.control)?,
+                "nodeApi" if member.is_null() => config.node_api = None,
+                "nodeApi" => {
+                    config.node_api =
+                        Some(super::api::config::parse(member).map_err(ConfigError::Value)?);
+                }
                 other => {
                     let family = Family::ALL
                         .into_iter()
@@ -257,6 +265,10 @@ impl NodeConfig {
         for (name, section) in self.families.to_json() {
             document[name] = section;
         }
+        document["nodeApi"] = self
+            .node_api
+            .as_ref()
+            .map_or(Value::Null, super::api::config::ApiConfig::to_json);
         document
     }
 }

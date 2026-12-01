@@ -7,6 +7,10 @@ through a `Link`: a command queue plus a wake signal.
 - `connect(peer, address, timeout)` returns a live authenticated session to the pinned peer,
   asking the loop to connect when none exists. It fails promptly when the node is stopping or the
   peer does not authenticate within the timeout.
+- `connect_to(address, expected, timeout)` connects for a local client: pinned to `expected` when given, otherwise
+  accepting whichever identity authenticates, and returns that peer with its session.
+- `close(connection)` asks the loop to drain a connection; `ping(connection, timeout)` sends a ping and reports
+  whether that ping's own pong arrived. The loop calls `ping_sent` and `ping_finished` to match them.
 - `open(connection, factory, timeout)` asks the loop to open one locally authorized exchange.
   Only the admission result returns here; the exchange outcome arrives on the plan's own channel.
 - `retain_cache` keeps the direct Board and definition cache fetched for a peer's session;
