@@ -204,9 +204,12 @@ TalkSphere. Implement each independently and register only complete capabilities
   - Services running provider executions outside its coordinator lock.
 
   See the [acceptance evidence](../src/modules/computation/ACCEPTANCE.md).
-- [ ] **22. Node API module.** Add authenticated local client access, versioned
+- [ ] **22. [Node API module](21_Node_API_module/PLAN.md).** Add authenticated local client access, versioned
   JSON-line messages, bounded blobs, session-scoped handles, cancellation and
-  explicit spending/issuer authority. Test isolation and out-of-order replies.
+  explicit spending/issuer authority. Test isolation and out-of-order replies. Planned in 22 steps against
+  [e8efdd6](https://github.com/beothorn/CR2SE/tree/e8efdd6f8b33963faa2d891031de503becd7b5d5): a loopback listener that
+  is off by default, with per-client tokens and spending budgets, over the existing Peer Protocol requester plans. The
+  specification review found ambiguities but no defects.
 - [ ] **23. Full-feature PoC and portability.** Complete the upstream feature
   matrix with three identities, independent encrypted replicas, retained keys
   and recovery catalog, recovery on replacement hardware with a provider
