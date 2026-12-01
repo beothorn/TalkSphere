@@ -8,13 +8,15 @@
 //! - a JSON request object, sent as it is; the client waits for its terminal response and prints every line received,
 //!   progress events included, one per line;
 //! - `@put PATH`: uploads the file at PATH as a finished blob in 65536-byte chunks and prints `{"blob_id", "length"}`;
-//! - `@get BLOB_ID PATH`: reads a finished blob into a new file at PATH and prints `{"blob_id", "length"}`.
+//! - `@get BLOB_ID PATH`: reads a finished blob into a new file at PATH and prints `{"blob_id", "length"}`;
+//! - `@save NAME PATH`: remembers the value at the dot-separated PATH of the last response (or `@put` result) as NAME;
+//!   `{{NAME}}` in any later line is replaced by it, so a request can use a handle returned earlier in the session.
 //!
 //! Requests without an `id` get one. The client stops at the end of input or when the node closes the session, and
 //! exits 1 when the session cannot be opened.
 use serde_json::{Value, json};
 use std::{
-    io::{BufRead, BufReader, Read, Write},
+    io::{BufRead, BufReader, Write},
     net::TcpStream,
     process::ExitCode,
 };
@@ -122,26 +124,42 @@ fn main() -> ExitCode {
         eprintln!("error: the session was not opened");
         return ExitCode::FAILURE;
     }
-    let mut input = String::new();
-    if std::io::stdin().read_to_string(&mut input).is_err() {
-        return ExitCode::FAILURE;
-    }
-    for line in input.lines().filter(|l| !l.trim().is_empty()) {
+    let mut saved: Vec<(String, String)> = Vec::new();
+    let mut last = Value::Null;
+    for line in std::io::stdin().lines() {
+        let Ok(mut line) = line else {
+            return ExitCode::FAILURE;
+        };
+        for (name, value) in &saved {
+            line = line.replace(&format!("{{{{{name}}}}}"), value);
+        }
         let words: Vec<&str> = line.split_whitespace().collect();
         let result = match words.as_slice() {
+            [] => continue,
+            ["@save", name, path] => {
+                let found = path.split('.').fold(&last, |v, key| &v[key]);
+                let text = found
+                    .as_str()
+                    .map_or_else(|| found.to_string(), str::to_string);
+                saved.push((name.to_string(), text));
+                continue;
+            }
             ["@put", path] => session.put(path).inspect(|r| println!("{r}")),
             ["@get", blob, path] => session.get(blob, path).inspect(|r| println!("{r}")),
-            _ => match serde_json::from_str(line) {
+            _ => match serde_json::from_str(&line) {
                 Ok(request) => session.call(request, true),
                 Err(_) => {
-                    eprintln!("error: an input line is neither JSON nor @put/@get");
+                    eprintln!("error: an input line is neither JSON nor an @ command");
                     return ExitCode::from(2);
                 }
             },
         };
-        if result.is_none() {
-            eprintln!("error: the session ended");
-            return ExitCode::FAILURE;
+        match result {
+            Some(value) => last = value,
+            None => {
+                eprintln!("error: the session ended");
+                return ExitCode::FAILURE;
+            }
         }
     }
     ExitCode::SUCCESS

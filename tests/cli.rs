@@ -347,3 +347,69 @@ fn the_compute_worker_serves_one_request() {
         assert!(output.stdout.is_empty(), "{request}");
     }
 }
+
+// The Node API topic is reachable under every spelling; node-api-token refuses bad syntax with status 2 and a missing
+// node root with status 1, and creates and revokes a client in a real root without printing the token.
+#[test]
+fn node_api_help_and_tokens() {
+    let topic = successful_stdout(&["help", "node-api"]);
+    for name in [
+        "nodeApi",
+        "node-api-token",
+        "--client",
+        "--create",
+        "--revoke",
+    ] {
+        assert_eq!(successful_stdout(&["help", name]), topic, "{name}");
+    }
+    assert!(topic.contains("loopback") && topic.contains("plans/21_Node_API_module/PLAN.md"));
+    assert_eq!(successful_stdout(&["node-api-token", "--help"]), topic);
+    assert!(successful_stdout(&["--help"]).contains("node-api-token"));
+    assert_eq!(
+        run(&["node-api-token", "--node-root", "r", "--client", "ui"])
+            .status
+            .code(),
+        Some(2)
+    );
+    let dir = std::env::temp_dir().join(format!("talksphere-cli-api-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let root = dir.join("node");
+    let token = dir.join("ui.token");
+    let args = |extra: &[&str]| -> Vec<String> {
+        let mut words: Vec<String> = [
+            "node-api-token",
+            "--node-root",
+            root.to_str().unwrap(),
+            "--client",
+            "ui",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        words.extend(extra.iter().map(|s| s.to_string()));
+        words
+    };
+    let output = |extra: &[&str]| {
+        let words = args(extra);
+        run(&words.iter().map(String::as_str).collect::<Vec<_>>())
+    };
+    assert_eq!(output(&["--revoke"]).status.code(), Some(1));
+    assert!(
+        run(&["node-init", "--node-root", root.to_str().unwrap()])
+            .status
+            .success()
+    );
+    let created = output(&["--create", token.to_str().unwrap()]);
+    assert!(created.status.success(), "{created:?}");
+    let secret = std::fs::read_to_string(&token).unwrap();
+    assert!(!String::from_utf8_lossy(&created.stdout).contains(secret.trim()));
+    assert_eq!(
+        output(&["--create", dir.join("other").to_str().unwrap()])
+            .status
+            .code(),
+        Some(1)
+    );
+    assert!(output(&["--revoke"]).status.success());
+    let _ = std::fs::remove_dir_all(&dir);
+}

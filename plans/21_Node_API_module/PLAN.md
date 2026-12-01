@@ -1,6 +1,6 @@
 # Node API plan
 
-Roadmap milestone 22. In progress.
+Roadmap milestone 22. Complete.
 
 **Goal.** A local application, such as a UI client or an agent, can drive its own node through the standard CR2SE Node
 API: open an authenticated session over loopback, connect to peers, read Boards and definitions, invoke, check and offer
@@ -68,7 +68,7 @@ of inventing behavior:
 - [x] **19.** Implement the real Ports in composition, adding connection close and ping to the node link.
 - [x] **20.** Add a small example client for walkthroughs and tests.
 - [x] **21.** Exercise the API against real node processes.
-- [ ] **22.** Document the Node API, record acceptance evidence and measure coverage.
+- [x] **22.** Document the Node API, record acceptance evidence and measure coverage.
 
 ## Details
 
@@ -340,6 +340,8 @@ client driving the API. Cover:
 This repeats AT-E08 with real modules.
 
 ### 22. Document the Node API, record acceptance evidence and measure coverage
+
+**Done.** All required checks pass and 1682 tests pass (2 ignored). Production line coverage is 56158/60320 = 93.10%, and the Node API code (module and composition) is 1884/2173 = 86.70%; separate `*_tests.rs` files are excluded like other test files. The [walkthrough](../../docs/node-api/WALKTHROUGH.md) was captured from a real run.
 
 Write:
 

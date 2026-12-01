@@ -27,7 +27,7 @@ Its [acceptance matrix](src/modules/peer_protocol/ACCEPTANCE.md) includes indepe
 wire vectors, real-node/process exchanges, third-party settlement and protected
 issuer restart, with clear standard-family and timeout limits. A runnable custom
 two-node example uses real module owners with explicitly volatile service resources.
-Paid Storage is complete, and the minimum useful node composes it with every required module: `node-init`, `serve --node-root` and `node-ctl` run a paid Storage node on Linux. Node roots also provide Messaging, Hosted Publications, pages, feeds, a Discovery indexer, public file sharing and computation when `node.json` names them, and `node-ctl` drives the client journey (messages, pages, feeds) from clients that only connect outward. Plain `serve --identity-store` still installs no application protocol.
+Paid Storage is complete, and the minimum useful node composes it with every required module: `node-init`, `serve --node-root` and `node-ctl` run a paid Storage node on Linux. Node roots also provide Messaging, Hosted Publications, pages, feeds, a Discovery indexer, public file sharing and computation when `node.json` names them, and `node-ctl` drives the client journey (messages, pages, feeds) from clients that only connect outward. The optional standard [Node API](src/modules/node_api/README.md) lets local applications drive a node over loopback. Plain `serve --identity-store` still installs no application protocol.
 The [Public Feeds module](src/modules/public_feeds/README.md) adds signed public messages with attachments, fixed-price paid pages, hosted feed posts and local merging; it is exercised by `cargo run --locked --example feeds -- run` and not yet installed by `serve`.
 This is the minimum profile only, not the full-feature PoC. See the
 [roadmap](plans/PLAN.md), [Peer Protocol plan](plans/8_Peer_Protocol_module/PLAN.md) and [module guide](src/modules/peer_protocol/README.md), [Services plan](plans/7_Services_module/PLAN.md),
@@ -355,6 +355,26 @@ limits, and a kill at the deadline. That is defence in depth, not a sandbox: a p
 whose local trust reaches `minimumTrust`, and paying is not enough. A provider crash never runs a source twice. See the
 [walkthrough](docs/computation/WALKTHROUGH.md), the [module guide](src/modules/computation/README.md) and the
 [acceptance evidence](src/modules/computation/ACCEPTANCE.md).
+
+## Node API: applications driving their node
+
+A node root whose `node.json` has a `nodeApi` section serves the standard CR2SE Node API on a loopback address: a local
+application (a UI client or an agent) opens a session with a client token and then connects to peers, reads their
+Boards, invokes services within its spending allowance and moves large values through blobs (see
+`talksphere help node-api`). Without the section nothing listens.
+
+```sh
+echo '{"version":1,"nodeApi":{"listen":"127.0.0.1:7372","clients":{"ui":{"spending":100,"perRequest":10}}}}' > client.json
+cargo run --locked -- node-init --node-root /tmp/ts-app --config client.json
+cargo run --locked -- node-api-token --node-root /tmp/ts-app --client ui --create ./ui.token
+cargo run --locked -- serve --node-root /tmp/ts-app --contact <PROVIDER-CONTACT> &
+echo '{"operation":"connection.open","address":"127.0.0.1","port":7371,"expected_peer_id":"<PROVIDER-ID>"}' \
+  | cargo run --locked --example node_api_client -- 127.0.0.1:7372 ./ui.token
+cargo test --locked --test node_api_process
+```
+
+`node-ctl` stays the operator's own interface. See the [walkthrough](docs/node-api/WALKTHROUGH.md), the
+[module guide](src/modules/node_api/README.md) and the [acceptance evidence](src/modules/node_api/ACCEPTANCE.md).
 
 ## Native Storage exercise
 

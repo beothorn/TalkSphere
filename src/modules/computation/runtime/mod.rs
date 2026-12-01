@@ -1,7 +1,7 @@
 //! The provider's runtimes: runtime pairs, the JavaScript engine, the worker process that runs it and the launcher that
 //! times and stops that worker.
 //!
-//! Callers: input validation, the provider and the local check. Only pairs in [`INSTALLED`] can ever run; a name received
+//! Callers: input validation, the provider and the local check. Only pairs in [`installed`] can ever run; a name received
 //! from a peer is never used to find or start a program.
 pub mod engine;
 pub mod pair;

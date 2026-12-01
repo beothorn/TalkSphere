@@ -2,7 +2,7 @@
 //!
 //! Callers: the hidden `talksphere compute-worker` command, started by the [launcher](super::launcher). The worker first
 //! lowers its own resource limits (CPU seconds, address space, open files, no core dumps), then reads one request from
-//! standard input, evaluates it with the [engine](super::engine) and writes one reply line to standard output. Its
+//! standard input, evaluates it with the engine and writes one reply line to standard output. Its
 //! environment is empty and its working directory private, set by the launcher. The parent never trusts anything but a
 //! complete, well-formed reply; anything else is an infrastructure failure.
 use super::engine::{self, Evaluation};
