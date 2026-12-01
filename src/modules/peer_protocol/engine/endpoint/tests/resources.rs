@@ -196,7 +196,7 @@ fn trace_diagnostics_omit_payloads_and_claim_envelopes() {
             3,
             requests::Plan::Claim {
                 envelope: envelope.clone(),
-                id: [1; 32],
+                id: Some([1; 32]),
             },
         );
         let text = String::from_utf8(capture.0.lock().unwrap().clone()).unwrap();

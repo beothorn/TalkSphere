@@ -18,7 +18,7 @@ Plans are trusted local objects, never peer-deserialized commands:
 - `Balance` queries the authenticated caller's original-issuer balance.
 - `TransferGet` supplies original owner and16-byte lifetime transfer ID.
 - `Transfer` supplies the canonical signed order/public proof and separate fee policy.
-- `Claim` supplies only the exact encrypted object and expected public32-byte claim ID.
+- `Claim` supplies only the exact encrypted object and, when the caller knows it, the expected public 32-byte claim ID.
 
 `FeeConsent.approve` receives an independently validated exact original issuer offer.
 `ExactFee` approves only its explicit integer-credit fee, including zero; it never

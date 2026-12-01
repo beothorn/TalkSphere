@@ -68,8 +68,9 @@ pub enum Plan {
     Claim {
         /// Exact issuer-encrypted297-byte object, without clear bearer secrets.
         envelope: Vec<u8>,
-        /// Expected original public claim ID for response binding.
-        id: [u8; 32],
+        /// Expected original public claim ID for response binding, when the caller knows it; the encrypted envelope
+        /// does not reveal it.
+        id: Option<[u8; 32]>,
     },
 }
 /// Normally ended typed observation; controls never implicitly overwrite owned credit balances.

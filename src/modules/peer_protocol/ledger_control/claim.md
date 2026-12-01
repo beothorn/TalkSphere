@@ -15,11 +15,12 @@ amount are returned. Original-owner retries return the same result without issui
 again; another owner cannot reuse it. Transport integrity does not replace encrypted
 object authentication. Do not log ciphertext controls, plaintext or bearer material.
 
-Request.new receives already issuer-encrypted bytes, public expected ID and explicit
+Request.new receives already issuer-encrypted bytes, an optional public expected ID (the envelope does not reveal
+it, so a caller holding only the envelope accepts the issuer's ID) and explicit
 local Request permission. It retains only ciphertext and original route/deadline;
 portable amount hints never enter the control. bytes borrows the encrypted request.
 finish requires separate incoming permission, same authenticated issuer/stream,
-normal completion, matching ID and positive canonical amount before returning
+normal completion, a matching ID when one was expected, and positive canonical amount before returning
 Redeemed(issuer, id, amount). This observation never automatically overwrites local
 owned balances. Explicit failure and abnormal completion cannot publish success.
 Claim redemption may commit on its first request, so interrupted exchanges remain

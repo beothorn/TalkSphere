@@ -146,7 +146,9 @@ fn encrypted_claim_wire_redemption_and_owner_replay() {
             peer: owner,
             operation,
         };
-        let request = Request::new(&rc, caller.clone(), outgoing, &object, portable.id()).unwrap();
+        // A caller that knows the claim ID binds the result to it; one holding only the envelope accepts the issuer's.
+        let expected = (stream == 1).then(|| portable.id());
+        let request = Request::new(&rc, caller.clone(), outgoing, &object, expected).unwrap();
         let mut wire = Message::parse(request.bytes(), 65536)
             .unwrap()
             .value()
@@ -263,12 +265,25 @@ fn claim_dependency_and_completion_failures_are_explicit() {
     let ig = auth.grant(owner, Action::Invoke, 16_777_216).unwrap();
     let ic = context(&ig);
     for case in 0..3 {
-        let request =
-            Request::new(&rc, auth.clone(), a, &vec![0; ENVELOPE_BYTES], [1; 32]).unwrap();
+        let request = Request::new(
+            &rc,
+            auth.clone(),
+            a,
+            &vec![0; ENVELOPE_BYTES],
+            Some([1; 32]),
+        )
+        .unwrap();
         let response=Message::parse(serde_json::json!({"type":"ledger.claim.result","claimId":super::base64::encode(&[if case==1 {2}else{1};32]),"amount":if case==2 {"0"}else{"7"}}).to_string().as_bytes(),65536).unwrap();
         assert!(request.finish(&ic, a, &response, case != 0).is_err());
     }
-    let request = Request::new(&rc, auth.clone(), a, &vec![0; ENVELOPE_BYTES], [1; 32]).unwrap();
+    let request = Request::new(
+        &rc,
+        auth.clone(),
+        a,
+        &vec![0; ENVELOPE_BYTES],
+        Some([1; 32]),
+    )
+    .unwrap();
     let message = Message::parse(request.bytes(), 65536).unwrap();
     let incoming = Association {
         local: f.local,

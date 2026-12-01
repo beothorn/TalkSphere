@@ -82,7 +82,7 @@ pub struct Request {
     authority: Arc<Authority>,
     association: Association,
     deadline: Instant,
-    id: [u8; 32],
+    id: Option<[u8; 32]>,
     bytes: Vec<u8>,
 }
 /// Complete public issuer claim observation, with no bearer secret or implicit local balance overwrite.
@@ -104,7 +104,7 @@ impl Request {
         authority: Arc<Authority>,
         association: Association,
         object: &[u8],
-        id: [u8; 32],
+        id: Option<[u8; 32]>,
     ) -> Result<Self, Error> {
         tracing::trace!("Creating a bounded encrypted claim redemption control");
         if association.operation.requester != association.local
@@ -168,7 +168,9 @@ impl Request {
             super::super::base64::decode(v["claimId"].as_str().ok_or(Error::Invalid)?, 32)?
                 .try_into()
                 .map_err(|_| Error::Invalid)?;
-        if id != self.id {
+        // The encrypted object hides its claim ID, so a caller that does not know it accepts the issuer's; a caller that
+        // knows it requires exactly that one.
+        if self.id.is_some_and(|expected| expected != id) {
             return Err(Error::Denied);
         }
         let amount = scalar::uint64(&v["amount"])?;

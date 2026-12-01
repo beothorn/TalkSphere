@@ -191,7 +191,7 @@ fn explicit_claim_request_preserves_unsupported_remote_failure() {
         1,
         requests::Plan::Claim {
             envelope: vec![0; ledger::redemption::ENVELOPE_BYTES],
-            id: [7; 32],
+            id: Some([7; 32]),
         },
     );
     assert!(matches!(reply.result, Err(Error::Unsupported)));
