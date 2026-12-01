@@ -1,6 +1,6 @@
 # Node API plan
 
-Roadmap milestone 22. Planned, not started.
+Roadmap milestone 22. In progress.
 
 **Goal.** A local application, such as a UI client or an agent, can drive its own node through the standard CR2SE Node
 API: open an authenticated session over loopback, connect to peers, read Boards and definitions, invoke, check and offer
@@ -47,23 +47,23 @@ of inventing behavior:
 
 ## Checklist
 
-- [ ] **1.** Pin CR2SE e8efdd6 for the Node API and record the readings above.
-- [ ] **2.** Add the node_api module with its errors, limits and wire constants.
-- [ ] **3.** Decode bounded JSON lines from arbitrary reads and reject every malformed message.
-- [ ] **4.** Parse request envelopes and encode responses and progress events.
-- [ ] **5.** Open sessions only with version 1 and a matching client token.
+- [x] **1.** Pin CR2SE e8efdd6 for the Node API and record the readings above.
+- [x] **2.** Add the node_api module with its errors, limits and wire constants.
+- [x] **3.** Decode bounded JSON lines from arbitrary reads and reject every malformed message.
+- [x] **4.** Parse request envelopes and encode responses and progress events.
+- [x] **5.** Open sessions only with version 1 and a matching client token.
 - [ ] **6.** Create, store and revoke client tokens with a CLI command.
-- [ ] **7.** Dispatch requests concurrently and correlate out-of-order responses.
-- [ ] **8.** Implement session-owned blobs with exact lengths, chunks and quotas.
-- [ ] **9.** Pin blobs during invocations and clean up everything when a session ends.
-- [ ] **10.** Translate schema-bound JSON values and blob references to Services values exactly.
-- [ ] **11.** Define the Ports trait and a fake implementation for tests.
-- [ ] **12.** Serve connection open, list, close and ping within the session's scope.
-- [ ] **13.** Serve board.get and service.get from authenticated metadata.
-- [ ] **14.** Serve service.invoke within the issuer, the bound and the client's budget.
-- [ ] **15.** Serve service.check and service.offer.
-- [ ] **16.** Serve the four Ledger operations.
-- [ ] **17.** Serve request.cancel and progress, reporting cancelled or outcome_unknown honestly.
+- [x] **7.** Dispatch requests concurrently and correlate out-of-order responses.
+- [x] **8.** Implement session-owned blobs with exact lengths, chunks and quotas.
+- [x] **9.** Pin blobs during invocations and clean up everything when a session ends.
+- [x] **10.** Translate schema-bound JSON values and blob references to Services values exactly.
+- [x] **11.** Define the Ports trait and a fake implementation for tests.
+- [x] **12.** Serve connection open, list, close and ping within the session's scope.
+- [x] **13.** Serve board.get and service.get from authenticated metadata.
+- [x] **14.** Serve service.invoke within the issuer, the bound and the client's budget.
+- [x] **15.** Serve service.check and service.offer.
+- [x] **16.** Serve the four Ledger operations.
+- [x] **17.** Serve request.cancel and progress, reporting cancelled or outcome_unknown honestly.
 - [ ] **18.** Add a nodeApi section to node.json and a loopback listener that is off by default.
 - [ ] **19.** Implement the real Ports in composition, adding connection close and ping to the node link.
 - [ ] **20.** Add a small example client for walkthroughs and tests.
@@ -73,6 +73,8 @@ of inventing behavior:
 ## Details
 
 ### 1. Pin CR2SE e8efdd6 for the Node API and record the readings above
+
+**Done.** The readings are recorded here and in the module README.
 
 Record the revision in this plan and the module README, together with the three readings and their reasons. If a
 reading turns out to contradict another part of CR2SE during implementation, report it then as a CR2SE bug and file it
@@ -120,6 +122,8 @@ every envelope refusal.
 
 ### 5. Open sessions only with version 1 and a matching client token
 
+**Done** in `session.rs` and `tokens.rs`.
+
 Until `session.open` succeeds, nothing else is answered.
 
 - **Version:** another version gets `unsupported_version` and the session closes.
@@ -143,6 +147,8 @@ A running node rereads the file when a session opens. Help, CLI tests and the RE
 token never overwrites a file, and that file permissions are owner-only.
 
 ### 7. Dispatch requests concurrently and correlate out-of-order responses
+
+**Done** in `session.rs`. A request ID is released just before its response is written, so a client may reuse it immediately; once a session decides to close it writes nothing more.
 
 A session runs each accepted request on a bounded worker pool, with a bound on requests in flight per session. A
 duplicate active ID closes the session. One writer serializes response lines, and every accepted request gets exactly
@@ -220,6 +226,8 @@ is refused.
 
 ### 14. Serve service.invoke within the issuer, the bound and the client's budget
 
+**Done** in `operations.rs`. Third-party invocations count the transfer fee against the client's budget.
+
 - **Required fields:** the issuer and `maximum_price` are both required. A quote above the bound, from another issuer
   or for a changed contract is refused before acceptance.
 - **Client budget:** the client's per-request cap and remaining budget apply first. The budget is reserved at
@@ -249,11 +257,15 @@ Test API-10 and API-11.
 
 ### 16. Serve the four Ledger operations
 
+**Done.** Implementation found that the TalkSphere claim requester must know the claim ID in advance, which the spec's envelope-only `ledger.claim.redeem` cannot give; the API accepts an optional `claim_id` that the result must match, and step 19 makes the expected ID optional in Peer Protocol.
+
 `ledger.balance`, `ledger.transfer`, `ledger.transfer.get` and `ledger.claim.redeem` pass canonical Base64 values
 of exact lengths to the existing Peer Protocol plans and return exact results. Transfer fees need the request's
 `maximum_fee`. Redemption envelopes are never logged. Test API-12, including every malformed length.
 
 ### 17. Serve request.cancel and progress, reporting cancelled or outcome_unknown honestly
+
+**Done.** Progress events report bytes returned as result blobs.
 
 Cancel signals the target request and, for an active exchange, sends Transport CANCEL. It answers
 `cancel_requested` with its own ID. The original request still ends with exactly one response:

@@ -9,6 +9,8 @@ pub mod transport;
 pub mod ledger;
 
 pub mod messaging;
+#[cfg(target_os = "linux")]
+pub mod node_api;
 
 pub mod hosted_publications;
 
