@@ -59,7 +59,7 @@ separate work, as the guide says.
 - [x] **14.** Run the crash matrix at the five injection points across processes.
 - [x] **15.** Run the abuse cases across processes.
 - [x] **16.** Exercise AT-E07 as one full-family workflow over processes.
-- [ ] **17.** Extend AT-E08 to two Node API clients with separate permissions and a session dropped after commit.
+- [x] **17.** Extend AT-E08 to two Node API clients with separate permissions and a session dropped after commit.
 - [ ] **18.** Close the remaining feature-matrix gaps from the inventory, one module per commit.
 - [ ] **19.** Capture golden byte fixtures of Peer Protocol records, values, quotes, failures, controls and Node API exchanges.
 - [ ] **20.** Write an independent Python codec that reproduces every published vector and golden fixture.
@@ -280,6 +280,8 @@ Assert exact hashes, signatures, per-operation charges and that no description o
 further spending.
 
 ### 17. Extend AT-E08 to two Node API clients with separate permissions and a session dropped after commit
+
+**Done**: `node_api_process::a_dropped_session_leaves_the_commit_and_the_other_client_isolated`. The provider keeps the lease and charges one store, both nodes agree on the amount after the session is cleaned up, and a second client with a 1000-credit allowance gets `invalid_handle` for the first's blob and `resource_limit` above its allowance, including at the uint64 maximum, with nothing charged.
 
 Two clients with different allowances run a full Storage exchange. The first drops its session after the remote
 commit. Assert:

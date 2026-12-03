@@ -362,3 +362,99 @@ fn an_application_pays_with_third_party_credits() {
     );
     assert_eq!(number(&support::balance(carol, alice), "issued"), price);
 }
+
+// AT-E08 with two clients of different allowances: the first starts a Storage store from a blob and drops its session as
+// soon as the provider has committed. The provider keeps the lease and the charge, both nodes agree on the accounting once
+// the blob is gone, the second client can neither read the first's blob nor spend its allowance, and a uint64 price
+// survives the adapter exactly.
+#[test]
+fn a_dropped_session_leaves_the_commit_and_the_other_client_isolated() {
+    let dir = Dir::new("node-api-e08");
+    let api_port = free_port();
+    let config = format!(
+        r#"{{"version":1,"nodeApi":{{"listen":"127.0.0.1:{api_port}","clients":{{"first":{{"spending":800000,"perRequest":500000}},"second":{{"spending":1000,"perRequest":1000}}}}}}}}"#
+    );
+    let mut p = Node::init(&dir.0, "p", None);
+    let mut k = Node::init(&dir.0, "k", Some(&config));
+    let tokens: Vec<String> = ["first", "second"]
+        .iter()
+        .map(|client| {
+            let file = dir.0.join(format!("{client}.token"));
+            assert!(token(
+                &k.root,
+                client,
+                &["--create", file.to_str().unwrap()]
+            ));
+            std::fs::read_to_string(file).unwrap().trim().to_string()
+        })
+        .collect();
+    let pp = free_port();
+    p.start(Some(pp));
+    k.start_args(None, &["--contact", &p.contact(pp)]);
+    fund(&p, &k, 900_000);
+    let connect = |api: &mut Api| {
+        api.call(
+            json!({"operation":"connection.open","address":"127.0.0.1","port":pp,
+            "expected_peer_id":p.id}),
+        )["result"]["connection_id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let mut first = Api::open(api_port, &tokens[0]);
+    let connection = connect(&mut first);
+    let data: Vec<u8> = (0..5000u32).map(|i| (i % 251) as u8).collect();
+    let blob = first.put(&data);
+    let store = json!({"operation":"service.invoke","connection_id":connection,"offering_id":"storage-standard",
+        "service":"cr2se.storage","service_version":1,"credit_issuer":p.id,"maximum_price":"500000",
+        "arguments":{"operation":"store","sizeBytes":"5000","retentionSeconds":"60",
+            "contentHash":{"$base64":b64(&Sha256::digest(&data))},"data":{"$blob":blob,"length":"5000"}}});
+    first.send(store);
+    // Drop the session as soon as the provider has committed the lease.
+    let started = std::time::Instant::now();
+    while number(&p.ctl(&["status"]).unwrap(), "leases") == 0
+        && number(&support::balance(&p, &k), "issued") == 900_000
+    {
+        assert!(started.elapsed() < Duration::from_secs(30), "no commit");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    drop(first);
+
+    // The charge is exactly one store and both nodes agree on it once the dropped session is cleaned up.
+    let mut agreed = None;
+    for _ in 0..100 {
+        let issued = number(&support::balance(&p, &k), "issued");
+        let owned = number(&support::balance(&k, &p), "owned");
+        if issued < 900_000 && issued == owned {
+            agreed = Some(issued);
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let remaining = agreed.expect("the two nodes never agreed on the accounting");
+    let price = 900_000 - remaining;
+    assert!((1..=500_000).contains(&price), "{price}");
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(number(&support::balance(&p, &k), "issued"), remaining);
+
+    // The second client cannot see the first's blob and cannot exceed its own allowance; refusals charge nothing.
+    let mut second = Api::open(api_port, &tokens[1]);
+    let second_connection = connect(&mut second);
+    let read = second.call(json!({"operation":"blob.read","blob_id":blob,"offset":"0","length":4}));
+    assert_eq!(code(&read), "invalid_handle", "{read}");
+    let small = |maximum: &str| {
+        json!({"operation":"service.invoke","connection_id":second_connection,"offering_id":"storage-standard",
+            "service":"cr2se.storage","service_version":1,"credit_issuer":p.id,"maximum_price":maximum,
+            "arguments":{"operation":"store","sizeBytes":"3","retentionSeconds":"60",
+                "contentHash":{"$base64":b64(&Sha256::digest(b"abc"))},"data":{"$base64":b64(b"abc")}}})
+    };
+    assert_eq!(code(&second.call(small("1001"))), "resource_limit");
+    assert_eq!(
+        code(&second.call(small("18446744073709551615"))),
+        "resource_limit"
+    );
+    assert_eq!(number(&support::balance(&p, &k), "issued"), remaining);
+    drop(second);
+    k.stop();
+    p.stop();
+}
