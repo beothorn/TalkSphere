@@ -38,8 +38,7 @@ The specification review found no defect, so nothing was reported upstream. Thre
    ID, so the session closes, as for a parse failure (API-03 says only "rejected").
 2. A session sees and uses only the connections it opened. Connections the node holds for other reasons are not
    "accessible" to it.
-3. The node identity owns the credits it spends, so it would sign third-party transfer orders itself. This node does
-   not support third-party payment through the API yet (see below).
+3. The node identity owns the credits it spends, so it signs third-party transfer orders itself.
 
 Implementation found one gap between this API and TalkSphere's Peer Protocol requester. `ledger.claim.redeem` carries
 only the encrypted envelope, while the local requester insisted on knowing the claim ID in advance. The requester now
@@ -60,7 +59,6 @@ match it.
 
 Each limit is answered explicitly, never silently:
 
-- **Third-party credits:** invocations paid with credits from a third-party issuer are `unsupported`.
 - **Checks:** `service.check` answers `inconclusive` without buying evidence, because the node keeps no expectations
   for invocations made through the API. This is the specification's rule for missing evidence.
 - **Offers:** `service.offer` fulfils only wanted Storage offerings whose largest possible store fits

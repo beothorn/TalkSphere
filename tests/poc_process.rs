@@ -284,3 +284,171 @@ fn at_e03_bob_recovers_on_a_fresh_node_with_alice_offline() {
         );
     }
 }
+
+// Make `node` provide Storage paid in `issuer`'s credits, accepting third-party settlement risk.
+fn pay_provider_in(node: &support::Node, issuer: &str) {
+    let path = node.root.join("node.json");
+    let mut config: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    config["offering"]["creditIssuer"] = issuer.into();
+    config["credits"]["thirdParty"] = true.into();
+    std::fs::write(&path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+}
+
+// The AT-E06 cast: Carol charges a transfer fee of 2, Bob provides Storage paid in Carol's credits and trusts Carol and
+// Alice, Carol issues `granted` credits to Alice while Alice records `owned`, and Alice reaches Bob over Bob's live
+// connection. `carol_env` adds environment to Carol, such as a crash point.
+fn e06_cast(name: &str, granted: u64, owned: u64, carol_env: &[(&str, &str)]) -> Cast {
+    let mut cast = Cast::new(
+        name,
+        Configs {
+            carol: Some(r#"{"version":1,"credits":{"fee":2}}"#),
+            ..Configs::default()
+        },
+        0,
+    );
+    pay_provider_in(&cast.bob, &cast.carol.id);
+    for (key, value) in carol_env {
+        cast.carol.env.push(((*key).into(), (*value).into()));
+    }
+    cast.start();
+    let (alice, bob, carol) = (&cast.alice, &cast.bob, &cast.carol);
+    carol
+        .ctl(&[
+            "grant",
+            "--peer",
+            &alice.id,
+            "--amount",
+            &granted.to_string(),
+        ])
+        .unwrap();
+    carol
+        .ctl(&["trust", "--peer", &alice.id, "--millionths", "1"])
+        .unwrap();
+    alice
+        .ctl(&["own", "--peer", &carol.id, "--amount", &owned.to_string()])
+        .unwrap();
+    alice
+        .ctl(&["trust", "--peer", &carol.id, "--millionths", "1"])
+        .unwrap();
+    bob.ctl(&["trust", "--peer", &carol.id, "--millionths", "1"])
+        .unwrap();
+    bob.ctl(&["trust", "--peer", &alice.id, "--millionths", "1"])
+        .unwrap();
+    let bob_contact = bob.id.clone();
+    Cast::eventually(
+        "Bob never connected to Alice",
+        Duration::from_secs(10),
+        || alice.ctl(&["fetch", "--contact", &bob_contact]).is_ok(),
+    );
+    cast
+}
+
+// Alice's store at Bob paid with Carol credits.
+fn e06_store(cast: &Cast) -> serde_json::Value {
+    let object = cast.dir.0.join("abc");
+    std::fs::write(&object, b"abc").unwrap();
+    cast.alice
+        .ctl(&[
+            "store",
+            "--contact",
+            &cast.bob.id,
+            "--file",
+            object.to_str().unwrap(),
+            "--retention-seconds",
+            "60",
+            "--max-spend",
+            "200",
+            "--issuer",
+            &cast.carol_contact(),
+        ])
+        .unwrap()
+}
+
+// AT-E06: Alice buys a store from Bob with Carol's credits. Carol charges a transfer fee of 2; Alice learns it from a
+// declined quote, binds a fresh transfer ID and the fee to the store, and after the store pays Carol price + fee. Carol
+// then holds Alice's remaining credits and Bob's price; Bob confirms the payment from Carol himself and owns exactly the
+// price once; Alice's store is never repeated.
+#[test]
+fn at_e06_alice_pays_bob_with_carol_credits() {
+    let cast = e06_cast("poc-e06", 1000, 1000, &[]);
+    let (alice, bob, carol) = (&cast.alice, &cast.bob, &cast.carol);
+    let fetched = alice.ctl(&["fetch", "--contact", &bob.id]).unwrap();
+    assert_eq!(
+        fetched["provided"][0]["creditIssuer"],
+        carol.id.as_str(),
+        "{fetched}"
+    );
+    let stored = e06_store(&cast);
+    assert_eq!(
+        (&stored["transferFee"], &stored["settlementState"]),
+        (&2.into(), &"settled".into()),
+        "{stored}"
+    );
+    let price = number(&stored, "price");
+    // Carol's own books: Alice spent price + fee, Bob holds the price.
+    assert_eq!(number(&balance(carol, alice), "issued"), 1000 - price - 2);
+    assert_eq!(number(&balance(carol, bob), "issued"), price);
+    // Bob recognizes the payment once, from Carol's answer on his own connection.
+    Cast::eventually(
+        "Bob never confirmed the payment at Carol",
+        Duration::from_secs(20),
+        || number(&balance(bob, carol), "owned") == price,
+    );
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(number(&balance(bob, carol), "owned"), price);
+    assert_eq!(alice.ctl(&["leases"]).unwrap().as_array().unwrap().len(), 1);
+}
+
+// AT-E06 refusal: Alice's local record says she owns more Carol credits than Carol issued, so the store is accepted and
+// committed but Carol refuses the transfer. Alice reports the payment unsettled, Bob never claims it, Carol's books are
+// unchanged and the store is not repeated.
+#[test]
+fn at_e06_a_refused_transfer_stays_unsettled() {
+    let cast = e06_cast("poc-e06-refused", 5, 1000, &[]);
+    let (alice, bob, carol) = (&cast.alice, &cast.bob, &cast.carol);
+    let stored = e06_store(&cast);
+    assert_eq!(stored["settlementState"], "unsettled", "{stored}");
+    std::thread::sleep(Duration::from_secs(3));
+    assert_eq!(number(&balance(bob, carol), "owned"), 0);
+    assert_eq!(number(&balance(carol, alice), "issued"), 5);
+    assert_eq!(number(&balance(carol, bob), "issued"), 0);
+    assert_eq!(alice.ctl(&["leases"]).unwrap().as_array().unwrap().len(), 1);
+}
+
+// AT-E06 lost answer: Carol applies the transfer and crashes before answering. Alice cannot know, so she reports the
+// payment unknown and never pays again; after Carol restarts, Bob confirms the single transfer from Carol's books.
+#[test]
+fn at_e06_a_lost_issuer_answer_is_unknown_until_the_provider_confirms() {
+    let mut cast = e06_cast(
+        "poc-e06-lost",
+        1000,
+        1000,
+        &[("TALKSPHERE_TEST_CRASH_AT", "after_transfer")],
+    );
+    let stored = e06_store(&cast);
+    assert_eq!(stored["settlementState"], "unknown", "{stored}");
+    let price = number(&stored, "price");
+    assert!(
+        cast.carol.wait_exit(Duration::from_secs(20)),
+        "Carol did not stop at the crash point"
+    );
+    cast.carol
+        .env
+        .retain(|(key, _)| key != "TALKSPHERE_TEST_CRASH_AT");
+    let port = cast.carol_port;
+    cast.carol.start_with(Some(port), Some("trace"));
+    let (alice, bob, carol) = (&cast.alice, &cast.bob, &cast.carol);
+    assert_eq!(
+        number(&balance(carol, alice), "issued"),
+        1000 - price - 2,
+        "the transfer was not applied exactly once"
+    );
+    Cast::eventually(
+        "Bob never confirmed the payment after Carol restarted",
+        Duration::from_secs(60),
+        || number(&balance(bob, carol), "owned") == price,
+    );
+    assert_eq!(number(&balance(carol, alice), "issued"), 1000 - price - 2);
+    assert_eq!(alice.ctl(&["leases"]).unwrap().as_array().unwrap().len(), 1);
+}

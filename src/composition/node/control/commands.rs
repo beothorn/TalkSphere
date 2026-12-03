@@ -46,6 +46,7 @@ mod families;
 mod files;
 mod maintain;
 mod messages;
+mod payments;
 mod peer;
 mod publications;
 

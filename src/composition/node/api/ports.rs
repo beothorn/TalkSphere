@@ -6,12 +6,16 @@
 //! definition the client was shown. Every remote operation is one Peer Protocol exchange; once an exchange has been
 //! opened, silence or a cancellation that arrives too late is `outcome_unknown` for paid work and is never retried.
 //!
-//! Limits of this adapter, each answered explicitly: third-party credit invocations are `unsupported`; `service.check`
+//! Limits of this adapter, each answered explicitly: `service.check`
 //! is `inconclusive` without contacting the provider, because the node keeps no expectations for invocations made through
 //! this API; `service.offer` fulfils only wanted Storage offerings, and only when `maximum_resource_price` covers the
 //! largest store the offering allows; a cancelled exchange is abandoned rather than sent a Transport CANCEL.
 use crate::{
-    composition::node::{link::Link, owners::Owners},
+    composition::node::{
+        link::Link,
+        owners::Owners,
+        payments::{PaymentError, Payments},
+    },
     modules::{
         board::selection::Selection as BoardSelection,
         identity::api::IdentityId,
@@ -20,7 +24,7 @@ use crate::{
             error::{ApiError, Code},
             ports::{
                 Call, Checked, Endpoint, Invoked, Offer, Opened, Ports, Redeemed, Selection,
-                Transfer,
+                ThirdParty, Transfer,
             },
         },
         peer_protocol::{
@@ -121,6 +125,17 @@ impl NodePorts {
     // `outcome_unknown` for paid work and `not_available` otherwise.
     fn exchange(&self, key: u64, plan: Plan, paid: bool, call: &Call) -> Result<Reply, ApiError> {
         let (_, connection) = self.entry(key)?;
+        self.exchange_on(&connection, plan, paid, call)
+    }
+
+    // Run one exchange on `connection`, as [`NodePorts::exchange`] does.
+    fn exchange_on(
+        &self,
+        connection: &ConnectionHandle,
+        plan: Plan,
+        paid: bool,
+        call: &Call,
+    ) -> Result<Reply, ApiError> {
         if call.is_cancelled() {
             return Err(ApiError::new(
                 Code::Cancelled,
@@ -129,7 +144,7 @@ impl NodePorts {
         }
         let (request, completed) = self.owners.endpoint.request(plan);
         self.link
-            .open(&connection, Arc::new(request), remaining(call))
+            .open(connection, Arc::new(request), remaining(call))
             .map_err(|_| ApiError::new(Code::NotAvailable, "the exchange could not be opened"))?;
         let lost = || {
             if paid {
@@ -372,21 +387,35 @@ impl Ports for NodePorts {
     ) -> Result<Invoked, ApiError> {
         tracing::trace!("Invoking a service for a Node API client");
         let (peer, _) = self.entry(key)?;
-        if selection.issuer != peer {
-            return Err(ApiError::new(
-                Code::Unsupported,
-                "this node pays only with credits issued by the provider",
-            ));
-        }
         let (chosen, cache) = self.select(key, selection)?;
+        // Credits of the provider or of this node need no transfer; any other issuer is paid with one bound transfer,
+        // its fee learned first and counted within the client's maximum.
+        let third_party = selection.issuer != peer && selection.issuer != self.owners.local;
+        let payments = Payments {
+            owners: &self.owners,
+        };
+        let exchange =
+            |issuer: IdentityId, plan, paid| self.issuer_exchange(issuer, plan, paid, call);
+        let payment = if third_party {
+            let fee = payments
+                .issuer_fee(&exchange, selection.issuer, peer, maximum)
+                .map_err(|_| {
+                    ApiError::new(
+                        Code::NotAvailable,
+                        "the credit issuer quoted no transfer fee",
+                    )
+                })?;
+            Payments::binding(fee)
+                .map_err(|_| ApiError::new(Code::InternalError, "no randomness is available"))?
+        } else {
+            Default::default()
+        };
+        let fee = payment.fee;
         let plan = Plan::Invoke(Box::new(Invocation {
             selection: chosen,
             cache,
             input,
-            spending: Spending {
-                maximum,
-                payment: Default::default(),
-            },
+            spending: Spending { maximum, payment },
             consent: Arc::new(Ceiling(maximum)),
         }));
         let Reply::Work(operation) = self.exchange(key, plan, true, call)? else {
@@ -396,10 +425,17 @@ impl Ports for NodePorts {
             ));
         };
         let (output, final_price) = self.completed(operation, call)?;
+        let third_party = fee.map(|transfer_fee| {
+            let state = payments.pay(&exchange, selection.issuer, operation, peer);
+            ThirdParty {
+                transfer_fee,
+                settled: state == "settled",
+            }
+        });
         Ok(Invoked {
             output,
             final_price,
-            third_party: None,
+            third_party,
         })
     }
 
@@ -550,6 +586,28 @@ impl Ports for NodePorts {
             claim_id: redeemed.id,
             amount: redeemed.amount,
         })
+    }
+}
+
+impl NodePorts {
+    // One payment exchange with an issuer over a live connection to it.
+    fn issuer_exchange(
+        &self,
+        issuer: IdentityId,
+        plan: Plan,
+        paid: bool,
+        call: &Call,
+    ) -> Result<Reply, PaymentError> {
+        let session = self
+            .link
+            .connect(issuer, None, remaining(call))
+            .map_err(|_| PaymentError::Unavailable)?;
+        self.exchange_on(&session.connection, plan, paid, call)
+            .map_err(|error| match error.code {
+                Code::OutcomeUnknown => PaymentError::Unknown,
+                Code::NotAvailable => PaymentError::Unavailable,
+                _ => PaymentError::Refused,
+            })
     }
 }
 

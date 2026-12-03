@@ -2,7 +2,8 @@
 //!
 //! Callers: the node's wall-clock reads ([`unix_now`]) and five points on the paid-work path ([`crash_point`]): the
 //! Services coordinator's admission (`before_acceptance`), complete input (`during_input`), commit decision
-//! (`before_commit`) and delivered commit (`after_commit`), and Peer Protocol's result sending (`during_result`).
+//! (`before_commit`) and delivered commit (`after_commit`), Peer Protocol's result sending (`during_result`) and an
+//! issuer's committed transfer before its answer (`after_transfer`).
 //! Process tests set `TALKSPHERE_TEST_CLOCK_OFFSET_SECONDS` to move a node's clock forward, and `TALKSPHERE_TEST_CRASH_AT`
 //! to abort it at one point, so expiry, renewal and crash cases run without waiting and at exact places.
 //!
@@ -19,12 +20,13 @@ pub const CLOCK_OFFSET: &str = "TALKSPHERE_TEST_CLOCK_OFFSET_SECONDS";
 /// The environment variable naming the crash point.
 pub const CRASH_AT: &str = "TALKSPHERE_TEST_CRASH_AT";
 /// Every crash point name.
-pub const POINTS: [&str; 5] = [
+pub const POINTS: [&str; 6] = [
     "before_acceptance",
     "during_input",
     "before_commit",
     "after_commit",
     "during_result",
+    "after_transfer",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]

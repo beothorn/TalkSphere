@@ -150,6 +150,28 @@ impl<P: Persistence> Ledger<P> {
         Ok(i.state.operations.get(&key).map(|o| o.payment))
     }
 }
+impl<P: Persistence> Ledger<P> {
+    /// Every committed third-party operation whose payment is not yet settled, for composition to resolve at the issuer
+    /// (a requester submits, a provider queries). Listing changes nothing.
+    /// # Errors
+    /// Missing Coordinate authority, or unreconciled Ledger state.
+    pub fn unresolved_payments(&self, context: &Context<'_>) -> Result<Vec<OperationKey>, Error> {
+        tracing::trace!("Listing committed third-party work awaiting payment resolution");
+        context.check(&self.authority, self.local, Action::Coordinate, 0)?;
+        let i = self.inner.lock().map_err(|_| Error::Unknown)?;
+        if i.uncertain {
+            return Err(Error::Unknown);
+        }
+        Ok(i.state
+            .operations
+            .iter()
+            .filter(|(_, o)| {
+                o.mode == Mode::ThirdParty && o.status == Status::Committed && !o.confirmed
+            })
+            .map(|(key, _)| *key)
+            .collect())
+    }
+}
 /// Explicit composition request; returning it never repeats service work or initiates network I/O.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PaymentRequest {

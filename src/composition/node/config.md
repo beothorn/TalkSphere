@@ -21,3 +21,6 @@ The `families` field holds the optional family sections; a node with none behave
 exactly as before they existed.
 
 The optional `nodeApi` section enables the [Node API](api/config.md); without it the node opens no Node API listener.
+
+The Storage `offering` may name `creditIssuer`, another identity whose credits pay for it; this needs
+`credits.thirdParty: true`, the explicit acceptance of the issuer's settlement risk.

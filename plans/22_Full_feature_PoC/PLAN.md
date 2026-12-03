@@ -51,9 +51,9 @@ separate work, as the guide says.
 - [x] **6.** Back up a node's identity and recovery catalog to an owner-only directory with a CLI command.
 - [x] **7.** Restore a node from that backup on a fresh root with no copy of the data.
 - [x] **8.** Exercise AT-E03: recover the object from Carol with Alice offline, then restore redundancy elsewhere.
-- [ ] **9.** Pay for a service with third-party credits through a signed single-invocation transfer.
-- [ ] **10.** Exercise AT-E06 between processes, including refusal, loss, forgery and payment-ID reuse.
-- [ ] **11.** Support third-party payment in the Node API ports.
+- [x] **9.** Pay for a service with third-party credits through a signed single-invocation transfer.
+- [x] **10.** Exercise AT-E06 between processes, including refusal, loss, forgery and payment-ID reuse.
+- [x] **11.** Support third-party payment in the Node API ports.
 - [ ] **12.** Keep invocation expectations so Node API checks can buy evidence and conclude.
 - [ ] **13.** Send Transport CANCEL when a client cancels an open exchange.
 - [ ] **14.** Run the crash matrix at the five injection points across processes.
@@ -182,6 +182,8 @@ Logs show issuer-specific balances and prices, but no keys or plaintext.
 
 ### 9. Pay for a service with third-party credits through a signed single-invocation transfer
 
+**Done** in `src/composition/node/payments.rs`, shared with the Node API. A provider's Storage offering may name `offering.creditIssuer` (this requires `credits.thirdParty`). `node-ctl store --issuer CONTACT` learns the fee from a declined quote and binds a fresh transfer. After the commit it submits and confirms that transfer, and reports `transferFee` and `settlementState`. The provider's maintenance pass confirms owed payments at the issuer; for that, the Ledger gains `unresolved_payments`.
+
 Use Peer Protocol's single-invocation payment binding at node level:
 
 - the node obtains the issuer's fee;
@@ -194,6 +196,8 @@ exact fees and the separation of service output from payment state.
 
 ### 10. Exercise AT-E06 between processes, including refusal, loss, forgery and payment-ID reuse
 
+**Done**: `at_e06_*` in `tests/poc_process.rs`. These cover a settled payment (Carol 91-style books, Bob owning the price once), a refused transfer (unsettled, no claim) and a lost issuer answer. The lost answer uses a sixth crash point, `after_transfer`: it is unknown to Alice and confirmed by Bob after Carol restarts. A forged forwarded receipt and a reused payment ID cannot be produced through any node command, since the node always generates fresh IDs and confirms only from the issuer. They stay asserted by the settlement and LG-09 library tests.
+
 Alice buys from Bob with Carol's credits: price 7, fee 2, a transfer of 9. Carol records Alice 91 and Bob 7, and Bob
 marks the invocation settled once. In separate scenarios:
 
@@ -205,6 +209,8 @@ marks the invocation settled once. In separate scenarios:
 None leaves a false settled state, and none re-executes the service.
 
 ### 11. Support third-party payment in the Node API ports
+
+**Done**: `an_application_pays_with_third_party_credits` in `tests/node_api_process.rs`.
 
 Replace the adapter's `unsupported` for third-party issuers with the step 9 path. The module already returns
 `transfer_fee` and `settlement_state`. Test API-13 against real nodes.

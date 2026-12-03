@@ -9,13 +9,15 @@
   Board and definition the client saw. A definition is available only for services this node understands.
 - **Invocations** are one Peer Protocol exchange each, bounded by the client's maximum. The committed result is read
   and released. The offering must still be current and issued by the named issuer (`terms_changed` otherwise).
+- **Third-party credits:** an invocation paid in another issuer's credits learns the issuer's fee from a declined
+  quote, binds a fresh transfer to the invocation and pays the issuer afterwards over a live connection to it; the
+  result carries the fee and whether the issuer confirmed payment.
 - **Ledger controls** map to the balance, transfer (a fee up to `maximum_fee` is accepted), transfer lookup and claim
   redemption exchanges.
 
 Once an exchange is open, silence or cancellation is `outcome_unknown` for paid work. Limits, each refused or answered
 explicitly:
 
-- invocations paid with third-party credits are `unsupported`;
 - `check` is `inconclusive` without buying evidence;
 - `offer` fulfils only wanted Storage offerings whose largest store fits `maximum_resource_price`;
 - cancellation abandons an open exchange instead of sending a Transport CANCEL.

@@ -22,6 +22,14 @@ impl Handler {
     pub fn maintain_once(&self, attempts: &mut Attempts) {
         tracing::trace!("Running one replica maintenance pass");
         self.protect_hosted();
+        // Third-party payments owed for committed work are confirmed at their issuers whenever a pass runs.
+        let settled = self.resolve_payments();
+        if settled > 0 {
+            tracing::debug!(
+                settled,
+                "Third-party payments were confirmed at their issuers"
+            );
+        }
         let items = self.owners.replicas.list();
         if items.is_empty() {
             return;

@@ -19,3 +19,6 @@ pretends to roll back a possible issuer transfer. No method performs hidden netw
 Payment request returns the exact unsigned order, agreed fee and submit-versus-query
 role for a committed unresolved invocation. Coordinator authority is required; it
 never sends a transfer or authorizes a new service invocation.
+
+`unresolved_payments(context)` lists every committed third-party operation whose payment is not yet confirmed, for
+composition to submit (requester) or query (provider) at the issuer.

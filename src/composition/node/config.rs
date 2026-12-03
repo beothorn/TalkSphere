@@ -97,6 +97,9 @@ pub struct Terms {
     pub check_price: u64,
     /// The `info` object with advertised maxima.
     pub info: Value,
+    /// A third-party credit issuer the offering is paid in, instead of this node's own credits; requires
+    /// `credits.thirdParty`.
+    pub credit_issuer: Option<crate::modules::identity::api::IdentityId>,
 }
 
 impl Default for NodeConfig {
@@ -116,6 +119,7 @@ impl Default for NodeConfig {
                 pricing: fixture["pricing"].clone(),
                 check_price: 3,
                 info,
+                credit_issuer: None,
             }),
             capacity: Capacity {
                 bytes: 1_048_576,
@@ -226,6 +230,10 @@ impl NodeConfig {
             if terms.check_price == 0 {
                 return bad("offering.checkPrice");
             }
+            // An offering paid in another issuer's credits accepts that issuer's settlement risk explicitly.
+            if terms.credit_issuer.is_some() && !self.credits.third_party {
+                return bad("offering.creditIssuer");
+            }
             for name in ["maximumBytes", "maximumRetrieveBytes"] {
                 match terms.info[name].as_u64() {
                     Some(n) if n > 0 && n <= MAXIMUM_OBJECT_BYTES => {}
@@ -242,7 +250,8 @@ impl NodeConfig {
         let offering = match &self.offering {
             None => Value::Null,
             Some(terms) => serde_json::json!({
-                "pricing": terms.pricing, "checkPrice": terms.check_price, "info": terms.info
+                "pricing": terms.pricing, "checkPrice": terms.check_price, "info": terms.info,
+                "creditIssuer": terms.credit_issuer.map(crate::modules::identity::text::format)
             }),
         };
         let mut document = serde_json::json!({
@@ -280,7 +289,20 @@ fn parse_offering(value: &Value) -> Result<Option<Terms>, ConfigError> {
         return Ok(None);
     }
     let members = object(value, "offering")?;
-    check_names(members, &["pricing", "checkPrice", "info"], "offering")?;
+    check_names(
+        members,
+        &["pricing", "checkPrice", "info", "creditIssuer"],
+        "offering",
+    )?;
+    let credit_issuer = match members.get("creditIssuer") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(
+            value
+                .as_str()
+                .and_then(|text| crate::modules::identity::text::parse(text).ok())
+                .ok_or_else(|| ConfigError::Value("offering.creditIssuer".into()))?,
+        ),
+    };
     let get = |name: &str| {
         members
             .get(name)
@@ -293,6 +315,7 @@ fn parse_offering(value: &Value) -> Result<Option<Terms>, ConfigError> {
         pricing: get("pricing")?.clone(),
         check_price,
         info: get("info")?.clone(),
+        credit_issuer,
     }))
 }
 

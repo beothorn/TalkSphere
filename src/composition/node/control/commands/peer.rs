@@ -215,7 +215,20 @@ impl Handler {
             ("contentHash", Typed::Bytes(hash.to_vec())),
             ("data", Typed::Bytes(data)),
         ]);
-        let key = self.invoke(&contact, input.clone(), maximum, None, start)?;
+        // An offering paid in a third-party issuer's credits needs that issuer's exact fee, bound to this one
+        // invocation with a fresh transfer ID; the fee is part of the spending bound.
+        let issuer = request
+            .optional_text("issuer")?
+            .map(parse_contact)
+            .transpose()?;
+        let payment = match &issuer {
+            None => Default::default(),
+            Some(issuer) => {
+                let fee = self.issuer_fee(issuer, contact.expected_id, maximum, start)?;
+                self.third_party_payment(fee)?
+            }
+        };
+        let key = self.invoke_paid(&contact, input.clone(), maximum, None, payment, start)?;
         let observe = self.observe_grant()?;
         let context = self.context(&observe, start)?;
         let validated = remember(
@@ -244,12 +257,21 @@ impl Handler {
                 .mark_encryption(validated.provider, validated.id, ENVELOPE_FORMAT)
                 .map_err(|_| unavailable("the lease catalog"))?;
         }
-        Ok(json!({
+        let mut reply = json!({
             "leaseId": hex(&validated.id), "provider": text::format(validated.provider),
             "sizeBytes": validated.size_bytes, "contentHash": hex(&validated.content_hash),
             "acceptedAt": validated.accepted_at, "expiresAt": validated.expires_at,
             "price": validated.store_price, "encryption": encrypt.then_some(ENVELOPE_FORMAT),
-        }))
+        });
+        // The work is committed; paying the issuer is separate, and its failure never undoes or repeats the store.
+        if let Some(issuer) = &issuer {
+            let fee = payment.fee.unwrap_or(0);
+            reply["transferFee"] = fee.into();
+            reply["settlementState"] = self
+                .pay_issuer(issuer, key, contact.expected_id, start)
+                .into();
+        }
+        Ok(reply)
     }
 
     // Retrieve a range; data is returned only after the Storage requester contract validated it.
@@ -596,6 +618,20 @@ impl Handler {
         fixed: Option<&Fixed>,
         start: Instant,
     ) -> Result<OperationKey, ControlError> {
+        self.invoke_paid(contact, input, limit, fixed, Default::default(), start)
+    }
+
+    // Invoke one paid operation with an explicit payment binding: the default for this node's or the provider's own
+    // credits, or a fresh transfer ID and fee for a third-party issuer.
+    fn invoke_paid(
+        &self,
+        contact: &Contact,
+        input: Typed,
+        limit: u64,
+        fixed: Option<&Fixed>,
+        payment: services::runtime::Payment,
+        start: Instant,
+    ) -> Result<OperationKey, ControlError> {
         tracing::trace!("Invoking a paid peer operation");
         let (peer_id, cache) = self.cache(contact, start, false)?;
         let (selection, cache) = match cache.selection(peer_id, OFFERING_ID, "cr2se.storage", 1) {
@@ -629,10 +665,7 @@ impl Handler {
             selection,
             cache,
             input,
-            spending: peer::requester::Spending {
-                maximum,
-                payment: Default::default(),
-            },
+            spending: peer::requester::Spending { maximum, payment },
             consent: Arc::new(Ceiling(maximum)),
         }));
         match self.exchange(contact, peer_id, plan, start, true)? {

@@ -220,6 +220,13 @@ fn independent_issuer_settlement_applies_exact_payment_once() {
             .grant(local, ledger::authority::Action::Evidence, 16_777_216)
             .unwrap();
         let ec = ledger_context(&eg);
+        let key = ledger::contract::OperationKey {
+            requester: f.owner,
+            connection: [8; 32],
+            stream: 1,
+        };
+        // Committed third-party work is listed until its payment is confirmed.
+        assert_eq!(owner.unresolved_payments(&cc), Ok(vec![key]));
         let action = settlement::next(&pc, authority.as_ref(), original, owner, &cc).unwrap();
         assert_eq!(action.order.amount, 9);
         assert_eq!(action.fee, 2);
@@ -267,12 +274,8 @@ fn independent_issuer_settlement_applies_exact_payment_once() {
                 handle.join().unwrap().unwrap();
             }
         });
-        let key = ledger::contract::OperationKey {
-            requester: f.owner,
-            connection: [8; 32],
-            stream: 1,
-        };
         assert_eq!(owner.payment(&cc, key), Ok(Some(Payment::Settled)));
+        assert_eq!(owner.unresolved_payments(&cc), Ok(vec![]));
         let read = auth
             .grant(local, ledger::authority::Action::Read, 16_777_216)
             .unwrap();

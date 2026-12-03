@@ -175,7 +175,7 @@ fn wanted_offering(local: IdentityId, base: &Terms, wanted: &Wanted) -> Value {
     })
 }
 
-// Complete offering object with the local identity as the credit issuer.
+// Complete offering object, paid in the configured third-party issuer's credits or else this node's own.
 fn offering(local: IdentityId, terms: &Terms) -> Value {
     tracing::trace!("Assembling the Storage offering object");
     json!({
@@ -183,7 +183,7 @@ fn offering(local: IdentityId, terms: &Terms) -> Value {
         "service": "cr2se.storage",
         "serviceVersion": 1,
         "description": "Store requester-selected data for a requester-selected period.",
-        "creditIssuer": text::format(local),
+        "creditIssuer": text::format(terms.credit_issuer.unwrap_or(local)),
         "pricing": terms.pricing,
         "checkPrice": terms.check_price,
         "info": terms.info,

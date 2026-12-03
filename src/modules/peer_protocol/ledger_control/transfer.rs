@@ -237,6 +237,8 @@ impl<P: Persistence> Issuer<P> {
             .config
             .ledger
             .commit_transfer(ledger_context, &accepted)?;
+        // The transfer is durable before its result is sent; a crash here loses only the answer.
+        crate::test_hooks::crash_point("after_transfer");
         read::transfer_result(&result, self.config.limits).map_err(|_| Error::Unknown)
     }
     /// Drop only an original stream's unaccepted quote on a trusted close/cancellation event.

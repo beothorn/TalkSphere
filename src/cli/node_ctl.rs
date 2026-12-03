@@ -25,7 +25,7 @@ const ACTIONS: &[(&str, &[&str], &[&str])] = &[
     (
         "store",
         &["--contact", "--file", "--retention-seconds", "--max-spend"],
-        &["--encrypt"],
+        &["--encrypt", "--issuer"],
     ),
     (
         "retrieve",
@@ -415,6 +415,7 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
         ("--language", "language"),
         ("--language-version", "languageVersion"),
         ("--operation", "operation"),
+        ("--issuer", "issuer"),
     ] {
         if let Some(v) = o.get(flag) {
             set(key, json!(v));

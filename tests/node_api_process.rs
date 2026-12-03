@@ -376,3 +376,80 @@ fn a_local_application_drives_its_node_through_the_api() {
         assert!(!log.contains(MARKER), "a log holds computed text");
     }
 }
+
+// API-13 over real nodes: Bob's application pays Alice's Storage offering, which is paid in Carol's credits, through the
+// Node API. The node learns Carol's fee, binds the transfer to the invocation and pays Carol after the store; the result
+// reports the fee and that Carol confirmed the payment, and Carol's books show it once.
+#[test]
+fn an_application_pays_with_third_party_credits() {
+    use support::cast::{Cast, Configs};
+    let api_port = free_port();
+    let bob_config = format!(
+        r#"{{"version":1,"nodeApi":{{"listen":"127.0.0.1:{api_port}","clients":{{"ui":{{"spending":1000,"perRequest":500}}}}}}}}"#
+    );
+    let mut cast = Cast::new(
+        "api-third-party",
+        Configs {
+            bob: Some(&bob_config),
+            carol: Some(r#"{"version":1,"credits":{"fee":2}}"#),
+            ..Configs::default()
+        },
+        0,
+    );
+    let token_file = cast.dir.0.join("ui.token");
+    assert!(token(
+        &cast.bob.root,
+        "ui",
+        &["--create", token_file.to_str().unwrap()]
+    ));
+    let path = cast.alice.root.join("node.json");
+    let mut config: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    config["offering"]["creditIssuer"] = cast.carol.id.clone().into();
+    config["credits"]["thirdParty"] = true.into();
+    std::fs::write(&path, serde_json::to_vec(&config).unwrap()).unwrap();
+    cast.start();
+    let (alice, bob, carol) = (&cast.alice, &cast.bob, &cast.carol);
+    fund(carol, bob, 1000);
+    alice
+        .ctl(&["trust", "--peer", &carol.id, "--millionths", "1"])
+        .unwrap();
+    alice
+        .ctl(&["trust", "--peer", &bob.id, "--millionths", "1"])
+        .unwrap();
+    let mut api = Api::open(
+        api_port,
+        std::fs::read_to_string(&token_file).unwrap().trim(),
+    );
+    let opened = api.call(
+        json!({"operation":"connection.open","address":"127.0.0.1","port":cast.alice_port,
+        "expected_peer_id":alice.id}),
+    );
+    let connection = opened["result"]["connection_id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{opened}"))
+        .to_string();
+    api.call(json!({"operation":"service.get","connection_id":connection,"offering_id":"storage-standard"}));
+    let data = b"abc";
+    let stored = api.call(json!({"operation":"service.invoke","connection_id":connection,"offering_id":"storage-standard",
+        "service":"cr2se.storage","service_version":1,"credit_issuer":carol.id,"maximum_price":"200",
+        "arguments":{"operation":"store","sizeBytes":"3","retentionSeconds":"60",
+            "contentHash":{"$base64":b64(&Sha256::digest(data))},"data":{"$base64":b64(data)}}}));
+    assert_eq!(stored["ok"], true, "{stored}");
+    assert_eq!(
+        (
+            &stored["result"]["transfer_fee"],
+            &stored["result"]["settlement_state"]
+        ),
+        (&json!("2"), &json!("settled"))
+    );
+    let price: u64 = stored["result"]["final_price"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(
+        number(&support::balance(carol, bob), "issued"),
+        1000 - price - 2
+    );
+    assert_eq!(number(&support::balance(carol, alice), "issued"), price);
+}

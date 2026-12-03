@@ -31,13 +31,13 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 | Board and Services | Provided/wanted offerings; separately retrieved definitions; field descriptions | M | BD-01 to BD-05, BD-07; SV-01, SV-07 | library | pass |
 | Board and Services | Unknown optional metadata; unsupported required semantics; stale terms | M | BD-06, BD-09; SV-02, SV-03, SV-11 | library | pass |
 | Ledger | Spend provider credits; issue requester credits; independent issuer balances | M | LG-01, LG-02, LG-03 | library, process | pass |
-| Ledger | Transfer quote, fee, signature and replay | F | LG-07 to LG-10; PP-12, PP-13 | library, endpoint | pass in library; node-level use is step 9 |
+| Ledger | Transfer quote, fee, signature and replay | F | LG-07 to LG-10; PP-12, PP-13; `poc_process::at_e06_*` | library, endpoint, process | pass |
 | Ledger | Encrypted claim redemption | F | LG-11, LG-12; PP-12 | library, endpoint | pass |
 | Ledger | Finite bootstrap; concurrent reservations | M | LG-04, LG-06; policy bootstrap tests | library, process | pass |
 | Node API | Token/version rejection; JSON-line limits; out-of-order responses | F | API-01 to API-03 | library, process | pass |
 | Node API | Session-owned blobs; no cross-session handles | F | API-04 to API-06 | library, process | pass |
 | Node API | Cancellation | F | API-14 | library, process | pass; Transport CANCEL is step 13 |
-| Node API | Spending/issuer bounds | F | API-09; API-13 | library, process | pass for first-party credits; third-party is step 11 |
+| Node API | Spending/issuer bounds | F | API-09; API-13; `node_api_process::an_application_pays_with_third_party_credits` | library, process | pass |
 | Storage | Store; partial/full retrieve; renewal guard; removal; paid byte check | M | ST-02, ST-05, ST-07, ST-08, ST-10; minimum-node AT-E01 | library, process | pass |
 | Storage | Expiry | M | ST-06, ST-09 | library | pass; across processes needs the step 2 clock (step 15) |
 | Storage | Hash mismatch; authorization | M | ST-03, ST-04, ST-05 | library, process | pass |
@@ -70,7 +70,7 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 | AT-E03 replacement-device recovery | F | `poc_process::at_e03_bob_recovers_on_a_fresh_node_with_alice_offline`; library ST-13, ID-10 | pass |
 | AT-E04 local crash versus remote uncertainty | M | minimum-node AT-E04; SV-09 in every family | pass for Storage across processes; other families in library; step 14 extends it |
 | AT-E05 optional capabilities and shared formats | M/F | minimum-node AT-E05; `files_process` without a Discovery runtime | pass |
-| AT-E06 issuer-mediated settlement | F | library settlement tests | gap: node-level third-party payment, steps 9 and 10 |
+| AT-E06 issuer-mediated settlement | F | `poc_process::at_e06_*` (settled, refused, lost answer); library settlement tests (forged receipt, reused ID) | pass |
 | AT-E07 full family workflow | F | per-family process tests | gap: one combined workflow, step 16 |
 | AT-E08 standard application interface | F | `node_api_process` | partial: one client; two clients and a session dropped after commit, step 17 |
 
