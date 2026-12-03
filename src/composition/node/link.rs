@@ -9,7 +9,7 @@ use crate::{
     modules::{
         identity::api::IdentityId,
         peer_protocol::{engine::bridge::Factory, engine::endpoint::cache::PeerCache},
-        transport::handles::ConnectionHandle,
+        transport::handles::{ConnectionHandle, StreamHandle},
     },
 };
 use std::{
@@ -40,8 +40,13 @@ pub enum Command {
         connection: ConnectionHandle,
         /// One consumed local intent bound to its completion channel.
         factory: Arc<dyn Factory>,
-        /// Receives the admission result; the exchange outcome arrives on the plan's own channel.
-        reply: SyncSender<Result<(), String>>,
+        /// Receives the admitted stream or a refusal; the exchange outcome arrives on the plan's own channel.
+        reply: SyncSender<Result<StreamHandle, String>>,
+    },
+    /// Send Transport CANCEL for an exchange a local caller gave up on.
+    Cancel {
+        /// The stream `Open` admitted.
+        stream: StreamHandle,
     },
     /// Start a graceful drain of a connection.
     Close {
@@ -243,7 +248,7 @@ impl Link {
         true
     }
 
-    /// Open an exchange for a prepared plan on `connection`.
+    /// Open an exchange for a prepared plan on `connection` and return its stream, which `cancel` accepts.
     /// # Errors
     /// The node is stopping, the connection is gone or admission is refused.
     pub fn open(
@@ -251,7 +256,7 @@ impl Link {
         connection: &ConnectionHandle,
         factory: Arc<dyn Factory>,
         timeout: Duration,
-    ) -> Result<(), String> {
+    ) -> Result<StreamHandle, String> {
         tracing::trace!("Opening a local exchange through the node loop");
         let (reply, receiver) = sync_channel(1);
         self.send(Command::Open {
@@ -262,6 +267,19 @@ impl Link {
         receiver
             .recv_timeout(timeout)
             .map_err(|_| "the node did not admit the exchange in time".to_string())?
+    }
+
+    /// Ask the loop to send Transport CANCEL for an exchange `open` admitted.
+    ///
+    /// The exchange's handler still reports its completion on the plan's channel; a cancel
+    /// does not undo work the peer already accepted. Nothing is returned beyond queueing.
+    /// # Errors
+    /// The node is stopping.
+    pub fn cancel(&self, stream: &StreamHandle) -> Result<(), String> {
+        tracing::trace!("Asking the node loop to cancel a local exchange");
+        self.send(Command::Cancel {
+            stream: stream.clone(),
+        })
     }
 
     /// Retain the metadata cache fetched for a peer's current session.
@@ -359,8 +377,20 @@ mod tests {
         else {
             panic!("expected an open command");
         };
-        reply.send(Ok(())).unwrap();
-        assert!(thread.join().unwrap().is_ok());
+        let stream = StreamHandle::new(
+            &connection,
+            &crate::modules::transport::handles::StreamOwner::new(),
+            std::num::NonZeroU32::new(1).unwrap(),
+        );
+        reply.send(Ok(stream.clone())).unwrap();
+        assert_eq!(thread.join().unwrap().unwrap(), stream);
+        link.cancel(&stream).unwrap();
+        let Command::Cancel { stream: cancelled } =
+            commands.recv_timeout(Duration::from_secs(5)).unwrap()
+        else {
+            panic!("expected a cancel command");
+        };
+        assert_eq!(cancelled, stream);
     }
     // A worker gets a prompt error, not a hang, when the loop never answers or is stopping.
     #[test]

@@ -18,8 +18,9 @@
 - **Ledger controls** map to the balance, transfer (a fee up to `maximum_fee` is accepted), transfer lookup and claim
   redemption exchanges.
 
-Once an exchange is open, silence or cancellation is `outcome_unknown` for paid work. Limits, each refused or answered
-explicitly:
+Once an exchange is open, silence or cancellation is `outcome_unknown` for paid work. Cancellation sends a Transport
+CANCEL for the exchange's stream and waits up to two seconds for its closure; a provider failure that arrives first
+is reported as itself, and unpaid work ends `cancelled`.
 
-- `offer` fulfils only wanted Storage offerings whose largest store fits `maximum_resource_price`;
-- cancellation abandons an open exchange instead of sending a Transport CANCEL.
+One limit is answered explicitly: `offer` fulfils only wanted Storage offerings whose largest store fits
+`maximum_resource_price`.

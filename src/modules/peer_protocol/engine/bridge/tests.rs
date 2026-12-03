@@ -855,3 +855,39 @@ fn explicit_local_request_factory_keeps_default_incoming_routing() {
         IdentityId(context.peer_identity.0)
     );
 }
+// A local caller that gives up cancels only its own stream with reason Cancelled; repeating the
+// request queues nothing new and a stream the bridge never owned is refused.
+#[test]
+fn local_cancellation_sends_one_transport_cancel_for_its_own_stream() {
+    let (mut bridge, mut control, _seen, connection, context) = setup(None);
+    let stream = bridge.open(&mut control, &connection).unwrap();
+    let sibling = incoming(&mut bridge, &mut control, &connection, &context, 3);
+    bridge.cancel_stream(&stream).unwrap();
+    bridge
+        .poll(&mut control, &mut Context::from_waker(Waker::noop()))
+        .unwrap();
+    let cancel = (
+        stream.wire_id().get(),
+        Sent::Cancel(CancellationReason::Cancelled),
+    );
+    assert_eq!(
+        control.sent.iter().filter(|sent| **sent == cancel).count(),
+        1
+    );
+    bridge.cancel_stream(&stream).unwrap();
+    bridge
+        .poll(&mut control, &mut Context::from_waker(Waker::noop()))
+        .unwrap();
+    assert_eq!(
+        control.sent.iter().filter(|sent| **sent == cancel).count(),
+        1
+    );
+    assert!(
+        !control
+            .sent
+            .iter()
+            .any(|(id, sent)| *id == sibling.wire_id().get() && matches!(sent, Sent::Cancel(_)))
+    );
+    let stranger = StreamHandle::new(&connection, &control.owner, NonZeroU32::new(9).unwrap());
+    assert_eq!(bridge.cancel_stream(&stranger), Err(Error::Denied));
+}

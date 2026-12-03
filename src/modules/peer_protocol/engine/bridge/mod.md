@@ -14,7 +14,10 @@ implementation and not authenticated network evidence.
 `open` requires the original connection handle and an earlier verified
 Authenticated event. `event` consumes owned observations and returns unrelated
 protocol or node lifecycle events to composition. `poll` progresses asynchronous
-work and output without invoking dependency code on the reactor. `stop` refuses
+work and output without invoking dependency code on the reactor. `cancel_stream` asks Transport to
+cancel one live stream with reason Cancelled on the next `poll`; the handler then sees the
+closure and reports its own completion, and effects the peer already accepted are not undone.
+An unknown stream is `Denied`; one already closing is left alone. `stop` refuses
 new streams while retaining existing work. `active` includes streams waiting for
 late worker completion or closure cleanup. Stopping does not close the underlying
 Transport connections; node composition owns their shutdown capabilities.

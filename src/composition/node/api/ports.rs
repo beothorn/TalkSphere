@@ -30,14 +30,14 @@ use crate::{
             self as peer,
             engine::endpoint::{
                 cache::PeerCache,
-                requests::{Ceiling, Challenge, FeeConsent, Invocation, Plan, Reply},
+                requests::{Ceiling, Challenge, Completion, FeeConsent, Invocation, Plan, Reply},
                 wanted::Invitation,
             },
             requester::Spending,
         },
         services::{self, contract::OperationKey, handler::Check, value::Value},
         storage,
-        transport::handles::ConnectionHandle,
+        transport::handles::{ConnectionHandle, StreamHandle},
     },
 };
 use serde_json::{Value as Json, json};
@@ -47,7 +47,7 @@ use std::{
     sync::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicU64, Ordering},
-        mpsc::RecvTimeoutError,
+        mpsc::{Receiver, RecvTimeoutError},
     },
     time::{Duration, Instant},
 };
@@ -56,6 +56,8 @@ use std::{
 const GRANT_BYTES: usize = 16_777_216;
 /// How often a waiting exchange checks for cancellation.
 const CANCEL_POLL: Duration = Duration::from_millis(50);
+// How long a cancelled exchange may take to report its closure before the API answers anyway.
+const CANCEL_COMPLETION_WAIT: Duration = Duration::from_secs(2);
 
 // One connection a client opened.
 struct Entry {
@@ -222,7 +224,8 @@ impl NodePorts {
             ));
         }
         let (request, completed) = self.owners.endpoint.request(plan);
-        self.link
+        let stream = self
+            .link
             .open(connection, Arc::new(request), remaining(call))
             .map_err(|_| ApiError::new(Code::NotAvailable, "the exchange could not be opened"))?;
         let lost = || {
@@ -238,8 +241,10 @@ impl NodePorts {
         let completion = loop {
             match completed.recv_timeout(CANCEL_POLL) {
                 Ok(completion) => break completion,
-                Err(RecvTimeoutError::Timeout)
-                    if Instant::now() < call.deadline && !call.is_cancelled() => {}
+                Err(RecvTimeoutError::Timeout) if call.is_cancelled() => {
+                    return Err(self.cancel_exchange(&stream, &completed, paid));
+                }
+                Err(RecvTimeoutError::Timeout) if Instant::now() < call.deadline => {}
                 Err(_) => return Err(lost()),
             }
         };
@@ -260,6 +265,46 @@ impl NodePorts {
             ));
         }
         completion.result.map_err(|error| peer_error(error, paid))
+    }
+
+    // Send Transport CANCEL for an exchange whose client gave up, then wait briefly for its completion.
+    // Unpaid work has no effect to lose, so it ends `cancelled`. Paid work may already have been accepted
+    // and the requester cannot tell from a closed stream, so it stays `outcome_unknown` unless the
+    // provider's real failure arrives first. The cancel never undoes an effect the provider accepted.
+    fn cancel_exchange(
+        &self,
+        stream: &StreamHandle,
+        completed: &Receiver<Completion>,
+        paid: bool,
+    ) -> ApiError {
+        tracing::debug!(
+            paid,
+            "A Node API client cancelled an open exchange; sending Transport CANCEL"
+        );
+        let cancelled = || {
+            ApiError::new(
+                Code::Cancelled,
+                "the request was cancelled before any effect",
+            )
+        };
+        let unknown = || {
+            ApiError::new(
+                Code::OutcomeUnknown,
+                "the request was cancelled after the exchange opened; the outcome is unknown",
+            )
+        };
+        if self.link.cancel(stream).is_err() {
+            return if paid { unknown() } else { cancelled() };
+        }
+        let failure = completed
+            .recv_timeout(CANCEL_COMPLETION_WAIT)
+            .ok()
+            .and_then(|completion| completion.failure);
+        match (failure, paid) {
+            (Some(failure), _) => ApiError::from_peer(failure.code),
+            (None, true) => unknown(),
+            (None, false) => cancelled(),
+        }
     }
 
     // The committed output and price of an operation, releasing its coordinator record afterwards.

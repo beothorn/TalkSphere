@@ -354,9 +354,14 @@ fn serve_commands(
             } => {
                 let result = bridge
                     .open_with(transport, &connection, factory)
-                    .map(|_| ())
                     .map_err(|e| format!("exchange was refused: {e:?}"));
                 let _ = reply.send(result);
+            }
+            Command::Cancel { stream } => {
+                // A stream that already closed has nothing left to cancel.
+                if bridge.cancel_stream(&stream).is_err() {
+                    tracing::debug!("A cancelled local exchange had already finished");
+                }
             }
             Command::Close { connection } => {
                 let _ = transport.submit(Request::Drain {

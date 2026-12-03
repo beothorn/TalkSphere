@@ -36,7 +36,7 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 | Ledger | Finite bootstrap; concurrent reservations | M | LG-04, LG-06; policy bootstrap tests | library, process | pass |
 | Node API | Token/version rejection; JSON-line limits; out-of-order responses | F | API-01 to API-03 | library, process | pass |
 | Node API | Session-owned blobs; no cross-session handles | F | API-04 to API-06 | library, process | pass |
-| Node API | Cancellation | F | API-14 | library, process | pass; Transport CANCEL is step 13 |
+| Node API | Cancellation | F | API-14 | library, process | pass; the provider observes Transport CANCEL |
 | Node API | Spending/issuer bounds | F | API-09; API-13; `node_api_process::an_application_pays_with_third_party_credits` | library, process | pass |
 | Storage | Store; partial/full retrieve; renewal guard; removal; paid byte check | M | ST-02, ST-05, ST-07, ST-08, ST-10; minimum-node AT-E01 | library, process | pass |
 | Storage | Expiry | M | ST-06, ST-09 | library | pass; across processes needs the step 2 clock (step 15) |

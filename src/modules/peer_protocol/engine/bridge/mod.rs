@@ -161,6 +161,29 @@ impl Bridge {
         }
         Ok(stream)
     }
+    /// Ask Transport to cancel one live stream this bridge owns, for a local caller that gave up.
+    ///
+    /// `stream` is the handle `open` or `open_with` returned. The bridge queues a
+    /// Transport CANCEL with reason Cancelled on its next `poll` and stops admitting
+    /// output for the stream; the handler then observes the closure and reports its
+    /// own completion. Cancelling does not undo any effect the peer already accepted.
+    /// A stream that is already closing or closed is left as it is.
+    /// # Errors
+    /// `Denied` when the stream is not one of this bridge's live entries.
+    pub fn cancel_stream(&mut self, stream: &StreamHandle) -> Result<(), Error> {
+        tracing::trace!("Cancelling one locally opened peer exchange at its caller's request");
+        let entry = self
+            .entries
+            .iter_mut()
+            .find(|entry| &entry.stream == stream)
+            .ok_or(Error::Denied)?;
+        if entry.closing || entry.closed.is_some() {
+            return Ok(());
+        }
+        entry.closing = true;
+        entry.termination = Some(Stop::Cancelled);
+        Ok(())
+    }
     /// Refuse new streams while continuing accepted work, output and closure cleanup.
     pub fn stop(&mut self) {
         tracing::trace!("Stopping new peer exchanges while retaining accepted owners");

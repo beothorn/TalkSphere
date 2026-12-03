@@ -343,9 +343,18 @@ fn a_local_application_drives_its_node_through_the_api() {
     let cancel = api.call(json!({"operation":"request.cancel","request_id":long}));
     assert_eq!(cancel["result"]["cancel_requested"], true);
     let ended = api.response(&long);
-    assert!(
-        ["outcome_unknown", "cancelled"].contains(&code(&ended)) || ended["ok"] == true,
-        "{ended}"
+    // Paid work may already have been accepted, so a cancel after opening cannot claim no effect.
+    assert_eq!(code(&ended), "outcome_unknown", "{ended}");
+    // API-14: the client node sent Transport CANCEL and the provider observed it on that stream.
+    let peer_cancelled = "outcome=Cancelled { origin: Peer, reason: Cancelled }";
+    support::cast::Cast::eventually(
+        "the provider never saw the Transport CANCEL",
+        Duration::from_secs(5),
+        || {
+            std::fs::read_to_string(p.log_path())
+                .unwrap_or_default()
+                .contains(peer_cancelled)
+        },
     );
 
     // A session dropped mid-invocation leaves no blobs behind and the node keeps serving.

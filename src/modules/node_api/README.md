@@ -65,8 +65,8 @@ Each limit is answered explicitly, never silently:
 - **Offers:** `service.offer` fulfils only wanted Storage offerings whose largest possible store fits
   `maximum_resource_price`.
 - **Definitions:** `service.get` returns definitions only for services this node understands.
-- **Cancellation:** cancelling a request whose exchange is already open abandons it (`outcome_unknown` for paid work)
-  instead of sending a Transport CANCEL.
+- **Cancellation:** cancelling a request whose exchange is already open sends a Transport CANCEL; paid work then ends
+  `outcome_unknown`, because the provider may already have accepted it.
 
 ## Responsibilities and boundaries
 

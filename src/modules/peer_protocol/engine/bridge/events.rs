@@ -123,6 +123,8 @@ impl Bridge {
                 Ok(None)
             }
             Event::StreamClosed { stream, outcome } if self.owns(&stream) => {
+                // The outcome is Transport's own classification, so it is safe to record at debug level.
+                tracing::debug!(?outcome, "A peer exchange stream closed");
                 if let Some(entry) = self.entries.iter_mut().find(|e| e.stream == stream) {
                     close(entry, outcome);
                 }

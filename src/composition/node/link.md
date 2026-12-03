@@ -12,7 +12,9 @@ through a `Link`: a command queue plus a wake signal.
 - `close(connection)` asks the loop to drain a connection; `ping(connection, timeout)` sends a ping and reports
   whether that ping's own pong arrived. The loop calls `ping_sent` and `ping_finished` to match them.
 - `open(connection, factory, timeout)` asks the loop to open one locally authorized exchange.
-  Only the admission result returns here; the exchange outcome arrives on the plan's own channel.
+  Only the admitted stream (or a refusal) returns here; the exchange outcome arrives on the plan's own channel.
+- `cancel(stream)` asks the loop to send Transport CANCEL (reason Cancelled) for a stream `open` returned. The
+  exchange still reports its completion on its channel; work the peer already accepted is not undone.
 - `retain_cache` keeps the direct Board and definition cache fetched for a peer's session;
   `forget` drops a session so the next request reconnects; `closed` (loop only) drops the sessions
   of a closed connection.

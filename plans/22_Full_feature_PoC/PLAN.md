@@ -55,7 +55,7 @@ separate work, as the guide says.
 - [x] **10.** Exercise AT-E06 between processes, including refusal, loss, forgery and payment-ID reuse.
 - [x] **11.** Support third-party payment in the Node API ports.
 - [x] **12.** Keep invocation expectations so Node API checks can buy evidence and conclude.
-- [ ] **13.** Send Transport CANCEL when a client cancels an open exchange.
+- [x] **13.** Send Transport CANCEL when a client cancels an open exchange.
 - [ ] **14.** Run the crash matrix at the five injection points across processes.
 - [ ] **15.** Run the abuse cases across processes.
 - [ ] **16.** Exercise AT-E07 as one full-family workflow over processes.
@@ -225,6 +225,8 @@ buys evidence and computes `pass` or `fail`; without them it stays `inconclusive
 byte check over real nodes.
 
 ### 13. Send Transport CANCEL when a client cancels an open exchange
+
+**Done.** `Bridge::cancel_stream` queues a CANCEL (reason Cancelled) for a locally opened stream; the node link's `Cancel` command reaches it, and `Link::open` now returns the stream. A cancel before the exchange opens ends `cancelled`. After it opens, unpaid work ends `cancelled`, a provider failure that arrives first is reported as itself, and paid work is `outcome_unknown` because a closed stream cannot show that nothing was accepted. `tests/node_api_process.rs` checks that the provider logs a peer-originated Cancelled closure.
 
 Add a `Cancel` command to the node link. The node loop cancels the exchange's stream through the bridge, so the Node
 API sends Transport CANCEL instead of abandoning the exchange. A cancel that arrives before any accepted effect ends
