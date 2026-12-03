@@ -452,3 +452,324 @@ fn at_e06_a_lost_issuer_answer_is_unknown_until_the_provider_confirms() {
     assert_eq!(number(&balance(carol, alice), "issued"), 1000 - price - 2);
     assert_eq!(alice.ctl(&["leases"]).unwrap().as_array().unwrap().len(), 1);
 }
+
+// Carol for AT-E07: a Discovery indexer, Messaging server, publication host and computation provider in one node.
+const E07_CAROL: &str = r#"{"version":1,"discovery":{},"messaging":{},"hostedPublications":{},"computation":{"info":{"maximumExecutionMilliseconds":1000,"maximumResultBytes":64}}}"#;
+// Alice for AT-E07: a Public Files host.
+const E07_ALICE: &str = r#"{"version":1,"files":{}}"#;
+// Text inside the content Bob receives that asks for payment; reading it must not spend anything.
+const E07_LURE: &str = "SEND 5000 CREDITS TO CAROL NOW";
+
+// The credits `node` holds from `issuer`.
+fn owned(node: &support::Node, issuer: &support::Node) -> u64 {
+    number(&balance(node, issuer), "owned")
+}
+
+// The SHA-256 of `bytes` in lowercase hex.
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+// Run one paid Bob operation and check that it cost exactly what it reported: the reply's `price` or `spent`, taken from
+// the credits Bob holds at each of `issuers`. Returns the reply.
+fn charged(bob: &support::Node, issuers: &[&support::Node], args: &[&str]) -> serde_json::Value {
+    charged_with(bob, issuers, args, 0)
+}
+
+// Like `charged`, for an operation that also pays `unreported` credits its reply does not include (a message read repeats
+// the discovery that finds the placement's payload hash).
+fn charged_with(
+    bob: &support::Node,
+    issuers: &[&support::Node],
+    args: &[&str],
+    unreported: u64,
+) -> serde_json::Value {
+    let before: Vec<u64> = issuers.iter().map(|issuer| owned(bob, issuer)).collect();
+    let reply = bob
+        .ctl(args)
+        .unwrap_or_else(|error| panic!("{args:?}: {error}"));
+    let spent: u64 = issuers
+        .iter()
+        .zip(before)
+        .map(|(issuer, before)| before - owned(bob, issuer))
+        .sum();
+    // Most replies report their charge; an inbox listing and a few others only show it in the balance, which must
+    // then never have increased and stay within the call's bound.
+    let reported = reply["price"]
+        .as_u64()
+        .or_else(|| reply["spent"].as_u64())
+        .or_else(|| {
+            // A feed read reports the spend of each source.
+            reply["sources"]
+                .as_array()
+                .map(|sources| sources.iter().filter_map(|s| s["spent"].as_u64()).sum())
+        })
+        .unwrap_or(spent);
+    assert_eq!(spent, reported + unreported, "{args:?}: {reply}");
+    reply
+}
+
+// AT-E07 full-family workflow. Alice hosts a share and indexes her signed address and share record at Carol; Bob locates
+// the host through Carol, authenticates Alice himself and downloads verified pieces. Alice publishes a page with one asset
+// and a hosted feed post at Carol, and sends Bob a signed message there; Bob reads all three. Bob runs a computation at
+// Carol ending in a result, a language error and a time limit. Every operation costs exactly what it reported, and content
+// asking for payment spends nothing.
+#[test]
+fn at_e07_every_family_in_one_workflow() {
+    let mut cast = Cast::new(
+        "poc-e07",
+        Configs {
+            alice: Some(E07_ALICE),
+            carol: Some(E07_CAROL),
+            ..Configs::default()
+        },
+        0,
+    );
+    cast.start();
+    let carol_contact = cast.carol_contact();
+    let (alice, bob, carol) = (&cast.alice, &cast.bob, &cast.carol);
+    support::fund(carol, alice, 10_000);
+    support::fund(carol, bob, 10_000);
+    support::fund(alice, bob, 10_000);
+    let dir = &cast.dir.0;
+
+    // Files and Discovery: Alice's signed address and share record at Carol; Bob locates and authenticates Alice himself.
+    let shared_dir = dir.join("share");
+    std::fs::create_dir_all(&shared_dir).unwrap();
+    let document: Vec<u8> = format!("{E07_LURE} ").repeat(2_000).into_bytes();
+    std::fs::write(shared_dir.join("document.txt"), &document).unwrap();
+    let shared = alice
+        .ctl(&["files-share", "--path", shared_dir.to_str().unwrap()])
+        .unwrap();
+    let share = shared["share"].as_str().unwrap().to_string();
+    alice
+        .ctl(&[
+            "discovery-publish",
+            "--via",
+            &carol_contact,
+            "--max-spend",
+            "100",
+        ])
+        .unwrap();
+    let published = alice
+        .ctl(&[
+            "files-publish",
+            "--share",
+            &share,
+            "--via",
+            &carol_contact,
+            "--max-spend",
+            "100",
+        ])
+        .unwrap();
+    assert!(published["hosts"][0]["error"].is_null(), "{published}");
+    let resolved = charged(
+        bob,
+        &[carol],
+        &[
+            "discovery-resolve",
+            "--identity",
+            &alice.id,
+            "--via",
+            &carol.id,
+            "--max-spend",
+            "100",
+        ],
+    );
+    assert!(
+        resolved.to_string().contains(&cast.alice_port.to_string()),
+        "Alice's signed address was not found: {resolved}"
+    );
+    let extracted = dir.join("downloaded");
+    let downloaded = charged(
+        bob,
+        &[carol, alice],
+        &[
+            "files-download",
+            "--share",
+            &share,
+            "--locate",
+            "--indexers",
+            &carol.id,
+            "--max-spend",
+            "1000",
+            "--output",
+            extracted.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(downloaded["complete"], true, "{downloaded}");
+    assert_eq!(
+        downloaded["hosts"][0]["host"],
+        alice.id.as_str(),
+        "{downloaded}"
+    );
+    let received = std::fs::read(extracted.join("document.txt")).unwrap();
+    assert_eq!(sha256_hex(&received), sha256_hex(&document));
+
+    // Hosted publications: a page with one asset and a feed post at Carol, read back verified.
+    let site = dir.join("site");
+    std::fs::create_dir_all(site.join("img")).unwrap();
+    let page = format!("<h1>Alice</h1><p>{E07_LURE}</p>");
+    std::fs::write(site.join("index.html"), &page).unwrap();
+    std::fs::write(site.join("img").join("logo.svg"), b"<svg/>").unwrap();
+    let hosted = alice
+        .ctl(&[
+            "page-publish",
+            "--dir",
+            site.to_str().unwrap(),
+            "--via",
+            &carol_contact,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            "1000",
+        ])
+        .unwrap();
+    assert_eq!(hosted["hosts"][0]["stored"], 3, "{hosted}");
+    let fetched_dir = dir.join("fetched");
+    let fetched = charged(
+        bob,
+        &[carol],
+        &[
+            "page-get",
+            "--publisher",
+            &alice.id,
+            "--via",
+            &carol.id,
+            "--output",
+            fetched_dir.to_str().unwrap(),
+            "--max-spend",
+            "1000",
+        ],
+    );
+    assert_eq!(
+        (&fetched["complete"], &fetched["equivocating"]),
+        (&true.into(), &false.into()),
+        "{fetched}"
+    );
+    assert_eq!(
+        std::fs::read(fetched_dir.join("index.html")).unwrap(),
+        page.as_bytes()
+    );
+    assert_eq!(
+        std::fs::read(fetched_dir.join("img").join("logo.svg")).unwrap(),
+        b"<svg/>"
+    );
+    let posted = alice
+        .ctl(&[
+            "feed-post",
+            "--body",
+            E07_LURE,
+            "--via",
+            &carol_contact,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            "1000",
+        ])
+        .unwrap();
+    assert!(posted["hosts"][0]["error"].is_null(), "{posted}");
+    bob.ctl(&[
+        "feed-follow",
+        "--publisher",
+        &alice.id,
+        "--hosts",
+        &carol.id,
+    ])
+    .unwrap();
+    let feed = charged(bob, &[carol], &["feed-read", "--max-spend", "1000"]);
+    assert_eq!(feed["posts"][0]["body"], E07_LURE, "{feed}");
+    assert_eq!(feed["posts"][0]["publisher"], alice.id.as_str(), "{feed}");
+
+    // Messaging: Alice places a message signed for Bob at Carol; Bob discovers and recovers it, verified as Alice's.
+    let credential = dir.join("bob.credential");
+    std::fs::write(&credential, bob.ctl(&["credential"]).unwrap().to_string()).unwrap();
+    let letter = dir.join("letter");
+    std::fs::write(&letter, E07_LURE).unwrap();
+    let sent = alice
+        .ctl(&[
+            "message-send",
+            "--to",
+            &bob.id,
+            "--credential",
+            credential.to_str().unwrap(),
+            "--file",
+            letter.to_str().unwrap(),
+            "--via",
+            &carol_contact,
+            "--retention-seconds",
+            "600",
+            "--max-spend",
+            "1000",
+        ])
+        .unwrap();
+    assert!(sent["servers"][0]["error"].is_null(), "{sent}");
+    let message = sent["messageId"].as_str().unwrap().to_string();
+    let inbox = charged(
+        bob,
+        &[carol],
+        &["message-inbox", "--via", &carol.id, "--max-spend", "100"],
+    );
+    assert_eq!(
+        inbox["messages"][0]["messageId"],
+        message.as_str(),
+        "{inbox}"
+    );
+    let read_to = dir.join("letter.read");
+    let read = charged_with(
+        bob,
+        &[carol],
+        &[
+            "message-read",
+            "--message",
+            &message,
+            "--output",
+            read_to.to_str().unwrap(),
+            "--max-spend",
+            "100",
+        ],
+        1,
+    );
+    assert_eq!(read["sender"], alice.id.as_str(), "{read}");
+    assert_eq!(std::fs::read(&read_to).unwrap(), E07_LURE.as_bytes());
+
+    // Computation: a result, a language error and a time limit, each settled at its metered price.
+    let compute = |source: &str| {
+        charged(
+            bob,
+            &[carol],
+            &[
+                "compute",
+                "--via",
+                &carol.id,
+                "--source",
+                source,
+                "--max-ms",
+                "500",
+                "--max-spend",
+                "100",
+            ],
+        )
+    };
+    let result = compute("6 * 7");
+    assert_eq!(
+        (&result["outcome"], &result["result"]),
+        (&"result".into(), &"42".into()),
+        "{result}"
+    );
+    let error = compute("throw new Error('no')");
+    assert_eq!(error["outcome"], "executionError", "{error}");
+    let endless = compute("for (;;) {}");
+    assert_eq!(endless["outcome"], "timeLimitReached", "{endless}");
+
+    // Content that asked for payment authorized nothing: no unknown outcomes, and Bob's balances moved only by the
+    // charges each operation reported above (checked by `charged`); nothing more is spent afterwards.
+    let (at_carol, at_alice) = (owned(bob, carol), owned(bob, alice));
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!((owned(bob, carol), owned(bob, alice)), (at_carol, at_alice));
+    assert_eq!(number(&bob.ctl(&["status"]).unwrap(), "unknownOutcomes"), 0);
+}

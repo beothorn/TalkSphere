@@ -71,7 +71,7 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 | AT-E04 local crash versus remote uncertainty | M | minimum-node AT-E04; SV-09 in every family | pass across processes for Storage, Messaging and Computation (`crash_process`) |
 | AT-E05 optional capabilities and shared formats | M/F | minimum-node AT-E05; `files_process` without a Discovery runtime | pass |
 | AT-E06 issuer-mediated settlement | F | `poc_process::at_e06_*` (settled, refused, lost answer); library settlement tests (forged receipt, reused ID) | pass |
-| AT-E07 full family workflow | F | per-family process tests | gap: one combined workflow, step 16 |
+| AT-E07 full family workflow | F | `poc_process::at_e07_every_family_in_one_workflow`; per-family process tests | pass |
 | AT-E08 standard application interface | F | `node_api_process` | partial: one client; two clients and a session dropped after commit, step 17 |
 
 ## Crash and abuse cases (guide)

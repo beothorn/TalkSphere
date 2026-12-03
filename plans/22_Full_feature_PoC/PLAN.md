@@ -58,7 +58,7 @@ separate work, as the guide says.
 - [x] **13.** Send Transport CANCEL when a client cancels an open exchange.
 - [x] **14.** Run the crash matrix at the five injection points across processes.
 - [x] **15.** Run the abuse cases across processes.
-- [ ] **16.** Exercise AT-E07 as one full-family workflow over processes.
+- [x] **16.** Exercise AT-E07 as one full-family workflow over processes.
 - [ ] **17.** Extend AT-E08 to two Node API clients with separate permissions and a session dropped after commit.
 - [ ] **18.** Close the remaining feature-matrix gaps from the inventory, one module per commit.
 - [ ] **19.** Capture golden byte fixtures of Peer Protocol records, values, quotes, failures, controls and Node API exchanges.
@@ -266,6 +266,8 @@ Run the guide's abuse list against real nodes:
 - unauthorized lease and message IDs refused without revealing existence.
 
 ### 16. Exercise AT-E07 as one full-family workflow over processes
+
+**Done**: `poc_process::at_e07_every_family_in_one_workflow`. Each paid Bob operation is checked against the balance change at every issuer; a message read pays one extra credit for the discovery it repeats, which its reply does not report. Content that asks for payment (a file, page, post and message) authorizes no spending, and Bob ends with no unknown outcomes.
 
 One test with Alice, Bob and Carol:
 
