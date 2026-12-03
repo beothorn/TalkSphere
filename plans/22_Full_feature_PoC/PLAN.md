@@ -62,7 +62,7 @@ separate work, as the guide says.
 - [x] **17.** Extend AT-E08 to two Node API clients with separate permissions and a session dropped after commit.
 - [x] **18.** Close the remaining feature-matrix gaps from the inventory, one module per commit.
 - [x] **19.** Capture golden byte fixtures of Peer Protocol records, values, quotes, failures, controls and Node API exchanges.
-- [ ] **20.** Write an independent Python codec that reproduces every published vector and golden fixture.
+- [x] **20.** Write an independent Python codec that reproduces every published vector and golden fixture.
 - [ ] **21.** Drive a node through the Node API from an independent Python client.
 - [ ] **22.** Write a reproducible build, run and restore runbook and check it on a fresh checkout.
 - [ ] **23.** Write the PoC report and measure coverage with every required check.
@@ -312,6 +312,8 @@ Record real bytes from TalkSphere nodes into `fixtures/poc/`. They cover:
 Each fixture carries its logical meaning and any balance change, so a second codec can compare more than formatting.
 
 ### 20. Write an independent Python codec that reproduces every published vector and golden fixture
+
+**Done** in `interop/python/` (see its README), run by `tests/interop_python.rs` with Python 3.14.4 and `cryptography` 46.0.5. It was written from the specification text alone and reproduces the Transport, Cryptography, Peer Protocol, Discovery, Public Feeds and Public File Sharing vectors and every fixture. The test prints `SKIPPED` when the prerequisites are missing and fails instead under `REQUIRE_PYTHON_INTEROP=1`. Discovery share and trust records, Feeds attachments and the larger Files manifests have no published vector and are not covered.
 
 Write `interop/python/`, using only the Python standard library plus `cryptography`, from the CR2SE specification
 alone and without reading TalkSphere's Rust. It reproduces:

@@ -90,8 +90,8 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 | Item | Status |
 |---|---|
 | Transport, Cryptography, Discovery, File Sharing, Feeds and Peer Protocol vectors reproduced by TalkSphere | pass (module acceptance) |
-| Same vectors reproduced by a second, independently written codec | gap: step 20 |
-| Golden fixtures of new Peer Protocol records and Node API exchanges | `fixtures/poc/` written and checked (step 19); second codec reproduces them: gap, step 20 |
+| Same vectors reproduced by a second, independently written codec | `interop/python`, run by `interop_python` (Transport, Cryptography, Peer Protocol, Discovery address, Feeds message, Files manifest); pass |
+| Golden fixtures of new Peer Protocol records and Node API exchanges | `fixtures/poc/` written and checked (step 19); the Python codec reproduces them (step 20) |
 
 ## Specification review
 
