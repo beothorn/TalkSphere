@@ -68,6 +68,10 @@ budgets, protected initialization, supported capabilities and recovery limits, a
 The example uses independent real owners; it does not enable a paid standard family
 or change the default Transport-only `serve` profile.
 
+A [Docker Compose demo](demo/README.md) runs four providers, eight clients that keep using every feature and a Node API
+application on a private network, with a live dashboard (`cd demo && docker compose up --build`, then
+http://localhost:8080).
+
 PoC checks (see [docs/poc/RUNBOOK.md](docs/poc/RUNBOOK.md)); the interoperability tests need `python3` with the
 `cryptography` package and print `SKIPPED` without it (set `REQUIRE_PYTHON_INTEROP=1` to fail instead):
 

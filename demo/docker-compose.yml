@@ -1,0 +1,88 @@
+# The TalkSphere demo: four providers, a swarm of clients and a Node API application on a private network, all driven by
+# real `talksphere serve` processes. Run from this directory:  docker compose up --build
+# Dashboard: http://localhost:8080. Stop and wipe everything: docker compose down -v
+name: talksphere-demo
+
+x-node: &node
+  build:
+    context: ..
+    dockerfile: demo/Dockerfile
+    # Build steps fetch packages and crates; host networking avoids depending on the daemon's container DNS.
+    network: host
+  image: talksphere-demo
+  restart: "no"
+  stop_grace_period: 30s
+  volumes:
+    - shared:/shared
+
+networks:
+  demo:
+    ipam:
+      config:
+        - subnet: 10.10.0.0/24
+
+volumes:
+  shared:
+  alice:
+  carol:
+  dave:
+  erin:
+  app:
+  clientdata:
+
+services:
+  # Public File Sharing host and publisher of the wanted-Storage offering.
+  alice:
+    <<: *node
+    command: ["python3", "provider.py", "alice"]
+    volumes: [shared:/shared, alice:/data]
+    networks: { demo: { ipv4_address: 10.10.0.11 } }
+
+  # The hub: Discovery, Messaging, hosted pages and posts, a direct feed, Computation, and issuer of the credits that pay erin.
+  carol:
+    <<: *node
+    command: ["python3", "provider.py", "carol"]
+    volumes: [shared:/shared, carol:/data]
+    networks: { demo: { ipv4_address: 10.10.0.12 } }
+
+  # A plain Storage provider.
+  dave:
+    <<: *node
+    command: ["python3", "provider.py", "dave"]
+    volumes: [shared:/shared, dave:/data]
+    networks: { demo: { ipv4_address: 10.10.0.13 } }
+
+  # A shop whose Storage is paid in carol's credits (third-party settlement).
+  erin:
+    <<: *node
+    command: ["python3", "provider.py", "erin"]
+    volumes: [shared:/shared, erin:/data]
+    networks: { demo: { ipv4_address: 10.10.0.14 } }
+
+  # Many clients that only connect outward and keep using every feature. Scale: docker compose up --scale client=12
+  client:
+    <<: *node
+    volumes: [shared:/shared, clientdata:/data]
+    command: ["python3", "client.py"]
+    environment:
+      DEMO_SECONDS: "${DEMO_SECONDS:-0}"
+      THINK: "${THINK:-2}"
+    networks: [demo]
+    depends_on: [alice, carol, dave, erin]
+    deploy:
+      replicas: 8
+
+  # A local application driving its own node through the standard Node API with the independent Python client.
+  app:
+    <<: *node
+    command: ["python3", "app.py"]
+    volumes: [shared:/shared, app:/data]
+    networks: [demo]
+    depends_on: [alice, carol, dave, erin]
+
+  # Aggregates every client's results and every provider's status.
+  monitor:
+    <<: *node
+    command: ["python3", "monitor.py"]
+    ports: ["8080:8080"]
+    networks: [demo]
