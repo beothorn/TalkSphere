@@ -12,6 +12,8 @@ use std::{
     time::Duration,
 };
 
+pub mod cast;
+
 pub const BIN: &str = env!("CARGO_BIN_EXE_talksphere");
 
 /// A private temporary directory removed when the test ends, whatever its outcome.

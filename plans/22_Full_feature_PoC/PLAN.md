@@ -45,8 +45,8 @@ separate work, as the guide says.
 
 - [x] **1.** Inventory every feature-matrix row and AT-E case against existing evidence and list the gaps.
 - [x] **2.** Add a test-only clock offset and named crash points to node processes, off in release builds.
-- [ ] **3.** Build a three-identity process harness for Alice, Bob and Carol.
-- [ ] **4.** Exercise AT-E02 between processes: earn credits through wanted Storage, gain trust and spend them back.
+- [x] **3.** Build a three-identity process harness for Alice, Bob and Carol.
+- [x] **4.** Exercise AT-E02 between processes: earn credits through wanted Storage, gain trust and spend them back.
 - [ ] **5.** Store an object encrypted to the node's own key at two independent providers with node-ctl.
 - [ ] **6.** Back up a node's identity and recovery catalog to an owner-only directory with a CLI command.
 - [ ] **7.** Restore a node from that backup on a fresh root with no copy of the data.
@@ -107,6 +107,8 @@ guide, not in user help.
 
 ### 3. Build a three-identity process harness for Alice, Bob and Carol
 
+**Done**: `tests/support/cast.rs` (`Cast`, `Configs`).
+
 Extend `tests/support` with a `Cast` of three nodes:
 
 - **Alice:** reachable, providing Storage and wanted Storage.
@@ -117,6 +119,8 @@ The harness gives each node its own clock offset and finite grants, with trust s
 crash, restart, replace and log-scan any node. Later steps use it.
 
 ### 4. Exercise AT-E02 between processes: earn credits through wanted Storage, gain trust and spend them back
+
+**Done**: `at_e02_bob_earns_alice_credits_and_spends_them_back` in `tests/poc_process.rs`. Alice trusts Bob by operator command after seeing the settled contribution; a policy-driven trust raise is already covered by the policy tests.
 
 - Alice publishes wanted Storage paid in Alice credits. Bob holds none, trusts Alice and fulfils it with `node-ctl
   fulfil`.

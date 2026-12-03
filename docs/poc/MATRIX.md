@@ -26,7 +26,7 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 | Transport | Half-close, cancel, GOAWAY, resource limits, replay/tag failure | M | TR-05, TR-06, TR-09, TR-10, TR-12, TR-15; transport-integration | library, process | pass |
 | Peer Protocol | Metadata requests; quote hash; fixed and metered bounds | M/F | PP-05, PP-06, PP-07; CO-02 | library, endpoint | pass |
 | Peer Protocol | Detached bytes/text; malformed offsets | M | PP-01 to PP-04 | library, endpoint | pass |
-| Peer Protocol | Wanted-role reversal | M | PP-10; `a_client_earns_credits_by_fulfilling_wanted_storage` | endpoint, process | pass; spend-back at node level is step 4 |
+| Peer Protocol | Wanted-role reversal | M | PP-10; `a_client_earns_credits_by_fulfilling_wanted_storage` | endpoint, process | pass |
 | Peer Protocol | Failure versus unknown outcome | M | PP-09, PP-09A; minimum-node AT-E04 | endpoint, process | pass |
 | Board and Services | Provided/wanted offerings; separately retrieved definitions; field descriptions | M | BD-01 to BD-05, BD-07; SV-01, SV-07 | library | pass |
 | Board and Services | Unknown optional metadata; unsupported required semantics; stale terms | M | BD-06, BD-09; SV-02, SV-03, SV-11 | library | pass |
@@ -66,7 +66,7 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 | Case | Profile | Evidence | Status |
 |---|---|---|---|
 | AT-E01 minimum useful node | M | `node_process` (store "abc", restart, retrieve, renew, check, remove) | pass |
-| AT-E02 contribution and wanted-role reversal | M | `a_client_earns_credits_by_fulfilling_wanted_storage` earns credits | gap: trust after the contribution and spend-back at the same issuer, step 4 |
+| AT-E02 contribution and wanted-role reversal | M | `poc_process::at_e02_bob_earns_alice_credits_and_spends_them_back` | pass |
 | AT-E03 replacement-device recovery | F | library: ST-13, ID-10, `identity_recovery` | gap: node-level encryption, backup, restore and recovery, steps 5 to 8 |
 | AT-E04 local crash versus remote uncertainty | M | minimum-node AT-E04; SV-09 in every family | pass for Storage across processes; other families in library; step 14 extends it |
 | AT-E05 optional capabilities and shared formats | M/F | minimum-node AT-E05; `files_process` without a Discovery runtime | pass |
