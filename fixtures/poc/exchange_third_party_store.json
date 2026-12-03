@@ -1,0 +1,982 @@
+{
+  "balanceChanges": {
+    "bobOwnsAtCarol": 92,
+    "carolIssuedToAlice": 94,
+    "carolIssuedToBob": 92
+  },
+  "identities": {
+    "alice": "cr2se:BIXXJWSWJCJPX6ZWCMTAYGCP73ISMNQ5WCSDAPQFP3JV4X6P4FLA",
+    "bob": "cr2se:ICQIPPS5RE6B7ZQP6572YV5YATE2IWBXJCORKYGIOZCT3XXTV4ZQ",
+    "carol": "cr2se:MZMB34ENHXLFHTVOXH4ZOLMUKYB4BVWZFPUOKBNYEJPE2CKA4TMA"
+  },
+  "meaning": "Alice stores 3 bytes at Bob, paid with Carol's credits: quote, acceptance and result with Bob, and the transfer quote, acceptance and proof with Carol; Bob then confirms the transfer at Carol",
+  "price": 92,
+  "records": [
+    {
+      "decoded": {
+        "type": "board.get"
+      },
+      "direction": "out",
+      "hex": "01000000147b2274797065223a22626f6172642e676574227d",
+      "node": "alice",
+      "stream": 2
+    },
+    {
+      "decoded": {
+        "board": {
+          "identityEncryption": {
+            "bindingSignature": "EHWBGPDSVU7VCQUXYK4PEZ7BK3XVMS7AGLP54YYJ3D2WG5QD7GORQ73YRNNYW6EVVTX47REKCJSAMWEMDHB4M42NLRU6FKPSG236WAI",
+            "identityPublicKey": "ET6OBG73IOSNJDNSO6KHXN5MXSN72EMUKTLRTPSNXZCMKGIKEH4A",
+            "version": 1,
+            "x25519PublicKey": "EAZOBP3FHOLRAFMKLGQNH6AV5EHIJYBESOC3OL4GFYPFOBCX4YGA"
+          },
+          "providedServices": [
+            {
+              "checkPrice": 3,
+              "creditIssuer": "cr2se:MZMB34ENHXLFHTVOXH4ZOLMUKYB4BVWZFPUOKBNYEJPE2CKA4TMA",
+              "description": "Store requester-selected data for a requester-selected period.",
+              "id": "storage-standard",
+              "info": {
+                "checkResponseSeconds": 5,
+                "maximumBytes": 16384,
+                "maximumRetentionSeconds": 86400,
+                "maximumRetrieveBytes": 16384,
+                "maximumTotalRetentionSeconds": 604800,
+                "minimumRetentionSeconds": 1
+              },
+              "preconditions": [
+                "cr2se.identity"
+              ],
+              "pricing": {
+                "byteStorageDurationFactor": {
+                  "denominator": 2,
+                  "numerator": 1
+                },
+                "byteUsageFactor": {
+                  "denominator": 2,
+                  "numerator": 1
+                },
+                "minimumPrice": 1,
+                "model": "cr2se.storage.v1",
+                "removePrice": 2,
+                "renewalByteStorageDurationFactor": {
+                  "denominator": 2,
+                  "numerator": 1
+                },
+                "retrievalByteUsageFactor": {
+                  "denominator": 2,
+                  "numerator": 1
+                }
+              },
+              "service": "cr2se.storage",
+              "serviceVersion": 1
+            }
+          ],
+          "version": 1,
+          "wantedServices": []
+        },
+        "type": "board"
+      },
+      "direction": "in",
+      "hex": "01000004817b2274797065223a22626f617264222c22626f617264223a7b226964656e74697479456e6372797074696f6e223a7b2262696e64696e675369676e6174757265223a2245485742475044535655375643515558594b3450455a37424b3358564d533741474c50353459594a334432574735514437474f5251373359524e4e5957364556565458343752454b434a53414d57454d444842344d34324e4c525536464b505347323336574149222c226964656e746974795075626c69634b6579223a224554364f42473733494f534e4a444e534f364b48584e354d58534e3732454d554b544c525450534e585a434d4b47494b45483441222c2276657273696f6e223a312c227832353531395075626c69634b6579223a2245415a4f42503346484f4c5241464d4b4c47514e48364156354548494a594245534f43334f4c3447465950464f42435834594741227d2c2270726f76696465645365727669636573223a5b7b22636865636b5072696365223a332c22637265646974497373756572223a2263723273653a4d5a4d423334454e48584c464854564f5848345a4f4c4d554b5942344256575a4650554f4b424e59454a504532434b4134544d41222c226465736372697074696f6e223a2253746f7265207265717565737465722d73656c6563746564206461746120666f722061207265717565737465722d73656c656374656420706572696f642e222c226964223a2273746f726167652d7374616e64617264222c22696e666f223a7b22636865636b526573706f6e73655365636f6e6473223a352c226d6178696d756d4279746573223a31363338342c226d6178696d756d526574656e74696f6e5365636f6e6473223a38363430302c226d6178696d756d52657472696576654279746573223a31363338342c226d6178696d756d546f74616c526574656e74696f6e5365636f6e6473223a3630343830302c226d696e696d756d526574656e74696f6e5365636f6e6473223a317d2c22707265636f6e646974696f6e73223a5b2263723273652e6964656e74697479225d2c2270726963696e67223a7b226279746553746f726167654475726174696f6e466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c22627974655573616765466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c226d696e696d756d5072696365223a312c226d6f64656c223a2263723273652e73746f726167652e7631222c2272656d6f76655072696365223a322c2272656e6577616c4279746553746f726167654475726174696f6e466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c2272657472696576616c427974655573616765466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d7d2c2273657276696365223a2263723273652e73746f72616765222c227365727669636556657273696f6e223a317d5d2c2276657273696f6e223a312c2277616e7465645365727669636573223a5b5d7d7d",
+      "node": "alice",
+      "stream": 2
+    },
+    {
+      "decoded": {
+        "offeringId": "storage-standard",
+        "type": "service.get"
+      },
+      "direction": "out",
+      "hex": "01000000367b226f66666572696e674964223a2273746f726167652d7374616e64617264222c2274797065223a22736572766963652e676574227d",
+      "node": "alice",
+      "stream": 4
+    },
+    {
+      "decoded": {
+        "definition": {
+          "check": {
+            "description": "Challenge an active lease for the byte at one requester-selected offset and compare it locally with the original byte.",
+            "input": {
+              "fields": {
+                "leaseId": {
+                  "description": "Provider-generated 32-byte active lease identifier.",
+                  "type": "bytes"
+                },
+                "offset": {
+                  "description": "Zero-based offset of the challenged byte.",
+                  "type": "uint64"
+                }
+              },
+              "type": "object"
+            },
+            "output": {
+              "fields": {
+                "leaseId": {
+                  "description": "Lease identifier that was checked.",
+                  "type": "bytes"
+                },
+                "offset": {
+                  "description": "Zero-based offset that was checked.",
+                  "type": "uint64"
+                },
+                "outcome": {
+                  "description": "Requester-computed result: pass, fail, or inconclusive.",
+                  "type": "string"
+                },
+                "value": {
+                  "description": "One-byte provider evidence when evidence was returned.",
+                  "optional": true,
+                  "type": "bytes"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "description": "Store requester-selected data for a requester-selected period.",
+          "id": "storage-standard",
+          "input": {
+            "fields": {
+              "additionalSeconds": {
+                "description": "Whole seconds requested by renewal.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "contentHash": {
+                "description": "SHA-256 hash of the complete stored byte sequence.",
+                "optional": true,
+                "type": "bytes"
+              },
+              "data": {
+                "description": "Store data, streamed when necessary.",
+                "optional": true,
+                "type": "bytes"
+              },
+              "expectedExpiresAt": {
+                "description": "Current lease expiration expected by a renewal requester.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "leaseId": {
+                "description": "Provider-generated 32-byte lease identifier; omitted for store.",
+                "optional": true,
+                "type": "bytes"
+              },
+              "length": {
+                "description": "Number of bytes requested for retrieval.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "offset": {
+                "description": "Zero-based first byte offset for retrieval.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "operation": {
+                "description": "Operation: store, retrieve, renew, or remove.",
+                "type": "string"
+              },
+              "retentionSeconds": {
+                "description": "Requested initial retention in whole seconds.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "sizeBytes": {
+                "description": "Exact number of bytes in store data.",
+                "optional": true,
+                "type": "uint64"
+              }
+            },
+            "type": "object"
+          },
+          "output": {
+            "fields": {
+              "acceptedAt": {
+                "description": "Provider lease-acceptance time in Unix seconds.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "contentHash": {
+                "description": "SHA-256 hash of the complete stored byte sequence.",
+                "optional": true,
+                "type": "bytes"
+              },
+              "data": {
+                "description": "Exact bytes returned by retrieval.",
+                "optional": true,
+                "type": "bytes"
+              },
+              "expiresAt": {
+                "description": "Current lease expiration time in Unix seconds.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "leaseId": {
+                "description": "Provider-generated 32-byte lease identifier.",
+                "type": "bytes"
+              },
+              "offset": {
+                "description": "Zero-based offset of returned retrieval data.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "operation": {
+                "description": "Completed operation: store, retrieve, renew, or remove.",
+                "type": "string"
+              },
+              "previousExpiresAt": {
+                "description": "Expiration time immediately before a successful renewal.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "price": {
+                "description": "Credits charged for the successful operation.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "removed": {
+                "description": "True when the lease was ended successfully.",
+                "optional": true,
+                "type": "bool"
+              },
+              "sizeBytes": {
+                "description": "Complete stored-object size in bytes.",
+                "optional": true,
+                "type": "uint64"
+              }
+            },
+            "type": "object"
+          },
+          "service": "cr2se.storage",
+          "serviceVersion": 1
+        },
+        "type": "definition"
+      },
+      "direction": "in",
+      "hex": "0100000cb67b2274797065223a22646566696e6974696f6e222c22646566696e6974696f6e223a7b22636865636b223a7b226465736372697074696f6e223a224368616c6c656e676520616e20616374697665206c6561736520666f72207468652062797465206174206f6e65207265717565737465722d73656c6563746564206f666673657420616e6420636f6d70617265206974206c6f63616c6c79207769746820746865206f726967696e616c20627974652e222c22696e707574223a7b226669656c6473223a7b226c656173654964223a7b226465736372697074696f6e223a2250726f76696465722d67656e6572617465642033322d6279746520616374697665206c65617365206964656e7469666965722e222c2274797065223a226279746573227d2c226f6666736574223a7b226465736372697074696f6e223a225a65726f2d6261736564206f6666736574206f6620746865206368616c6c656e67656420627974652e222c2274797065223a2275696e743634227d7d2c2274797065223a226f626a656374227d2c226f7574707574223a7b226669656c6473223a7b226c656173654964223a7b226465736372697074696f6e223a224c65617365206964656e74696669657220746861742077617320636865636b65642e222c2274797065223a226279746573227d2c226f6666736574223a7b226465736372697074696f6e223a225a65726f2d6261736564206f666673657420746861742077617320636865636b65642e222c2274797065223a2275696e743634227d2c226f7574636f6d65223a7b226465736372697074696f6e223a225265717565737465722d636f6d707574656420726573756c743a20706173732c206661696c2c206f7220696e636f6e636c75736976652e222c2274797065223a22737472696e67227d2c2276616c7565223a7b226465736372697074696f6e223a224f6e652d627974652070726f76696465722065766964656e6365207768656e2065766964656e6365207761732072657475726e65642e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d7d2c2274797065223a226f626a656374227d7d2c226465736372697074696f6e223a2253746f7265207265717565737465722d73656c6563746564206461746120666f722061207265717565737465722d73656c656374656420706572696f642e222c226964223a2273746f726167652d7374616e64617264222c22696e707574223a7b226669656c6473223a7b226164646974696f6e616c5365636f6e6473223a7b226465736372697074696f6e223a2257686f6c65207365636f6e6473207265717565737465642062792072656e6577616c2e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c22636f6e74656e7448617368223a7b226465736372697074696f6e223a225348412d3235362068617368206f662074686520636f6d706c6574652073746f72656420627974652073657175656e63652e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d2c2264617461223a7b226465736372697074696f6e223a2253746f726520646174612c2073747265616d6564207768656e206e65636573736172792e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d2c226578706563746564457870697265734174223a7b226465736372697074696f6e223a2243757272656e74206c656173652065787069726174696f6e20657870656374656420627920612072656e6577616c207265717565737465722e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c226c656173654964223a7b226465736372697074696f6e223a2250726f76696465722d67656e6572617465642033322d62797465206c65617365206964656e7469666965723b206f6d697474656420666f722073746f72652e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d2c226c656e677468223a7b226465736372697074696f6e223a224e756d626572206f662062797465732072657175657374656420666f722072657472696576616c2e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c226f6666736574223a7b226465736372697074696f6e223a225a65726f2d62617365642066697273742062797465206f666673657420666f722072657472696576616c2e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c226f7065726174696f6e223a7b226465736372697074696f6e223a224f7065726174696f6e3a2073746f72652c2072657472696576652c2072656e65772c206f722072656d6f76652e222c2274797065223a22737472696e67227d2c22726574656e74696f6e5365636f6e6473223a7b226465736372697074696f6e223a2252657175657374656420696e697469616c20726574656e74696f6e20696e2077686f6c65207365636f6e64732e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c2273697a654279746573223a7b226465736372697074696f6e223a224578616374206e756d626572206f6620627974657320696e2073746f726520646174612e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d7d2c2274797065223a226f626a656374227d2c226f7574707574223a7b226669656c6473223a7b2261636365707465644174223a7b226465736372697074696f6e223a2250726f7669646572206c656173652d616363657074616e63652074696d6520696e20556e6978207365636f6e64732e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c22636f6e74656e7448617368223a7b226465736372697074696f6e223a225348412d3235362068617368206f662074686520636f6d706c6574652073746f72656420627974652073657175656e63652e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d2c2264617461223a7b226465736372697074696f6e223a2245786163742062797465732072657475726e65642062792072657472696576616c2e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d2c22657870697265734174223a7b226465736372697074696f6e223a2243757272656e74206c656173652065787069726174696f6e2074696d6520696e20556e6978207365636f6e64732e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c226c656173654964223a7b226465736372697074696f6e223a2250726f76696465722d67656e6572617465642033322d62797465206c65617365206964656e7469666965722e222c2274797065223a226279746573227d2c226f6666736574223a7b226465736372697074696f6e223a225a65726f2d6261736564206f6666736574206f662072657475726e65642072657472696576616c20646174612e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c226f7065726174696f6e223a7b226465736372697074696f6e223a22436f6d706c65746564206f7065726174696f6e3a2073746f72652c2072657472696576652c2072656e65772c206f722072656d6f76652e222c2274797065223a22737472696e67227d2c2270726576696f7573457870697265734174223a7b226465736372697074696f6e223a2245787069726174696f6e2074696d6520696d6d6564696174656c79206265666f72652061207375636365737366756c2072656e6577616c2e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c227072696365223a7b226465736372697074696f6e223a2243726564697473206368617267656420666f7220746865207375636365737366756c206f7065726174696f6e2e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c2272656d6f766564223a7b226465736372697074696f6e223a2254727565207768656e20746865206c656173652077617320656e646564207375636365737366756c6c792e222c226f7074696f6e616c223a747275652c2274797065223a22626f6f6c227d2c2273697a654279746573223a7b226465736372697074696f6e223a22436f6d706c6574652073746f7265642d6f626a6563742073697a6520696e2062797465732e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d7d2c2274797065223a226f626a656374227d2c2273657276696365223a2263723273652e73746f72616765222c227365727669636556657273696f6e223a317d7d",
+      "node": "alice",
+      "stream": 4
+    },
+    {
+      "decoded": {
+        "maximumFee": "200",
+        "order": "AefvfSygOKok+4fEf9FKHkJmWB3wjT3WU86uufmXLZRWA8DW2Svo5QW4Il5NCUDk2AovdNpWSJL7+zYTJgwYT/7RJjYdsKQwPgV+015fz+FWQKCHvl2JPB/mD/d/rFe4BMmkWDdInRVgyHZFPd7zrzMAAAAAAAAAyA==",
+        "ownerPublicKey": "nHhET731oTRJmpwm9yhrGOZs9AeDmrpS1dI1XafQ0JU=",
+        "signature": "O1r6nY0gDHFLiBbOeErH49SOxQ7MWKTwOsT1WyOtevityykgW1IRm9GFhbNVdrSiklvi04iOqGKmSp6t70bMDA==",
+        "type": "ledger.transfer"
+      },
+      "direction": "out",
+      "hex": "01000001837b226d6178696d756d466565223a22323030222c226f72646572223a2241656676665379674f4b6f6b2b3466456639464b486b4a6d574233776a5433575538367575666d584c5a5257413844573253766f35515734496c354e4355446b32416f76644e7057534a4c372b7a59544a677759542f37524a6a5964734b51775067562b303135667a2b4657514b4348766c324a50422f6d442f642f72466534424d6d6b574464496e52566779485a465064377a727a4d41414141414141414179413d3d222c226f776e65725075626c69634b6579223a226e486845543733316f54524a6d70776d39796872474f5a73394165446d7270533164493158616651304a553d222c227369676e6174757265223a224f3172366e5930674448464c6942624f654572483439534f7851374d574b54774f73543157794f746576697479796b67573149526d39474668624e56647253696b6c76693034694f71474b6d537036743730624d44413d3d222c2274797065223a226c65646765722e7472616e73666572227d",
+      "node": "alice",
+      "stream": 1
+    },
+    {
+      "decoded": {
+        "fee": "2",
+        "transferId": "5+99LKA4qiT7h8R/0UoeQg==",
+        "type": "ledger.transfer.quote"
+      },
+      "direction": "in",
+      "hex": "01000000527b22666565223a2232222c227472616e736665724964223a22352b39394c4b4134716954376838522f30556f6551673d3d222c2274797065223a226c65646765722e7472616e736665722e71756f7465227d",
+      "node": "alice",
+      "stream": 1
+    },
+    {
+      "decoded": {
+        "creditIssuer": "cr2se:MZMB34ENHXLFHTVOXH4ZOLMUKYB4BVWZFPUOKBNYEJPE2CKA4TMA",
+        "input": {
+          "contentHash": {
+            "$base64": "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+          },
+          "data": {
+            "$base64": "YWJj"
+          },
+          "operation": "store",
+          "retentionSeconds": "60",
+          "sizeBytes": "3"
+        },
+        "maximumPrice": "200",
+        "mode": "invoke",
+        "offeringId": "storage-standard",
+        "publisherId": "cr2se:ICQIPPS5RE6B7ZQP6572YV5YATE2IWBXJCORKYGIOZCT3XXTV4ZQ",
+        "service": "cr2se.storage",
+        "serviceVersion": 1,
+        "transferFee": "2",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "propose"
+      },
+      "direction": "out",
+      "hex": "01000001fe7b22637265646974497373756572223a2263723273653a4d5a4d423334454e48584c464854564f5848345a4f4c4d554b5942344256575a4650554f4b424e59454a504532434b4134544d41222c22696e707574223a7b22636f6e74656e7448617368223a7b2224626173653634223a22756e6757763438427a2b704251554465586134694937414459614f57463371637442442f596649414661303d227d2c2264617461223a7b2224626173653634223a2259574a6a227d2c226f7065726174696f6e223a2273746f7265222c22726574656e74696f6e5365636f6e6473223a223630222c2273697a654279746573223a2233227d2c226d6178696d756d5072696365223a22323030222c226d6f6465223a22696e766f6b65222c226f66666572696e674964223a2273746f726167652d7374616e64617264222c227075626c69736865724964223a2263723273653a494351495050533552453642375a5150363537325956355941544532495742584a434f524b5947494f5a43543358585456345a51222c2273657276696365223a2263723273652e73746f72616765222c227365727669636556657273696f6e223a312c227472616e73666572466565223a2232222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a2270726f706f7365227d",
+      "node": "alice",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "creditIssuer": "cr2se:MZMB34ENHXLFHTVOXH4ZOLMUKYB4BVWZFPUOKBNYEJPE2CKA4TMA",
+        "maximumPrice": "92",
+        "offering": {
+          "checkPrice": 3,
+          "creditIssuer": "cr2se:MZMB34ENHXLFHTVOXH4ZOLMUKYB4BVWZFPUOKBNYEJPE2CKA4TMA",
+          "description": "Store requester-selected data for a requester-selected period.",
+          "id": "storage-standard",
+          "info": {
+            "checkResponseSeconds": 5,
+            "maximumBytes": 16384,
+            "maximumRetentionSeconds": 86400,
+            "maximumRetrieveBytes": 16384,
+            "maximumTotalRetentionSeconds": 604800,
+            "minimumRetentionSeconds": 1
+          },
+          "preconditions": [
+            "cr2se.identity"
+          ],
+          "pricing": {
+            "byteStorageDurationFactor": {
+              "denominator": 2,
+              "numerator": 1
+            },
+            "byteUsageFactor": {
+              "denominator": 2,
+              "numerator": 1
+            },
+            "minimumPrice": 1,
+            "model": "cr2se.storage.v1",
+            "removePrice": 2,
+            "renewalByteStorageDurationFactor": {
+              "denominator": 2,
+              "numerator": 1
+            },
+            "retrievalByteUsageFactor": {
+              "denominator": 2,
+              "numerator": 1
+            }
+          },
+          "service": "cr2se.storage",
+          "serviceVersion": 1
+        },
+        "priceMode": "fixed",
+        "pricingInputs": {},
+        "quoteId": "tS56q7p7Q9sPnHAp/Rgv7lTfI9N2Zaq4mr/9AfG47AM=",
+        "transferFee": "2",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "quote"
+      },
+      "direction": "in",
+      "hex": "01000004137b22637265646974497373756572223a2263723273653a4d5a4d423334454e48584c464854564f5848345a4f4c4d554b5942344256575a4650554f4b424e59454a504532434b4134544d41222c226d6178696d756d5072696365223a223932222c226f66666572696e67223a7b22636865636b5072696365223a332c22637265646974497373756572223a2263723273653a4d5a4d423334454e48584c464854564f5848345a4f4c4d554b5942344256575a4650554f4b424e59454a504532434b4134544d41222c226465736372697074696f6e223a2253746f7265207265717565737465722d73656c6563746564206461746120666f722061207265717565737465722d73656c656374656420706572696f642e222c226964223a2273746f726167652d7374616e64617264222c22696e666f223a7b22636865636b526573706f6e73655365636f6e6473223a352c226d6178696d756d4279746573223a31363338342c226d6178696d756d526574656e74696f6e5365636f6e6473223a38363430302c226d6178696d756d52657472696576654279746573223a31363338342c226d6178696d756d546f74616c526574656e74696f6e5365636f6e6473223a3630343830302c226d696e696d756d526574656e74696f6e5365636f6e6473223a317d2c22707265636f6e646974696f6e73223a5b2263723273652e6964656e74697479225d2c2270726963696e67223a7b226279746553746f726167654475726174696f6e466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c22627974655573616765466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c226d696e696d756d5072696365223a312c226d6f64656c223a2263723273652e73746f726167652e7631222c2272656d6f76655072696365223a322c2272656e6577616c4279746553746f726167654475726174696f6e466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c2272657472696576616c427974655573616765466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d7d2c2273657276696365223a2263723273652e73746f72616765222c227365727669636556657273696f6e223a317d2c2270726963654d6f6465223a226669786564222c2270726963696e67496e70757473223a7b7d2c2271756f74654964223a227453353671377037513973506e4841702f526776376c546649394e325a6171346d722f394166473437414d3d222c227472616e73666572466565223a2232222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a2271756f7465227d",
+      "node": "alice",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "quoteHash": "UFfcYcMimYRn0FtK5f26bIKo8ZMMTn/+MiMU2ufMR8Q=",
+        "quoteId": "tS56q7p7Q9sPnHAp/Rgv7lTfI9N2Zaq4mr/9AfG47AM=",
+        "type": "accept"
+      },
+      "direction": "out",
+      "hex": "01000000857b2271756f746548617368223a225546666359634d696d59526e3046744b3566323662494b6f385a4d4d546e2f2b4d694d553275664d5238513d222c2271756f74654964223a227453353671377037513973506e4841702f526776376c546649394e325a6171346d722f394166473437414d3d222c2274797065223a22616363657074227d",
+      "node": "alice",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "type": "input.end"
+      },
+      "direction": "out",
+      "hex": "01000000147b2274797065223a22696e7075742e656e64227d",
+      "node": "alice",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "finalPrice": "92",
+        "output": {
+          "acceptedAt": "1796318734",
+          "contentHash": {
+            "$base64": "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+          },
+          "expiresAt": "1796318794",
+          "leaseId": {
+            "$base64": "5xkI0FQnUAauWbMSR4vMCUfXHLxj6IDFYudACntNqgc="
+          },
+          "operation": "store",
+          "price": "92",
+          "sizeBytes": "3"
+        },
+        "type": "result"
+      },
+      "direction": "in",
+      "hex": "01000001207b2266696e616c5072696365223a223932222c226f7574707574223a7b2261636365707465644174223a2231373936333138373334222c22636f6e74656e7448617368223a7b2224626173653634223a22756e6757763438427a2b704251554465586134694937414459614f57463371637442442f596649414661303d227d2c22657870697265734174223a2231373936333138373934222c226c656173654964223a7b2224626173653634223a2235786b493046516e5541617557624d535234764d43556658484c786a3649444659756441436e744e7167633d227d2c226f7065726174696f6e223a2273746f7265222c227072696365223a223932222c2273697a654279746573223a2233227d2c2274797065223a22726573756c74227d",
+      "node": "alice",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "type": "result.end"
+      },
+      "direction": "in",
+      "hex": "01000000157b2274797065223a22726573756c742e656e64227d",
+      "node": "alice",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "maximumFee": "2",
+        "order": "AYcjpsJqszXh7Zu/fSbMo15mWB3wjT3WU86uufmXLZRWA8DW2Svo5QW4Il5NCUDk2AovdNpWSJL7+zYTJgwYT/7RJjYdsKQwPgV+015fz+FWQKCHvl2JPB/mD/d/rFe4BMmkWDdInRVgyHZFPd7zrzMAAAAAAAAAXg==",
+        "ownerPublicKey": "nHhET731oTRJmpwm9yhrGOZs9AeDmrpS1dI1XafQ0JU=",
+        "signature": "RqIGXH4RtOniv31KM9eJD2lmYyr4RHX0W6yGk0oBVMR7/7kCZBmjHZIcs6g01cmn3ovQ/xOxqspp+a1HtoajDQ==",
+        "type": "ledger.transfer"
+      },
+      "direction": "out",
+      "hex": "01000001817b226d6178696d756d466565223a2232222c226f72646572223a224159636a70734a71737a5868375a752f6653624d6f31356d574233776a5433575538367575666d584c5a5257413844573253766f35515734496c354e4355446b32416f76644e7057534a4c372b7a59544a677759542f37524a6a5964734b51775067562b303135667a2b4657514b4348766c324a50422f6d442f642f72466534424d6d6b574464496e52566779485a465064377a727a4d41414141414141414158673d3d222c226f776e65725075626c69634b6579223a226e486845543733316f54524a6d70776d39796872474f5a73394165446d7270533164493158616651304a553d222c227369676e6174757265223a225271494758483452744f6e697633314b4d39654a44326c6d5979723452485830573679476b306f42564d52372f376b435a426d6a485a49637336673031636d6e336f76512f784f78717370702b613148746f616a44513d3d222c2274797065223a226c65646765722e7472616e73666572227d",
+      "node": "alice",
+      "stream": 3
+    },
+    {
+      "decoded": {
+        "fee": "2",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "ledger.transfer.quote"
+      },
+      "direction": "in",
+      "hex": "01000000527b22666565223a2232222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a226c65646765722e7472616e736665722e71756f7465227d",
+      "node": "alice",
+      "stream": 3
+    },
+    {
+      "decoded": {
+        "fee": "2",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "ledger.transfer.accept"
+      },
+      "direction": "out",
+      "hex": "01000000537b22666565223a2232222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a226c65646765722e7472616e736665722e616363657074227d",
+      "node": "alice",
+      "stream": 3
+    },
+    {
+      "decoded": {
+        "amount": "94",
+        "fee": "2",
+        "newOwnerId": "cr2se:ICQIPPS5RE6B7ZQP6572YV5YATE2IWBXJCORKYGIOZCT3XXTV4ZQ",
+        "ownerId": "cr2se:BIXXJWSWJCJPX6ZWCMTAYGCP73ISMNQ5WCSDAPQFP3JV4X6P4FLA",
+        "receivedAmount": "92",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "ledger.transfer.result"
+      },
+      "direction": "in",
+      "hex": "01000001087b22616d6f756e74223a223934222c22666565223a2232222c226e65774f776e65724964223a2263723273653a494351495050533552453642375a5150363537325956355941544532495742584a434f524b5947494f5a43543358585456345a51222c226f776e65724964223a2263723273653a424958584a5753574a434a5058365a57434d544159474350373349534d4e5135574353444150514650334a563458365034464c41222c227265636569766564416d6f756e74223a223932222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a226c65646765722e7472616e736665722e726573756c74227d",
+      "node": "alice",
+      "stream": 3
+    },
+    {
+      "decoded": {
+        "type": "board.get"
+      },
+      "direction": "in",
+      "hex": "01000000147b2274797065223a22626f6172642e676574227d",
+      "node": "bob",
+      "stream": 2
+    },
+    {
+      "decoded": {
+        "board": {
+          "identityEncryption": {
+            "bindingSignature": "EHWBGPDSVU7VCQUXYK4PEZ7BK3XVMS7AGLP54YYJ3D2WG5QD7GORQ73YRNNYW6EVVTX47REKCJSAMWEMDHB4M42NLRU6FKPSG236WAI",
+            "identityPublicKey": "ET6OBG73IOSNJDNSO6KHXN5MXSN72EMUKTLRTPSNXZCMKGIKEH4A",
+            "version": 1,
+            "x25519PublicKey": "EAZOBP3FHOLRAFMKLGQNH6AV5EHIJYBESOC3OL4GFYPFOBCX4YGA"
+          },
+          "providedServices": [
+            {
+              "checkPrice": 3,
+              "creditIssuer": "cr2se:MZMB34ENHXLFHTVOXH4ZOLMUKYB4BVWZFPUOKBNYEJPE2CKA4TMA",
+              "description": "Store requester-selected data for a requester-selected period.",
+              "id": "storage-standard",
+              "info": {
+                "checkResponseSeconds": 5,
+                "maximumBytes": 16384,
+                "maximumRetentionSeconds": 86400,
+                "maximumRetrieveBytes": 16384,
+                "maximumTotalRetentionSeconds": 604800,
+                "minimumRetentionSeconds": 1
+              },
+              "preconditions": [
+                "cr2se.identity"
+              ],
+              "pricing": {
+                "byteStorageDurationFactor": {
+                  "denominator": 2,
+                  "numerator": 1
+                },
+                "byteUsageFactor": {
+                  "denominator": 2,
+                  "numerator": 1
+                },
+                "minimumPrice": 1,
+                "model": "cr2se.storage.v1",
+                "removePrice": 2,
+                "renewalByteStorageDurationFactor": {
+                  "denominator": 2,
+                  "numerator": 1
+                },
+                "retrievalByteUsageFactor": {
+                  "denominator": 2,
+                  "numerator": 1
+                }
+              },
+              "service": "cr2se.storage",
+              "serviceVersion": 1
+            }
+          ],
+          "version": 1,
+          "wantedServices": []
+        },
+        "type": "board"
+      },
+      "direction": "out",
+      "hex": "01000004817b2274797065223a22626f617264222c22626f617264223a7b226964656e74697479456e6372797074696f6e223a7b2262696e64696e675369676e6174757265223a2245485742475044535655375643515558594b3450455a37424b3358564d533741474c50353459594a334432574735514437474f5251373359524e4e5957364556565458343752454b434a53414d57454d444842344d34324e4c525536464b505347323336574149222c226964656e746974795075626c69634b6579223a224554364f42473733494f534e4a444e534f364b48584e354d58534e3732454d554b544c525450534e585a434d4b47494b45483441222c2276657273696f6e223a312c227832353531395075626c69634b6579223a2245415a4f42503346484f4c5241464d4b4c47514e48364156354548494a594245534f43334f4c3447465950464f42435834594741227d2c2270726f76696465645365727669636573223a5b7b22636865636b5072696365223a332c22637265646974497373756572223a2263723273653a4d5a4d423334454e48584c464854564f5848345a4f4c4d554b5942344256575a4650554f4b424e59454a504532434b4134544d41222c226465736372697074696f6e223a2253746f7265207265717565737465722d73656c6563746564206461746120666f722061207265717565737465722d73656c656374656420706572696f642e222c226964223a2273746f726167652d7374616e64617264222c22696e666f223a7b22636865636b526573706f6e73655365636f6e6473223a352c226d6178696d756d4279746573223a31363338342c226d6178696d756d526574656e74696f6e5365636f6e6473223a38363430302c226d6178696d756d52657472696576654279746573223a31363338342c226d6178696d756d546f74616c526574656e74696f6e5365636f6e6473223a3630343830302c226d696e696d756d526574656e74696f6e5365636f6e6473223a317d2c22707265636f6e646974696f6e73223a5b2263723273652e6964656e74697479225d2c2270726963696e67223a7b226279746553746f726167654475726174696f6e466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c22627974655573616765466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c226d696e696d756d5072696365223a312c226d6f64656c223a2263723273652e73746f726167652e7631222c2272656d6f76655072696365223a322c2272656e6577616c4279746553746f726167654475726174696f6e466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c2272657472696576616c427974655573616765466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d7d2c2273657276696365223a2263723273652e73746f72616765222c227365727669636556657273696f6e223a317d5d2c2276657273696f6e223a312c2277616e7465645365727669636573223a5b5d7d7d",
+      "node": "bob",
+      "stream": 2
+    },
+    {
+      "decoded": {
+        "offeringId": "storage-standard",
+        "type": "service.get"
+      },
+      "direction": "in",
+      "hex": "01000000367b226f66666572696e674964223a2273746f726167652d7374616e64617264222c2274797065223a22736572766963652e676574227d",
+      "node": "bob",
+      "stream": 4
+    },
+    {
+      "decoded": {
+        "definition": {
+          "check": {
+            "description": "Challenge an active lease for the byte at one requester-selected offset and compare it locally with the original byte.",
+            "input": {
+              "fields": {
+                "leaseId": {
+                  "description": "Provider-generated 32-byte active lease identifier.",
+                  "type": "bytes"
+                },
+                "offset": {
+                  "description": "Zero-based offset of the challenged byte.",
+                  "type": "uint64"
+                }
+              },
+              "type": "object"
+            },
+            "output": {
+              "fields": {
+                "leaseId": {
+                  "description": "Lease identifier that was checked.",
+                  "type": "bytes"
+                },
+                "offset": {
+                  "description": "Zero-based offset that was checked.",
+                  "type": "uint64"
+                },
+                "outcome": {
+                  "description": "Requester-computed result: pass, fail, or inconclusive.",
+                  "type": "string"
+                },
+                "value": {
+                  "description": "One-byte provider evidence when evidence was returned.",
+                  "optional": true,
+                  "type": "bytes"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "description": "Store requester-selected data for a requester-selected period.",
+          "id": "storage-standard",
+          "input": {
+            "fields": {
+              "additionalSeconds": {
+                "description": "Whole seconds requested by renewal.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "contentHash": {
+                "description": "SHA-256 hash of the complete stored byte sequence.",
+                "optional": true,
+                "type": "bytes"
+              },
+              "data": {
+                "description": "Store data, streamed when necessary.",
+                "optional": true,
+                "type": "bytes"
+              },
+              "expectedExpiresAt": {
+                "description": "Current lease expiration expected by a renewal requester.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "leaseId": {
+                "description": "Provider-generated 32-byte lease identifier; omitted for store.",
+                "optional": true,
+                "type": "bytes"
+              },
+              "length": {
+                "description": "Number of bytes requested for retrieval.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "offset": {
+                "description": "Zero-based first byte offset for retrieval.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "operation": {
+                "description": "Operation: store, retrieve, renew, or remove.",
+                "type": "string"
+              },
+              "retentionSeconds": {
+                "description": "Requested initial retention in whole seconds.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "sizeBytes": {
+                "description": "Exact number of bytes in store data.",
+                "optional": true,
+                "type": "uint64"
+              }
+            },
+            "type": "object"
+          },
+          "output": {
+            "fields": {
+              "acceptedAt": {
+                "description": "Provider lease-acceptance time in Unix seconds.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "contentHash": {
+                "description": "SHA-256 hash of the complete stored byte sequence.",
+                "optional": true,
+                "type": "bytes"
+              },
+              "data": {
+                "description": "Exact bytes returned by retrieval.",
+                "optional": true,
+                "type": "bytes"
+              },
+              "expiresAt": {
+                "description": "Current lease expiration time in Unix seconds.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "leaseId": {
+                "description": "Provider-generated 32-byte lease identifier.",
+                "type": "bytes"
+              },
+              "offset": {
+                "description": "Zero-based offset of returned retrieval data.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "operation": {
+                "description": "Completed operation: store, retrieve, renew, or remove.",
+                "type": "string"
+              },
+              "previousExpiresAt": {
+                "description": "Expiration time immediately before a successful renewal.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "price": {
+                "description": "Credits charged for the successful operation.",
+                "optional": true,
+                "type": "uint64"
+              },
+              "removed": {
+                "description": "True when the lease was ended successfully.",
+                "optional": true,
+                "type": "bool"
+              },
+              "sizeBytes": {
+                "description": "Complete stored-object size in bytes.",
+                "optional": true,
+                "type": "uint64"
+              }
+            },
+            "type": "object"
+          },
+          "service": "cr2se.storage",
+          "serviceVersion": 1
+        },
+        "type": "definition"
+      },
+      "direction": "out",
+      "hex": "0100000cb67b2274797065223a22646566696e6974696f6e222c22646566696e6974696f6e223a7b22636865636b223a7b226465736372697074696f6e223a224368616c6c656e676520616e20616374697665206c6561736520666f72207468652062797465206174206f6e65207265717565737465722d73656c6563746564206f666673657420616e6420636f6d70617265206974206c6f63616c6c79207769746820746865206f726967696e616c20627974652e222c22696e707574223a7b226669656c6473223a7b226c656173654964223a7b226465736372697074696f6e223a2250726f76696465722d67656e6572617465642033322d6279746520616374697665206c65617365206964656e7469666965722e222c2274797065223a226279746573227d2c226f6666736574223a7b226465736372697074696f6e223a225a65726f2d6261736564206f6666736574206f6620746865206368616c6c656e67656420627974652e222c2274797065223a2275696e743634227d7d2c2274797065223a226f626a656374227d2c226f7574707574223a7b226669656c6473223a7b226c656173654964223a7b226465736372697074696f6e223a224c65617365206964656e74696669657220746861742077617320636865636b65642e222c2274797065223a226279746573227d2c226f6666736574223a7b226465736372697074696f6e223a225a65726f2d6261736564206f666673657420746861742077617320636865636b65642e222c2274797065223a2275696e743634227d2c226f7574636f6d65223a7b226465736372697074696f6e223a225265717565737465722d636f6d707574656420726573756c743a20706173732c206661696c2c206f7220696e636f6e636c75736976652e222c2274797065223a22737472696e67227d2c2276616c7565223a7b226465736372697074696f6e223a224f6e652d627974652070726f76696465722065766964656e6365207768656e2065766964656e6365207761732072657475726e65642e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d7d2c2274797065223a226f626a656374227d7d2c226465736372697074696f6e223a2253746f7265207265717565737465722d73656c6563746564206461746120666f722061207265717565737465722d73656c656374656420706572696f642e222c226964223a2273746f726167652d7374616e64617264222c22696e707574223a7b226669656c6473223a7b226164646974696f6e616c5365636f6e6473223a7b226465736372697074696f6e223a2257686f6c65207365636f6e6473207265717565737465642062792072656e6577616c2e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c22636f6e74656e7448617368223a7b226465736372697074696f6e223a225348412d3235362068617368206f662074686520636f6d706c6574652073746f72656420627974652073657175656e63652e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d2c2264617461223a7b226465736372697074696f6e223a2253746f726520646174612c2073747265616d6564207768656e206e65636573736172792e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d2c226578706563746564457870697265734174223a7b226465736372697074696f6e223a2243757272656e74206c656173652065787069726174696f6e20657870656374656420627920612072656e6577616c207265717565737465722e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c226c656173654964223a7b226465736372697074696f6e223a2250726f76696465722d67656e6572617465642033322d62797465206c65617365206964656e7469666965723b206f6d697474656420666f722073746f72652e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d2c226c656e677468223a7b226465736372697074696f6e223a224e756d626572206f662062797465732072657175657374656420666f722072657472696576616c2e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c226f6666736574223a7b226465736372697074696f6e223a225a65726f2d62617365642066697273742062797465206f666673657420666f722072657472696576616c2e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c226f7065726174696f6e223a7b226465736372697074696f6e223a224f7065726174696f6e3a2073746f72652c2072657472696576652c2072656e65772c206f722072656d6f76652e222c2274797065223a22737472696e67227d2c22726574656e74696f6e5365636f6e6473223a7b226465736372697074696f6e223a2252657175657374656420696e697469616c20726574656e74696f6e20696e2077686f6c65207365636f6e64732e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c2273697a654279746573223a7b226465736372697074696f6e223a224578616374206e756d626572206f6620627974657320696e2073746f726520646174612e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d7d2c2274797065223a226f626a656374227d2c226f7574707574223a7b226669656c6473223a7b2261636365707465644174223a7b226465736372697074696f6e223a2250726f7669646572206c656173652d616363657074616e63652074696d6520696e20556e6978207365636f6e64732e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c22636f6e74656e7448617368223a7b226465736372697074696f6e223a225348412d3235362068617368206f662074686520636f6d706c6574652073746f72656420627974652073657175656e63652e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d2c2264617461223a7b226465736372697074696f6e223a2245786163742062797465732072657475726e65642062792072657472696576616c2e222c226f7074696f6e616c223a747275652c2274797065223a226279746573227d2c22657870697265734174223a7b226465736372697074696f6e223a2243757272656e74206c656173652065787069726174696f6e2074696d6520696e20556e6978207365636f6e64732e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c226c656173654964223a7b226465736372697074696f6e223a2250726f76696465722d67656e6572617465642033322d62797465206c65617365206964656e7469666965722e222c2274797065223a226279746573227d2c226f6666736574223a7b226465736372697074696f6e223a225a65726f2d6261736564206f6666736574206f662072657475726e65642072657472696576616c20646174612e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c226f7065726174696f6e223a7b226465736372697074696f6e223a22436f6d706c65746564206f7065726174696f6e3a2073746f72652c2072657472696576652c2072656e65772c206f722072656d6f76652e222c2274797065223a22737472696e67227d2c2270726576696f7573457870697265734174223a7b226465736372697074696f6e223a2245787069726174696f6e2074696d6520696d6d6564696174656c79206265666f72652061207375636365737366756c2072656e6577616c2e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c227072696365223a7b226465736372697074696f6e223a2243726564697473206368617267656420666f7220746865207375636365737366756c206f7065726174696f6e2e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d2c2272656d6f766564223a7b226465736372697074696f6e223a2254727565207768656e20746865206c656173652077617320656e646564207375636365737366756c6c792e222c226f7074696f6e616c223a747275652c2274797065223a22626f6f6c227d2c2273697a654279746573223a7b226465736372697074696f6e223a22436f6d706c6574652073746f7265642d6f626a6563742073697a6520696e2062797465732e222c226f7074696f6e616c223a747275652c2274797065223a2275696e743634227d7d2c2274797065223a226f626a656374227d2c2273657276696365223a2263723273652e73746f72616765222c227365727669636556657273696f6e223a317d7d",
+      "node": "bob",
+      "stream": 4
+    },
+    {
+      "decoded": {
+        "creditIssuer": "cr2se:MZMB34ENHXLFHTVOXH4ZOLMUKYB4BVWZFPUOKBNYEJPE2CKA4TMA",
+        "input": {
+          "contentHash": {
+            "$base64": "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+          },
+          "data": {
+            "$base64": "YWJj"
+          },
+          "operation": "store",
+          "retentionSeconds": "60",
+          "sizeBytes": "3"
+        },
+        "maximumPrice": "200",
+        "mode": "invoke",
+        "offeringId": "storage-standard",
+        "publisherId": "cr2se:ICQIPPS5RE6B7ZQP6572YV5YATE2IWBXJCORKYGIOZCT3XXTV4ZQ",
+        "service": "cr2se.storage",
+        "serviceVersion": 1,
+        "transferFee": "2",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "propose"
+      },
+      "direction": "in",
+      "hex": "01000001fe7b22637265646974497373756572223a2263723273653a4d5a4d423334454e48584c464854564f5848345a4f4c4d554b5942344256575a4650554f4b424e59454a504532434b4134544d41222c22696e707574223a7b22636f6e74656e7448617368223a7b2224626173653634223a22756e6757763438427a2b704251554465586134694937414459614f57463371637442442f596649414661303d227d2c2264617461223a7b2224626173653634223a2259574a6a227d2c226f7065726174696f6e223a2273746f7265222c22726574656e74696f6e5365636f6e6473223a223630222c2273697a654279746573223a2233227d2c226d6178696d756d5072696365223a22323030222c226d6f6465223a22696e766f6b65222c226f66666572696e674964223a2273746f726167652d7374616e64617264222c227075626c69736865724964223a2263723273653a494351495050533552453642375a5150363537325956355941544532495742584a434f524b5947494f5a43543358585456345a51222c2273657276696365223a2263723273652e73746f72616765222c227365727669636556657273696f6e223a312c227472616e73666572466565223a2232222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a2270726f706f7365227d",
+      "node": "bob",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "creditIssuer": "cr2se:MZMB34ENHXLFHTVOXH4ZOLMUKYB4BVWZFPUOKBNYEJPE2CKA4TMA",
+        "maximumPrice": "92",
+        "offering": {
+          "checkPrice": 3,
+          "creditIssuer": "cr2se:MZMB34ENHXLFHTVOXH4ZOLMUKYB4BVWZFPUOKBNYEJPE2CKA4TMA",
+          "description": "Store requester-selected data for a requester-selected period.",
+          "id": "storage-standard",
+          "info": {
+            "checkResponseSeconds": 5,
+            "maximumBytes": 16384,
+            "maximumRetentionSeconds": 86400,
+            "maximumRetrieveBytes": 16384,
+            "maximumTotalRetentionSeconds": 604800,
+            "minimumRetentionSeconds": 1
+          },
+          "preconditions": [
+            "cr2se.identity"
+          ],
+          "pricing": {
+            "byteStorageDurationFactor": {
+              "denominator": 2,
+              "numerator": 1
+            },
+            "byteUsageFactor": {
+              "denominator": 2,
+              "numerator": 1
+            },
+            "minimumPrice": 1,
+            "model": "cr2se.storage.v1",
+            "removePrice": 2,
+            "renewalByteStorageDurationFactor": {
+              "denominator": 2,
+              "numerator": 1
+            },
+            "retrievalByteUsageFactor": {
+              "denominator": 2,
+              "numerator": 1
+            }
+          },
+          "service": "cr2se.storage",
+          "serviceVersion": 1
+        },
+        "priceMode": "fixed",
+        "pricingInputs": {},
+        "quoteId": "tS56q7p7Q9sPnHAp/Rgv7lTfI9N2Zaq4mr/9AfG47AM=",
+        "transferFee": "2",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "quote"
+      },
+      "direction": "out",
+      "hex": "01000004137b22637265646974497373756572223a2263723273653a4d5a4d423334454e48584c464854564f5848345a4f4c4d554b5942344256575a4650554f4b424e59454a504532434b4134544d41222c226d6178696d756d5072696365223a223932222c226f66666572696e67223a7b22636865636b5072696365223a332c22637265646974497373756572223a2263723273653a4d5a4d423334454e48584c464854564f5848345a4f4c4d554b5942344256575a4650554f4b424e59454a504532434b4134544d41222c226465736372697074696f6e223a2253746f7265207265717565737465722d73656c6563746564206461746120666f722061207265717565737465722d73656c656374656420706572696f642e222c226964223a2273746f726167652d7374616e64617264222c22696e666f223a7b22636865636b526573706f6e73655365636f6e6473223a352c226d6178696d756d4279746573223a31363338342c226d6178696d756d526574656e74696f6e5365636f6e6473223a38363430302c226d6178696d756d52657472696576654279746573223a31363338342c226d6178696d756d546f74616c526574656e74696f6e5365636f6e6473223a3630343830302c226d696e696d756d526574656e74696f6e5365636f6e6473223a317d2c22707265636f6e646974696f6e73223a5b2263723273652e6964656e74697479225d2c2270726963696e67223a7b226279746553746f726167654475726174696f6e466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c22627974655573616765466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c226d696e696d756d5072696365223a312c226d6f64656c223a2263723273652e73746f726167652e7631222c2272656d6f76655072696365223a322c2272656e6577616c4279746553746f726167654475726174696f6e466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d2c2272657472696576616c427974655573616765466163746f72223a7b2264656e6f6d696e61746f72223a322c226e756d657261746f72223a317d7d2c2273657276696365223a2263723273652e73746f72616765222c227365727669636556657273696f6e223a317d2c2270726963654d6f6465223a226669786564222c2270726963696e67496e70757473223a7b7d2c2271756f74654964223a227453353671377037513973506e4841702f526776376c546649394e325a6171346d722f394166473437414d3d222c227472616e73666572466565223a2232222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a2271756f7465227d",
+      "node": "bob",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "quoteHash": "UFfcYcMimYRn0FtK5f26bIKo8ZMMTn/+MiMU2ufMR8Q=",
+        "quoteId": "tS56q7p7Q9sPnHAp/Rgv7lTfI9N2Zaq4mr/9AfG47AM=",
+        "type": "accept"
+      },
+      "direction": "in",
+      "hex": "01000000857b2271756f746548617368223a225546666359634d696d59526e3046744b3566323662494b6f385a4d4d546e2f2b4d694d553275664d5238513d222c2271756f74654964223a227453353671377037513973506e4841702f526776376c546649394e325a6171346d722f394166473437414d3d222c2274797065223a22616363657074227d",
+      "node": "bob",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "type": "input.end"
+      },
+      "direction": "in",
+      "hex": "01000000147b2274797065223a22696e7075742e656e64227d",
+      "node": "bob",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "finalPrice": "92",
+        "output": {
+          "acceptedAt": "1796318734",
+          "contentHash": {
+            "$base64": "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+          },
+          "expiresAt": "1796318794",
+          "leaseId": {
+            "$base64": "5xkI0FQnUAauWbMSR4vMCUfXHLxj6IDFYudACntNqgc="
+          },
+          "operation": "store",
+          "price": "92",
+          "sizeBytes": "3"
+        },
+        "type": "result"
+      },
+      "direction": "out",
+      "hex": "01000001207b2266696e616c5072696365223a223932222c226f7574707574223a7b2261636365707465644174223a2231373936333138373334222c22636f6e74656e7448617368223a7b2224626173653634223a22756e6757763438427a2b704251554465586134694937414459614f57463371637442442f596649414661303d227d2c22657870697265734174223a2231373936333138373934222c226c656173654964223a7b2224626173653634223a2235786b493046516e5541617557624d535234764d43556658484c786a3649444659756441436e744e7167633d227d2c226f7065726174696f6e223a2273746f7265222c227072696365223a223932222c2273697a654279746573223a2233227d2c2274797065223a22726573756c74227d",
+      "node": "bob",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "type": "result.end"
+      },
+      "direction": "out",
+      "hex": "01000000157b2274797065223a22726573756c742e656e64227d",
+      "node": "bob",
+      "stream": 6
+    },
+    {
+      "decoded": {
+        "ownerId": "cr2se:BIXXJWSWJCJPX6ZWCMTAYGCP73ISMNQ5WCSDAPQFP3JV4X6P4FLA",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "ledger.transfer.get"
+      },
+      "direction": "out",
+      "hex": "010000008d7b226f776e65724964223a2263723273653a424958584a5753574a434a5058365a57434d544159474350373349534d4e5135574353444150514650334a563458365034464c41222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a226c65646765722e7472616e736665722e676574227d",
+      "node": "bob",
+      "stream": 1
+    },
+    {
+      "decoded": {
+        "amount": "94",
+        "fee": "2",
+        "newOwnerId": "cr2se:ICQIPPS5RE6B7ZQP6572YV5YATE2IWBXJCORKYGIOZCT3XXTV4ZQ",
+        "ownerId": "cr2se:BIXXJWSWJCJPX6ZWCMTAYGCP73ISMNQ5WCSDAPQFP3JV4X6P4FLA",
+        "receivedAmount": "92",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "ledger.transfer.result"
+      },
+      "direction": "in",
+      "hex": "01000001087b22616d6f756e74223a223934222c22666565223a2232222c226e65774f776e65724964223a2263723273653a494351495050533552453642375a5150363537325956355941544532495742584a434f524b5947494f5a43543358585456345a51222c226f776e65724964223a2263723273653a424958584a5753574a434a5058365a57434d544159474350373349534d4e5135574353444150514650334a563458365034464c41222c227265636569766564416d6f756e74223a223932222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a226c65646765722e7472616e736665722e726573756c74227d",
+      "node": "bob",
+      "stream": 1
+    },
+    {
+      "decoded": {
+        "maximumFee": "200",
+        "order": "AefvfSygOKok+4fEf9FKHkJmWB3wjT3WU86uufmXLZRWA8DW2Svo5QW4Il5NCUDk2AovdNpWSJL7+zYTJgwYT/7RJjYdsKQwPgV+015fz+FWQKCHvl2JPB/mD/d/rFe4BMmkWDdInRVgyHZFPd7zrzMAAAAAAAAAyA==",
+        "ownerPublicKey": "nHhET731oTRJmpwm9yhrGOZs9AeDmrpS1dI1XafQ0JU=",
+        "signature": "O1r6nY0gDHFLiBbOeErH49SOxQ7MWKTwOsT1WyOtevityykgW1IRm9GFhbNVdrSiklvi04iOqGKmSp6t70bMDA==",
+        "type": "ledger.transfer"
+      },
+      "direction": "in",
+      "hex": "01000001837b226d6178696d756d466565223a22323030222c226f72646572223a2241656676665379674f4b6f6b2b3466456639464b486b4a6d574233776a5433575538367575666d584c5a5257413844573253766f35515734496c354e4355446b32416f76644e7057534a4c372b7a59544a677759542f37524a6a5964734b51775067562b303135667a2b4657514b4348766c324a50422f6d442f642f72466534424d6d6b574464496e52566779485a465064377a727a4d41414141414141414179413d3d222c226f776e65725075626c69634b6579223a226e486845543733316f54524a6d70776d39796872474f5a73394165446d7270533164493158616651304a553d222c227369676e6174757265223a224f3172366e5930674448464c6942624f654572483439534f7851374d574b54774f73543157794f746576697479796b67573149526d39474668624e56647253696b6c76693034694f71474b6d537036743730624d44413d3d222c2274797065223a226c65646765722e7472616e73666572227d",
+      "node": "carol",
+      "stream": 1
+    },
+    {
+      "decoded": {
+        "fee": "2",
+        "transferId": "5+99LKA4qiT7h8R/0UoeQg==",
+        "type": "ledger.transfer.quote"
+      },
+      "direction": "out",
+      "hex": "01000000527b22666565223a2232222c227472616e736665724964223a22352b39394c4b4134716954376838522f30556f6551673d3d222c2274797065223a226c65646765722e7472616e736665722e71756f7465227d",
+      "node": "carol",
+      "stream": 1
+    },
+    {
+      "decoded": {
+        "maximumFee": "2",
+        "order": "AYcjpsJqszXh7Zu/fSbMo15mWB3wjT3WU86uufmXLZRWA8DW2Svo5QW4Il5NCUDk2AovdNpWSJL7+zYTJgwYT/7RJjYdsKQwPgV+015fz+FWQKCHvl2JPB/mD/d/rFe4BMmkWDdInRVgyHZFPd7zrzMAAAAAAAAAXg==",
+        "ownerPublicKey": "nHhET731oTRJmpwm9yhrGOZs9AeDmrpS1dI1XafQ0JU=",
+        "signature": "RqIGXH4RtOniv31KM9eJD2lmYyr4RHX0W6yGk0oBVMR7/7kCZBmjHZIcs6g01cmn3ovQ/xOxqspp+a1HtoajDQ==",
+        "type": "ledger.transfer"
+      },
+      "direction": "in",
+      "hex": "01000001817b226d6178696d756d466565223a2232222c226f72646572223a224159636a70734a71737a5868375a752f6653624d6f31356d574233776a5433575538367575666d584c5a5257413844573253766f35515734496c354e4355446b32416f76644e7057534a4c372b7a59544a677759542f37524a6a5964734b51775067562b303135667a2b4657514b4348766c324a50422f6d442f642f72466534424d6d6b574464496e52566779485a465064377a727a4d41414141414141414158673d3d222c226f776e65725075626c69634b6579223a226e486845543733316f54524a6d70776d39796872474f5a73394165446d7270533164493158616651304a553d222c227369676e6174757265223a225271494758483452744f6e697633314b4d39654a44326c6d5979723452485830573679476b306f42564d52372f376b435a426d6a485a49637336673031636d6e336f76512f784f78717370702b613148746f616a44513d3d222c2274797065223a226c65646765722e7472616e73666572227d",
+      "node": "carol",
+      "stream": 3
+    },
+    {
+      "decoded": {
+        "fee": "2",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "ledger.transfer.quote"
+      },
+      "direction": "out",
+      "hex": "01000000527b22666565223a2232222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a226c65646765722e7472616e736665722e71756f7465227d",
+      "node": "carol",
+      "stream": 3
+    },
+    {
+      "decoded": {
+        "fee": "2",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "ledger.transfer.accept"
+      },
+      "direction": "in",
+      "hex": "01000000537b22666565223a2232222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a226c65646765722e7472616e736665722e616363657074227d",
+      "node": "carol",
+      "stream": 3
+    },
+    {
+      "decoded": {
+        "amount": "94",
+        "fee": "2",
+        "newOwnerId": "cr2se:ICQIPPS5RE6B7ZQP6572YV5YATE2IWBXJCORKYGIOZCT3XXTV4ZQ",
+        "ownerId": "cr2se:BIXXJWSWJCJPX6ZWCMTAYGCP73ISMNQ5WCSDAPQFP3JV4X6P4FLA",
+        "receivedAmount": "92",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "ledger.transfer.result"
+      },
+      "direction": "out",
+      "hex": "01000001087b22616d6f756e74223a223934222c22666565223a2232222c226e65774f776e65724964223a2263723273653a494351495050533552453642375a5150363537325956355941544532495742584a434f524b5947494f5a43543358585456345a51222c226f776e65724964223a2263723273653a424958584a5753574a434a5058365a57434d544159474350373349534d4e5135574353444150514650334a563458365034464c41222c227265636569766564416d6f756e74223a223932222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a226c65646765722e7472616e736665722e726573756c74227d",
+      "node": "carol",
+      "stream": 3
+    },
+    {
+      "decoded": {
+        "ownerId": "cr2se:BIXXJWSWJCJPX6ZWCMTAYGCP73ISMNQ5WCSDAPQFP3JV4X6P4FLA",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "ledger.transfer.get"
+      },
+      "direction": "in",
+      "hex": "010000008d7b226f776e65724964223a2263723273653a424958584a5753574a434a5058365a57434d544159474350373349534d4e5135574353444150514650334a563458365034464c41222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a226c65646765722e7472616e736665722e676574227d",
+      "node": "carol",
+      "stream": 1
+    },
+    {
+      "decoded": {
+        "amount": "94",
+        "fee": "2",
+        "newOwnerId": "cr2se:ICQIPPS5RE6B7ZQP6572YV5YATE2IWBXJCORKYGIOZCT3XXTV4ZQ",
+        "ownerId": "cr2se:BIXXJWSWJCJPX6ZWCMTAYGCP73ISMNQ5WCSDAPQFP3JV4X6P4FLA",
+        "receivedAmount": "92",
+        "transferId": "hyOmwmqzNeHtm799JsyjXg==",
+        "type": "ledger.transfer.result"
+      },
+      "direction": "out",
+      "hex": "01000001087b22616d6f756e74223a223934222c22666565223a2232222c226e65774f776e65724964223a2263723273653a494351495050533552453642375a5150363537325956355941544532495742584a434f524b5947494f5a43543358585456345a51222c226f776e65724964223a2263723273653a424958584a5753574a434a5058365a57434d544159474350373349534d4e5135574353444150514650334a563458365034464c41222c227265636569766564416d6f756e74223a223932222c227472616e736665724964223a2268794f6d776d717a4e6548746d3739394a73796a58673d3d222c2274797065223a226c65646765722e7472616e736665722e726573756c74227d",
+      "node": "carol",
+      "stream": 1
+    }
+  ],
+  "transferFee": 2,
+  "version": 1
+}

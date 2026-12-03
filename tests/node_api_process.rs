@@ -392,10 +392,11 @@ fn a_dropped_session_leaves_the_commit_and_the_other_client_isolated() {
     p.start(Some(pp));
     k.start_args(None, &["--contact", &p.contact(pp)]);
     fund(&p, &k, 900_000);
+    let provider_id = p.id.clone();
     let connect = |api: &mut Api| {
         api.call(
             json!({"operation":"connection.open","address":"127.0.0.1","port":pp,
-            "expected_peer_id":p.id}),
+            "expected_peer_id":provider_id}),
         )["result"]["connection_id"]
             .as_str()
             .unwrap()
@@ -406,7 +407,7 @@ fn a_dropped_session_leaves_the_commit_and_the_other_client_isolated() {
     let data: Vec<u8> = (0..5000u32).map(|i| (i % 251) as u8).collect();
     let blob = first.put(&data);
     let store = json!({"operation":"service.invoke","connection_id":connection,"offering_id":"storage-standard",
-        "service":"cr2se.storage","service_version":1,"credit_issuer":p.id,"maximum_price":"500000",
+        "service":"cr2se.storage","service_version":1,"credit_issuer":provider_id,"maximum_price":"500000",
         "arguments":{"operation":"store","sizeBytes":"5000","retentionSeconds":"60",
             "contentHash":{"$base64":b64(&Sha256::digest(&data))},"data":{"$blob":blob,"length":"5000"}}});
     first.send(store);
@@ -420,22 +421,23 @@ fn a_dropped_session_leaves_the_commit_and_the_other_client_isolated() {
     }
     drop(first);
 
-    // The charge is exactly one store and both nodes agree on it once the dropped session is cleaned up.
-    let mut agreed = None;
-    for _ in 0..100 {
-        let issued = number(&support::balance(&p, &k), "issued");
-        let owned = number(&support::balance(&k, &p), "owned");
-        if issued < 900_000 && issued == owned {
-            agreed = Some(issued);
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    let remaining = agreed.expect("the two nodes never agreed on the accounting");
+    // The provider keeps the lease and charges exactly one store, and stays stable once the session is cleaned up. The
+    // client's own record of its credits either agrees, or, when the cancel from the dropped session beat the result, still
+    // shows the old amount: the provider is the authority and the outcome was never reported (AT-E04), so the record may
+    // be stale but never lower than what the provider charged.
+    std::thread::sleep(Duration::from_secs(3));
+    let remaining = number(&support::balance(&p, &k), "issued");
     let price = 900_000 - remaining;
     assert!((1..=500_000).contains(&price), "{price}");
-    std::thread::sleep(Duration::from_secs(2));
+    // The obligation is durable: the provider restarts and still shows the same single charge.
+    p.stop();
+    p.start(Some(pp));
     assert_eq!(number(&support::balance(&p, &k), "issued"), remaining);
+    let owned = number(&support::balance(&k, &p), "owned");
+    assert!(
+        owned == remaining || owned == 900_000,
+        "provider issued {remaining}, client owned {owned}"
+    );
 
     // The second client cannot see the first's blob and cannot exceed its own allowance; refusals charge nothing.
     let mut second = Api::open(api_port, &tokens[1]);
@@ -444,7 +446,7 @@ fn a_dropped_session_leaves_the_commit_and_the_other_client_isolated() {
     assert_eq!(code(&read), "invalid_handle", "{read}");
     let small = |maximum: &str| {
         json!({"operation":"service.invoke","connection_id":second_connection,"offering_id":"storage-standard",
-            "service":"cr2se.storage","service_version":1,"credit_issuer":p.id,"maximum_price":maximum,
+            "service":"cr2se.storage","service_version":1,"credit_issuer":provider_id,"maximum_price":maximum,
             "arguments":{"operation":"store","sizeBytes":"3","retentionSeconds":"60",
                 "contentHash":{"$base64":b64(&Sha256::digest(b"abc"))},"data":{"$base64":b64(b"abc")}}})
     };
@@ -457,4 +459,88 @@ fn a_dropped_session_leaves_the_commit_and_the_other_client_isolated() {
     drop(second);
     k.stop();
     p.stop();
+}
+
+// Golden capture 3: a Node API blob exchange as exact request and response lines. Handles and request IDs are chosen by
+// the node, so they appear as `$BLOB` and `$ID` in the fixture; everything else is byte for byte what crossed the socket.
+// Written to `fixtures/poc/node_api_blobs.json` when UPDATE_POC_FIXTURES is set.
+#[test]
+fn capture_a_blob_exchange() {
+    let dir = Dir::new("node-api-capture");
+    let api_port = free_port();
+    let config = format!(
+        r#"{{"version":1,"nodeApi":{{"listen":"127.0.0.1:{api_port}","clients":{{"app":{{"spending":1000,"perRequest":1000}}}}}}}}"#
+    );
+    let mut k = Node::init(&dir.0, "k", Some(&config));
+    let file = dir.0.join("app.token");
+    assert!(token(&k.root, "app", &["--create", file.to_str().unwrap()]));
+    let app = std::fs::read_to_string(file).unwrap().trim().to_string();
+    k.start(None);
+    let mut api = Api::open(api_port, &app);
+    // The exact bytes of the exchange: 5 bytes, a finish, an in-range read and a read running past the end.
+    let created = api.call(json!({"operation":"blob.create","length":"5"}));
+    let blob = created["result"]["blob_id"].as_str().unwrap().to_string();
+    let steps = [
+        (json!({"operation":"blob.create","length":"5"}), created),
+        {
+            let request =
+                json!({"operation":"blob.write","blob_id":blob,"offset":"0","data":b64(b"hello")});
+            let response = api.call(request.clone());
+            (request, response)
+        },
+        {
+            let request = json!({"operation":"blob.finish","blob_id":blob});
+            let response = api.call(request.clone());
+            (request, response)
+        },
+        {
+            let request = json!({"operation":"blob.read","blob_id":blob,"offset":"1","length":3});
+            let response = api.call(request.clone());
+            (request, response)
+        },
+        {
+            let request = json!({"operation":"blob.read","blob_id":blob,"offset":"4","length":2});
+            let response = api.call(request.clone());
+            (request, response)
+        },
+        {
+            let request = json!({"operation":"blob.close","blob_id":blob});
+            let response = api.call(request.clone());
+            (request, response)
+        },
+    ];
+    let normalize = |value: &Value| {
+        value
+            .to_string()
+            .replace(&blob, "$BLOB")
+            .parse::<Value>()
+            .unwrap()
+    };
+    let exchanges: Vec<Value> = steps
+        .iter()
+        .map(|(request, response)| {
+            let mut request = normalize(request);
+            let mut response = normalize(response);
+            request["id"] = json!("$ID");
+            response["id"] = json!("$ID");
+            json!({"request": request, "response": response})
+        })
+        .collect();
+    assert_eq!(exchanges[1]["response"]["result"]["written"], 5);
+    assert_eq!(exchanges[3]["response"]["result"]["data"], b64(b"ell"));
+    assert_eq!(exchanges[4]["response"]["result"]["data"], b64(b"o"));
+    let fixture = json!({
+        "version": 1,
+        "meaning": "A local application creates a 5-byte blob, writes 'hello', finishes it, reads 3 bytes at offset 1 \
+                    and a read running past the end (returns the one byte left), then closes it. Lines are JSON objects separated by LF; bytes \
+                    are padded standard Base64 and uint64 values are decimal strings.",
+        "exchanges": exchanges,
+    });
+    if std::env::var_os("UPDATE_POC_FIXTURES").is_some() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures/poc/node_api_blobs.json");
+        std::fs::write(path, serde_json::to_string_pretty(&fixture).unwrap() + "\n").unwrap();
+    }
+    drop(api);
+    k.stop();
 }

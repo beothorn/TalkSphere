@@ -299,6 +299,18 @@ fn pay_provider_in(node: &support::Node, issuer: &str) {
 // Alice, Carol issues `granted` credits to Alice while Alice records `owned`, and Alice reaches Bob over Bob's live
 // connection. `carol_env` adds environment to Carol, such as a crash point.
 fn e06_cast(name: &str, granted: u64, owned: u64, carol_env: &[(&str, &str)]) -> Cast {
+    e06_cast_tapped(name, granted, owned, carol_env, false)
+}
+
+// `e06_cast`, optionally with every node recording the Peer Protocol records it sends and receives into
+// `<root>.tap`, for the golden fixtures.
+fn e06_cast_tapped(
+    name: &str,
+    granted: u64,
+    owned: u64,
+    carol_env: &[(&str, &str)],
+    tap: bool,
+) -> Cast {
     let mut cast = Cast::new(
         name,
         Configs {
@@ -308,6 +320,15 @@ fn e06_cast(name: &str, granted: u64, owned: u64, carol_env: &[(&str, &str)]) ->
         0,
     );
     pay_provider_in(&cast.bob, &cast.carol.id);
+    if tap {
+        for node in [&mut cast.alice, &mut cast.bob, &mut cast.carol] {
+            let path = node.root.with_extension("tap");
+            node.env.push((
+                "TALKSPHERE_TEST_RECORD_TAP".into(),
+                path.to_str().unwrap().into(),
+            ));
+        }
+    }
     for (key, value) in carol_env {
         cast.carol.env.push(((*key).into(), (*value).into()));
     }
@@ -772,4 +793,130 @@ fn at_e07_every_family_in_one_workflow() {
     std::thread::sleep(Duration::from_secs(2));
     assert_eq!((owned(bob, carol), owned(bob, alice)), (at_carol, at_alice));
     assert_eq!(number(&bob.ctl(&["status"]).unwrap(), "unknownOutcomes"), 0);
+}
+
+// The records a node tapped (see `TALKSPHERE_TEST_RECORD_TAP`), each with its sender or receiver `node` name and, for a control
+// record, the decoded JSON body. Body records keep their hex only.
+fn tapped_records(node: &support::Node, name: &str) -> Vec<serde_json::Value> {
+    let text = std::fs::read_to_string(node.root.with_extension("tap")).unwrap_or_default();
+    text.lines()
+        .map(|line| {
+            let mut record: serde_json::Value = serde_json::from_str(line).unwrap();
+            let hex = record["hex"].as_str().unwrap().to_string();
+            let bytes: Vec<u8> = (0..hex.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+                .collect();
+            record["decoded"] = if bytes[0] == 1 {
+                serde_json::from_slice(&bytes[5..]).unwrap()
+            } else {
+                serde_json::Value::Null
+            };
+            record["node"] = name.into();
+            record
+        })
+        .collect()
+}
+
+// Write `fixture` as `fixtures/poc/<name>.json` when UPDATE_POC_FIXTURES is set; always require at least one record.
+fn keep_fixture(name: &str, fixture: &serde_json::Value) {
+    assert!(
+        !fixture["records"].as_array().unwrap().is_empty(),
+        "{name} captured no records"
+    );
+    if std::env::var_os("UPDATE_POC_FIXTURES").is_some() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures/poc")
+            .join(format!("{name}.json"));
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, serde_json::to_string_pretty(fixture).unwrap() + "\n").unwrap();
+    }
+}
+
+// Golden capture 1: the records of Alice's third-party store (AT-E06): the paid Storage exchange with Bob and the Ledger
+// transfer controls with Carol, with Carol's balance changes. The bytes carry this run's quote, signatures and times, so
+// they are fixtures to parse, not to reproduce.
+#[test]
+fn capture_the_third_party_store_exchange() {
+    let cast = e06_cast_tapped("poc-capture-e06", 1000, 1000, &[], true);
+    let (alice, bob, carol) = (&cast.alice, &cast.bob, &cast.carol);
+    let stored = e06_store(&cast);
+    assert_eq!(stored["settlementState"], "settled", "{stored}");
+    let price = number(&stored, "price");
+    Cast::eventually(
+        "Bob never confirmed the payment",
+        Duration::from_secs(20),
+        || number(&balance(bob, carol), "owned") == price,
+    );
+    std::thread::sleep(Duration::from_secs(1));
+    let mut records = tapped_records(alice, "alice");
+    records.extend(tapped_records(bob, "bob"));
+    records.extend(tapped_records(carol, "carol"));
+    let fixture = serde_json::json!({
+        "version": 1,
+        "meaning": "Alice stores 3 bytes at Bob, paid with Carol's credits: quote, acceptance and result with Bob, and the \
+                    transfer quote, acceptance and proof with Carol; Bob then confirms the transfer at Carol",
+        "identities": {"alice": alice.id, "bob": bob.id, "carol": carol.id},
+        "price": price, "transferFee": 2,
+        "balanceChanges": {
+            "carolIssuedToAlice": 1000 - number(&balance(carol, alice), "issued"),
+            "carolIssuedToBob": number(&balance(carol, bob), "issued"),
+            "bobOwnsAtCarol": number(&balance(bob, carol), "owned"),
+        },
+        "records": records,
+    });
+    keep_fixture("exchange_third_party_store", &fixture);
+}
+
+// Golden capture 2: a refused request. Bob grants Alice credits but does not trust her, so his policy denies her store and
+// Bob's answer is a failure record; Alice is charged nothing.
+#[test]
+fn capture_a_refused_exchange() {
+    let dir = support::Dir::new("poc-capture-refused");
+    let mut bob = support::Node::init(&dir.0, "bob", None);
+    let mut alice = support::Node::init(&dir.0, "alice", None);
+    for node in [&mut alice, &mut bob] {
+        node.env.push((
+            "TALKSPHERE_TEST_RECORD_TAP".into(),
+            node.root.with_extension("tap").to_str().unwrap().into(),
+        ));
+    }
+    let port = support::free_port();
+    bob.start(Some(port));
+    alice.start(None);
+    bob.ctl(&["grant", "--peer", &alice.id, "--amount", "1000"])
+        .unwrap();
+    alice
+        .ctl(&["own", "--peer", &bob.id, "--amount", "1000"])
+        .unwrap();
+    let contact = bob.contact(port);
+    let object = dir.0.join("object");
+    std::fs::write(&object, b"abc").unwrap();
+    // Bob's policy denies an untrusted requester, which the fetch itself may already report.
+    let _ = alice.ctl(&["fetch", "--contact", &contact]);
+    let refused = alice.ctl(&[
+        "store",
+        "--contact",
+        &contact,
+        "--file",
+        object.to_str().unwrap(),
+        "--retention-seconds",
+        "60",
+        "--max-spend",
+        "1000",
+    ]);
+    assert!(refused.is_err(), "{refused:?}");
+    std::thread::sleep(Duration::from_millis(500));
+    let mut records = tapped_records(&alice, "alice");
+    records.extend(tapped_records(&bob, "bob"));
+    let fixture = serde_json::json!({
+        "version": 1,
+        "meaning": "Alice asks Bob to store 3 bytes but Bob does not trust her, so he refuses with a failure record and \
+                    charges nothing",
+        "refusal": refused.unwrap_err(),
+        "balanceChanges": {"bobIssuedToAlice": 1000 - number(&balance(&bob, &alice), "issued")},
+        "records": records,
+    });
+    assert_eq!(fixture["balanceChanges"]["bobIssuedToAlice"], 0);
+    keep_fixture("exchange_refused", &fixture);
 }

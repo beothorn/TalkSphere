@@ -46,6 +46,7 @@ impl State {
                 end: false,
                 received_at: Instant::now(),
                 drained_at: None,
+                stream: scope.stream,
             },
             controls: 0,
             window: Instant::now(),
@@ -96,6 +97,9 @@ impl State {
                     let (consumed, record) = self.decoder.push(&bytes[offset..])?;
                     offset += consumed;
                     if let Some(record) = record {
+                        if let Ok(framed) = record.encode() {
+                            crate::test_hooks::tap_record("in", self.scope.stream, &framed);
+                        }
                         if matches!(record, Record::Control(_)) {
                             let now = Instant::now();
                             if now.duration_since(self.window) >= Duration::from_secs(1) {

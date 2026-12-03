@@ -16,3 +16,8 @@ service points. It prints one `crash matrix |` line per cell with `--nocapture`.
 
 `tests/abuse_process.rs` runs the guide's abuse cases over real nodes. Its expiry case waits the real 60-second retention:
 Storage measures retention in elapsed time, so the clock offset alone cannot expire a lease across a restart.
+
+`TALKSPHERE_TEST_RECORD_TAP=FILE` appends every Peer Protocol record a node sends or receives to FILE as JSON lines
+(`direction`, `stream`, `hex`). `UPDATE_POC_FIXTURES=1 cargo test --locked --test poc_fixtures --test poc_process
+capture_ --test node_api_process capture_` rewrites the golden fixtures in `fixtures/poc/` (see its README); without it
+the tests only check them.

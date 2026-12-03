@@ -20,7 +20,19 @@ pub struct Api {
 impl Api {
     // Connect to the node's API.
     pub fn connect(port: u16) -> Self {
-        let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        // The node prints its ready line a moment before its Node API listener accepts, so retry briefly.
+        let mut attempts = 0;
+        let stream = loop {
+            match TcpStream::connect(("127.0.0.1", port)) {
+                Ok(stream) => break stream,
+                Err(error) if attempts < 100 => {
+                    attempts += 1;
+                    let _ = error;
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Err(error) => panic!("the Node API never accepted: {error}"),
+            }
+        };
         stream
             .set_read_timeout(Some(Duration::from_secs(60)))
             .unwrap();

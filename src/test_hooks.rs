@@ -19,6 +19,8 @@ use std::{
 pub const CLOCK_OFFSET: &str = "TALKSPHERE_TEST_CLOCK_OFFSET_SECONDS";
 /// The environment variable naming the crash point.
 pub const CRASH_AT: &str = "TALKSPHERE_TEST_CRASH_AT";
+/// The environment variable naming a file that receives every Peer Protocol record this node sends or receives.
+pub const RECORD_TAP: &str = "TALKSPHERE_TEST_RECORD_TAP";
 /// Every crash point name.
 pub const POINTS: [&str; 6] = [
     "before_acceptance",
@@ -75,14 +77,52 @@ pub fn crash_point(point: &str) {
     }
 }
 
+/// Append one framed Peer Protocol record to the tap file, as a JSON line with its direction (`in` or `out`), stream
+/// and hex bytes; does nothing unless `TALKSPHERE_TEST_RECORD_TAP` names a file, and always in release builds.
+///
+/// `stream` is the wire stream number, so a fixture can group a request's records. The framed bytes are exactly what the
+/// application sent or received inside DATA, so they include quotes, signatures and times of that run. A failure to
+/// write is ignored: the tap must never change a node's behavior.
+pub fn tap_record(direction: &str, stream: u32, framed: &[u8]) {
+    use std::io::Write;
+    let Some(path) = tap_path() else { return };
+    let line = format!(
+        "{{\"direction\":\"{direction}\",\"stream\":{stream},\"hex\":\"{}\"}}\n",
+        framed
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    );
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = file.write_all(line.as_bytes());
+    }
+}
+
+// The tap file of this process, read once; absent in release builds.
+fn tap_path() -> Option<&'static std::path::PathBuf> {
+    static TAP: OnceLock<Option<std::path::PathBuf>> = OnceLock::new();
+    TAP.get_or_init(|| {
+        if cfg!(debug_assertions) {
+            std::env::var_os(RECORD_TAP).map(Into::into)
+        } else {
+            None
+        }
+    })
+    .as_ref()
+}
+
 /// Warn when either hook is active, so a node run with them is never mistaken for a normal one.
 pub fn announce() {
     let hooks = hooks();
-    if hooks.offset != 0 || hooks.crash_at.is_some() {
+    if hooks.offset != 0 || hooks.crash_at.is_some() || tap_path().is_some() {
         tracing::warn!(
             offset_seconds = hooks.offset,
             crash_at = hooks.crash_at.as_deref().unwrap_or(""),
-            "Test hooks are active: the clock or crash behavior of this node is not normal"
+            "Test hooks are active: the clock, crash behavior or record tap of this node is not normal"
         );
     }
 }

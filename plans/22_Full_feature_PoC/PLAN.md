@@ -60,8 +60,8 @@ separate work, as the guide says.
 - [x] **15.** Run the abuse cases across processes.
 - [x] **16.** Exercise AT-E07 as one full-family workflow over processes.
 - [x] **17.** Extend AT-E08 to two Node API clients with separate permissions and a session dropped after commit.
-- [ ] **18.** Close the remaining feature-matrix gaps from the inventory, one module per commit.
-- [ ] **19.** Capture golden byte fixtures of Peer Protocol records, values, quotes, failures, controls and Node API exchanges.
+- [x] **18.** Close the remaining feature-matrix gaps from the inventory, one module per commit.
+- [x] **19.** Capture golden byte fixtures of Peer Protocol records, values, quotes, failures, controls and Node API exchanges.
 - [ ] **20.** Write an independent Python codec that reproduces every published vector and golden fixture.
 - [ ] **21.** Drive a node through the Node API from an independent Python client.
 - [ ] **22.** Write a reproducible build, run and restore runbook and check it on a fresh checkout.
@@ -281,7 +281,7 @@ further spending.
 
 ### 17. Extend AT-E08 to two Node API clients with separate permissions and a session dropped after commit
 
-**Done**: `node_api_process::a_dropped_session_leaves_the_commit_and_the_other_client_isolated`. The provider keeps the lease and charges one store, both nodes agree on the amount after the session is cleaned up, and a second client with a 1000-credit allowance gets `invalid_handle` for the first's blob and `resource_limit` above its allowance, including at the uint64 maximum, with nothing charged.
+**Done**: `node_api_process::a_dropped_session_leaves_the_commit_and_the_other_client_isolated`. The provider charges exactly one store and still shows it after a restart. When the dropped session's cancel beats the result, the client's own record of its credits can stay at the old amount (never below the provider's charge): the provider is the authority and the outcome was never reported, as in AT-E04. A second client with a 1000-credit allowance gets `invalid_handle` for the first's blob and `resource_limit` above its allowance, including at the uint64 maximum, with nothing charged.
 
 Two clients with different allowances run a full Storage exchange. The first drops its session after the remote
 commit. Assert:
@@ -292,10 +292,14 @@ commit. Assert:
 
 ### 18. Close the remaining feature-matrix gaps from the inventory, one module per commit
 
+**Done**: after steps 2 to 17 the matrix lists no module gap; the only open rows are the second codec and the golden fixtures (steps 19 to 21). Nothing needed a new feature.
+
 Each gap from step 1 gets a test, and, when behavior is missing, the smallest change that makes it pass. One commit per
 module, each updating `docs/poc/MATRIX.md`. A gap that needs a new feature is reported to the user before it is built.
 
 ### 19. Capture golden byte fixtures of Peer Protocol records, values, quotes, failures, controls and Node API exchanges
+
+**Done** in `fixtures/poc/` (see its README). Real bytes come from a debug-only record tap (`TALKSPHERE_TEST_RECORD_TAP`) on real node processes: a third-party store with its quote, acceptance, result and Ledger transfer controls and a refusal. Typed values and framing come from the library encoders and are reproducible byte for byte. Claim controls are not captured (they need an issued claim certificate); library tests cover them.
 
 Record real bytes from TalkSphere nodes into `fixtures/poc/`. They cover:
 

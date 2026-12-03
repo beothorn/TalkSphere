@@ -96,6 +96,8 @@ pub struct Output {
     pub(super) end: bool,
     pub(super) received_at: std::time::Instant,
     pub(super) drained_at: Option<std::time::Instant>,
+    /// Wire stream number, recorded only by the debug-build record tap.
+    pub(super) stream: u32,
 }
 impl Output {
     /// Observe when Transport supplied the bytes completing the current received record, before worker queue delay.
@@ -121,7 +123,11 @@ impl Output {
         if self.end {
             return Err(Error::Conflict);
         }
-        self.queue.enqueue(record)
+        self.queue.enqueue(record)?;
+        if let Ok(framed) = record.encode() {
+            crate::test_hooks::tap_record("out", self.stream, &framed);
+        }
+        Ok(())
     }
     /// Request local END after all already queued records; this is not a delivery acknowledgement.
     pub fn end(&mut self) {

@@ -725,6 +725,7 @@ fn invalid_configuration_and_terminal_output_are_explicit() {
         end: false,
         received_at: Instant::now(),
         drained_at: None,
+        stream: 1,
     };
     assert_eq!(output.available(), 16);
     assert_eq!(output.queue().pending(), 0);

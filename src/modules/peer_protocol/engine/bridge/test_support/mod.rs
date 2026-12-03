@@ -7,6 +7,7 @@ pub(in crate::modules::peer_protocol) fn output(maximum: usize) -> Output {
         end: false,
         received_at: Instant::now(),
         drained_at: None,
+        stream: 1,
     }
 }
 // Consume complete locally queued records for handler unit tests, independent of socket authentication evidence.

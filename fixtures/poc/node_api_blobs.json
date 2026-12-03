@@ -1,0 +1,96 @@
+{
+  "exchanges": [
+    {
+      "request": {
+        "id": "$ID",
+        "length": "5",
+        "operation": "blob.create"
+      },
+      "response": {
+        "id": "$ID",
+        "ok": true,
+        "result": {
+          "blob_id": "$BLOB"
+        }
+      }
+    },
+    {
+      "request": {
+        "blob_id": "$BLOB",
+        "data": "aGVsbG8=",
+        "id": "$ID",
+        "offset": "0",
+        "operation": "blob.write"
+      },
+      "response": {
+        "id": "$ID",
+        "ok": true,
+        "result": {
+          "written": 5
+        }
+      }
+    },
+    {
+      "request": {
+        "blob_id": "$BLOB",
+        "id": "$ID",
+        "operation": "blob.finish"
+      },
+      "response": {
+        "id": "$ID",
+        "ok": true,
+        "result": {
+          "length": "5"
+        }
+      }
+    },
+    {
+      "request": {
+        "blob_id": "$BLOB",
+        "id": "$ID",
+        "length": 3,
+        "offset": "1",
+        "operation": "blob.read"
+      },
+      "response": {
+        "id": "$ID",
+        "ok": true,
+        "result": {
+          "data": "ZWxs",
+          "eof": false
+        }
+      }
+    },
+    {
+      "request": {
+        "blob_id": "$BLOB",
+        "id": "$ID",
+        "length": 2,
+        "offset": "4",
+        "operation": "blob.read"
+      },
+      "response": {
+        "id": "$ID",
+        "ok": true,
+        "result": {
+          "data": "bw==",
+          "eof": true
+        }
+      }
+    },
+    {
+      "request": {
+        "blob_id": "$BLOB",
+        "id": "$ID",
+        "operation": "blob.close"
+      },
+      "response": {
+        "id": "$ID",
+        "ok": true,
+        "result": {}
+      }
+    }
+  ],
+  "meaning": "A local application creates a 5-byte blob, writes 'hello', finishes it, reads 3 bytes at offset 1 and a read running past the end (returns the one byte left), then closes it. Lines are JSON objects separated by LF; bytes are padded standard Base64 and uint64 values are decimal strings.",
+  "version": 1
+}

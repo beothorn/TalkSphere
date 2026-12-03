@@ -91,7 +91,7 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 |---|---|
 | Transport, Cryptography, Discovery, File Sharing, Feeds and Peer Protocol vectors reproduced by TalkSphere | pass (module acceptance) |
 | Same vectors reproduced by a second, independently written codec | gap: step 20 |
-| Golden fixtures of new Peer Protocol records and Node API exchanges | gap: steps 19 and 20 |
+| Golden fixtures of new Peer Protocol records and Node API exchanges | `fixtures/poc/` written and checked (step 19); second codec reproduces them: gap, step 20 |
 
 ## Specification review
 
