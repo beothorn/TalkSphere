@@ -413,3 +413,37 @@ fn node_api_help_and_tokens() {
     assert!(output(&["--revoke"]).status.success());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// The backup topic is reachable under every spelling, and both commands refuse bad syntax with status 2 and a missing
+// root or backup with status 1.
+#[test]
+fn backup_help_and_refusals() {
+    let topic = successful_stdout(&["help", "node-backup"]);
+    for name in ["backup", "restore", "node-restore", "--backup"] {
+        assert_eq!(successful_stdout(&["help", name]), topic, "{name}");
+    }
+    assert!(topic.contains("not encrypted") && topic.contains("stopped"));
+    assert_eq!(
+        run(&["node-backup", "--node-root", "r"]).status.code(),
+        Some(2)
+    );
+    let missing = std::env::temp_dir().join(format!("talksphere-no-node-{}", std::process::id()));
+    let output = missing.with_extension("backup");
+    let refused = run(&[
+        "node-backup",
+        "--node-root",
+        missing.to_str().unwrap(),
+        "--output",
+        output.to_str().unwrap(),
+    ]);
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(!output.exists());
+    let refused = run(&[
+        "node-restore",
+        "--backup",
+        output.to_str().unwrap(),
+        "--node-root",
+        missing.to_str().unwrap(),
+    ]);
+    assert_eq!(refused.status.code(), Some(1));
+}

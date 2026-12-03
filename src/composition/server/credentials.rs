@@ -62,9 +62,11 @@ pub fn load(config: &Config, stored_contacts: bool) -> Result<Credentials, Failu
     let sign = provider
         .grant::<Sign>(&admin, &handle, 65548)
         .map_err(|_| Failure::Identity)?;
-    // Agreement budget: one 32-byte remote key per message payload; service modules share this identity through `protected()`.
+    // Decrypt budget per call: a 32-byte remote key for agreement (message payloads), or a whole generic envelope sealed to
+    // this node (objects it stored encrypted), up to Identity's own envelope limit. Service modules share this identity
+    // through `protected()`.
     let decrypt = provider
-        .grant::<Decrypt>(&admin, &handle, 64)
+        .grant::<Decrypt>(&admin, &handle, 65536)
         .map_err(|_| Failure::Identity)?;
     let identity = TransportIdentity::new(provider, handle, read, sign)
         .and_then(|identity| identity.with_decrypt(decrypt))

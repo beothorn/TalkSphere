@@ -15,3 +15,9 @@
 
 Private keys never leave Identity. Each operation is bounded by Identity's per-operation
 byte limits (65548 bytes to sign, one 32-byte remote key per agreement).
+
+`SelfEnvelope` seals the node's own data to its persistent key with the generic CR2SE identity envelope (148 bytes
+larger than the plaintext, at most `MAXIMUM_SELF_SEALED_BYTES` of plaintext): `seal_to_self(plaintext)` uses only the
+node's public credential, and `open_from_self(object)` authenticates the whole envelope through Identity's decrypt
+authority before returning anything. Every `NodeAuthority` provides it, so the node identity alone (for example
+restored from a backup) can open what it sealed.

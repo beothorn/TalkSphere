@@ -155,7 +155,7 @@ pub fn describe(root: &Path) -> Result<String, String> {
 }
 
 // Create the root owner-only, or accept an existing empty directory; anything else is refused untouched.
-fn prepare_root(root: &Path) -> Result<(), String> {
+pub(crate) fn prepare_root(root: &Path) -> Result<(), String> {
     tracing::trace!("Preparing the node root directory");
     match std::fs::read_dir(root) {
         Ok(mut entries) => {
@@ -184,7 +184,7 @@ pub(crate) fn create_identity(path: &Path) -> Result<IdentityId, String> {
 }
 
 // Write a new owner-only file; an existing file is never replaced.
-fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
     tracing::trace!("Writing a private node file");
     let mut file = std::fs::OpenOptions::new()
         .write(true)

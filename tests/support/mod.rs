@@ -79,6 +79,21 @@ impl Node {
         }
     }
 
+    // A node whose root already exists, such as one restored from a backup.
+    pub fn existing(root: &Path) -> Self {
+        Self {
+            root: root.to_path_buf(),
+            id: std::fs::read_to_string(root.join("public-id"))
+                .unwrap()
+                .trim()
+                .to_string(),
+            child: None,
+            lines: Arc::default(),
+            port: 0,
+            env: Vec::new(),
+        }
+    }
+
     // Write this node's peer policy document; it takes effect at the next start.
     pub fn set_policy(&self, document: &str) {
         std::fs::write(self.root.join("policy.json"), document).unwrap();

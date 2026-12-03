@@ -29,6 +29,45 @@ pub(super) fn show(_root: &Path) -> Result<String, String> {
     Err("the node is unsupported on this platform".into())
 }
 
+// Back up a stopped node's identity and recovery catalog into a new owner-only directory.
+#[cfg(target_os = "linux")]
+pub(super) fn backup(root: &Path, output: &Path) -> Result<String, String> {
+    use crate::{composition::node::backup, modules::identity::text};
+    tracing::trace!("Executing a node backup");
+    backup::backup(root, output).map(|id| {
+        format!(
+            "backed up {} into {}; it holds the node's private keys: keep it as secret as the node itself\n",
+            text::format(id),
+            output.display()
+        )
+    })
+}
+// Restore a node from its backup into a new root.
+#[cfg(target_os = "linux")]
+pub(super) fn restore(backup: &Path, root: &Path, config: Option<&Path>) -> Result<String, String> {
+    use crate::{
+        composition::node::{backup, init},
+        modules::identity::text,
+    };
+    tracing::trace!("Executing a node restore");
+    let document = config.map(init::read_document).transpose()?;
+    backup::restore(backup, root, document.as_deref()).map(|id| format!("{}\n", text::format(id)))
+}
+// Unsupported platforms have no node.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn backup(_root: &Path, _output: &Path) -> Result<String, String> {
+    Err("the node is unsupported on this platform".into())
+}
+// Unsupported platforms have no node.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn restore(
+    _backup: &Path,
+    _root: &Path,
+    _config: Option<&Path>,
+) -> Result<String, String> {
+    Err("the node is unsupported on this platform".into())
+}
+
 /// What `node-api-token` does for one client.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum TokenAction {

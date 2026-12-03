@@ -47,10 +47,10 @@ separate work, as the guide says.
 - [x] **2.** Add a test-only clock offset and named crash points to node processes, off in release builds.
 - [x] **3.** Build a three-identity process harness for Alice, Bob and Carol.
 - [x] **4.** Exercise AT-E02 between processes: earn credits through wanted Storage, gain trust and spend them back.
-- [ ] **5.** Store an object encrypted to the node's own key at two independent providers with node-ctl.
-- [ ] **6.** Back up a node's identity and recovery catalog to an owner-only directory with a CLI command.
-- [ ] **7.** Restore a node from that backup on a fresh root with no copy of the data.
-- [ ] **8.** Exercise AT-E03: recover the object from Carol with Alice offline, then restore redundancy elsewhere.
+- [x] **5.** Store an object encrypted to the node's own key at two independent providers with node-ctl.
+- [x] **6.** Back up a node's identity and recovery catalog to an owner-only directory with a CLI command.
+- [x] **7.** Restore a node from that backup on a fresh root with no copy of the data.
+- [x] **8.** Exercise AT-E03: recover the object from Carol with Alice offline, then restore redundancy elsewhere.
 - [ ] **9.** Pay for a service with third-party credits through a signed single-invocation transfer.
 - [ ] **10.** Exercise AT-E06 between processes, including refusal, loss, forgery and payment-ID reuse.
 - [ ] **11.** Support third-party payment in the Node API ports.
@@ -132,12 +132,16 @@ crash, restart, replace and log-scan any node. Later steps use it.
 
 ### 5. Store an object encrypted to the node's own key at two independent providers with node-ctl
 
+**Done.** `node-ctl store --encrypt` seals with the generic identity envelope (148 bytes of overhead) through a new `SelfEnvelope` on the node authority; the catalog records `cr2se.identity-envelope.v1`, and `retrieve` decrypts a whole object after its hash verifies. This needed the node's Identity decrypt capability raised from 64 bytes (key agreement only) to 65536 bytes per call, so whole envelopes can be opened.
+
 Add `node-ctl store --encrypt`. It seals the file to the node's persistent encryption key with the existing generic
 envelope before hashing, and records the encryption format in the lease catalog. `retrieve` decrypts after the hash
 and the authentication tag verify. Storing at Alice and at Carol makes two independent replicas. Two leases at one
 provider never count as two (AT-E03). Test the seal round trip, tampering and catalog fields.
 
 ### 6. Back up a node's identity and recovery catalog to an owner-only directory with a CLI command
+
+**Done**: `talksphere node-backup` in `src/composition/node/backup.rs`. The backup also carries the replica data key and the credits owned at each cataloged provider, so a restored node can pay for retrieval.
 
 Add `talksphere node-backup --node-root DIR --output NEW_DIR`. It copies the protected identity keys and a recovery
 catalog into a new owner-only directory. The catalog holds each lease's provider ID, endpoint, lease ID, hash,
@@ -152,6 +156,8 @@ password KDF and adding one is a separate decision. Test permissions, contents a
 
 ### 7. Restore a node from that backup on a fresh root with no copy of the data
 
+**Done**: `talksphere node-restore`. A failed restore leaves no `public-id`, so the root cannot be started.
+
 Add `talksphere node-restore --backup DIR --node-root NEW_ROOT [--config FILE]`. It creates a node root with the same
 identity and the restored catalog, and no object data. Refuse:
 
@@ -162,6 +168,8 @@ identity and the restored catalog, and no object data. Refuse:
 Test that the restored node proves the same identity to peers.
 
 ### 8. Exercise AT-E03: recover the object from Carol with Alice offline, then restore redundancy elsewhere
+
+**Done**: `at_e03_bob_recovers_on_a_fresh_node_with_alice_offline` in `tests/poc_process.rs`, with Dave as the new provider. The byte check verifies the envelope's first version byte. The rule that two leases at one provider never count twice is shown as distinct providers in the catalog; the library ST-13 test asserts the counting rule itself.
 
 The full end-to-end story:
 

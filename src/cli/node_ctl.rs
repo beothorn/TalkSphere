@@ -25,7 +25,7 @@ const ACTIONS: &[(&str, &[&str], &[&str])] = &[
     (
         "store",
         &["--contact", "--file", "--retention-seconds", "--max-spend"],
-        &[],
+        &["--encrypt"],
     ),
     (
         "retrieve",
@@ -198,6 +198,7 @@ const SWITCHES: &[&str] = &[
     "--locate",
     "--copy",
     "--deterministic",
+    "--encrypt",
 ];
 /// Most files one page may carry, and the largest one, matching the node's page bounds.
 const MAXIMUM_SITE_FILES: usize = 32;
@@ -450,6 +451,9 @@ fn build(ctl: &Ctl) -> Result<Value, String> {
     }
     if o.contains_key("--copy") {
         set("copy", json!(true));
+    }
+    if o.contains_key("--encrypt") {
+        set("encrypt", json!(true));
     }
     if o.contains_key("--deterministic") {
         set("deterministic", json!(true));

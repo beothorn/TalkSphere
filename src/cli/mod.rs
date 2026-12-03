@@ -35,6 +35,8 @@ pub fn run(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
             | Command::NodeInit { .. }
             | Command::NodeShow { .. }
             | Command::ApiToken { .. }
+            | Command::NodeBackup { .. }
+            | Command::NodeRestore { .. }
             | Command::Ledger { .. })
     ) && let Err(error) = crate::composition::logging::initialize()
     {
@@ -108,6 +110,30 @@ pub fn run(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
             }
             Err(error) => {
                 tracing::error!(%error,"Node initialization failed; existing state is unchanged");
+                ExitCode::FAILURE
+            }
+        },
+        Ok(Command::NodeBackup { root, output }) => match node::backup(&root, &output) {
+            Ok(output) => {
+                print!("{output}");
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                tracing::error!(%error, "The node backup failed; nothing was kept");
+                ExitCode::FAILURE
+            }
+        },
+        Ok(Command::NodeRestore {
+            backup,
+            root,
+            config,
+        }) => match node::restore(&backup, &root, config.as_deref()) {
+            Ok(output) => {
+                print!("{output}");
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                tracing::error!(%error, "The node restore failed; the new root is not usable");
                 ExitCode::FAILURE
             }
         },

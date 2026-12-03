@@ -41,7 +41,7 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 | Storage | Store; partial/full retrieve; renewal guard; removal; paid byte check | M | ST-02, ST-05, ST-07, ST-08, ST-10; minimum-node AT-E01 | library, process | pass |
 | Storage | Expiry | M | ST-06, ST-09 | library | pass; across processes needs the step 2 clock (step 15) |
 | Storage | Hash mismatch; authorization | M | ST-03, ST-04, ST-05 | library, process | pass |
-| Storage | Independent replicas | F | ST-13 | library | encrypted node-level replicas are steps 5 and 8 |
+| Storage | Independent replicas | F | ST-13; `poc_process::at_e03_*` | library, process | pass |
 | Computation | Result; language error; time limit; exact ceiling price; maximum reservation | F | CO-02 to CO-07A; `computation_process` | library, process | pass |
 | Computation | Unsupported runtime; local independent check | F | CO-01, CO-10; `computation_process` | library, process | pass |
 | Messaging | Plain/encrypted placement; recipient-only discovery/recovery; sender signature | F | MS-01 to MS-07, MS-14, MS-15; client journey | library, process | pass |
@@ -67,7 +67,7 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 |---|---|---|---|
 | AT-E01 minimum useful node | M | `node_process` (store "abc", restart, retrieve, renew, check, remove) | pass |
 | AT-E02 contribution and wanted-role reversal | M | `poc_process::at_e02_bob_earns_alice_credits_and_spends_them_back` | pass |
-| AT-E03 replacement-device recovery | F | library: ST-13, ID-10, `identity_recovery` | gap: node-level encryption, backup, restore and recovery, steps 5 to 8 |
+| AT-E03 replacement-device recovery | F | `poc_process::at_e03_bob_recovers_on_a_fresh_node_with_alice_offline`; library ST-13, ID-10 | pass |
 | AT-E04 local crash versus remote uncertainty | M | minimum-node AT-E04; SV-09 in every family | pass for Storage across processes; other families in library; step 14 extends it |
 | AT-E05 optional capabilities and shared formats | M/F | minimum-node AT-E05; `files_process` without a Discovery runtime | pass |
 | AT-E06 issuer-mediated settlement | F | library settlement tests | gap: node-level third-party payment, steps 9 and 10 |

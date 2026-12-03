@@ -29,6 +29,17 @@ pub(super) enum Command {
     NodeCtl(super::node_ctl::Ctl),
     /// The hidden one-evaluation worker a node starts for each computation.
     ComputeWorker,
+    /// Back up a stopped node.
+    NodeBackup {
+        root: std::path::PathBuf,
+        output: std::path::PathBuf,
+    },
+    /// Restore a node from its backup into a new root.
+    NodeRestore {
+        backup: std::path::PathBuf,
+        root: std::path::PathBuf,
+        config: Option<std::path::PathBuf>,
+    },
     /// Create or revoke a Node API client token.
     ApiToken {
         root: std::path::PathBuf,
@@ -146,6 +157,42 @@ pub(super) fn parse(arguments: &[String]) -> Result<Command, String> {
         }
         [command, tail @ ..] if command == "serve" && tail.len() > 1 => {
             super::server_args::parse(tail).map(Command::ServeConfigured)
+        }
+        [command, option]
+            if matches!(command.as_str(), "node-backup" | "node-restore")
+                && matches!(option.as_str(), "--help" | "-h") =>
+        {
+            Ok(Command::Help(Topic::Backup))
+        }
+        [command, root_flag, root, output_flag, output]
+            if command == "node-backup"
+                && root_flag == "--node-root"
+                && output_flag == "--output"
+                && !root.is_empty()
+                && !output.is_empty() =>
+        {
+            Ok(Command::NodeBackup {
+                root: root.into(),
+                output: output.into(),
+            })
+        }
+        [command, backup_flag, backup, root_flag, root, rest @ ..]
+            if command == "node-restore"
+                && backup_flag == "--backup"
+                && root_flag == "--node-root"
+                && !backup.is_empty()
+                && !root.is_empty() =>
+        {
+            let config = match rest {
+                [] => None,
+                [flag, file] if flag == "--config" && !file.is_empty() => Some(file.into()),
+                _ => return Err("node-restore accepts only --config FILE after --node-root".into()),
+            };
+            Ok(Command::NodeRestore {
+                backup: backup.into(),
+                root: root.into(),
+                config,
+            })
         }
         [command, option]
             if command == "node-api-token" && matches!(option.as_str(), "--help" | "-h") =>
@@ -317,6 +364,68 @@ mod tests {
             Ok(Command::Help(Topic::Computation))
         );
         assert!(parse_words(&["compute-worker", "extra"]).is_err());
+    }
+
+    // node-backup needs a root and an output; node-restore a backup, a root and optionally a configuration.
+    #[test]
+    fn backup_and_restore_forms() {
+        assert_eq!(
+            parse_words(&["node-backup", "--node-root", "r", "--output", "b"]),
+            Ok(Command::NodeBackup {
+                root: "r".into(),
+                output: "b".into()
+            })
+        );
+        assert_eq!(
+            parse_words(&[
+                "node-restore",
+                "--backup",
+                "b",
+                "--node-root",
+                "n",
+                "--config",
+                "c.json"
+            ]),
+            Ok(Command::NodeRestore {
+                backup: "b".into(),
+                root: "n".into(),
+                config: Some("c.json".into())
+            })
+        );
+        assert!(matches!(
+            parse_words(&["node-restore", "--backup", "b", "--node-root", "n"]),
+            Ok(Command::NodeRestore { config: None, .. })
+        ));
+        for words in [
+            vec!["node-backup", "--node-root", "r"],
+            vec!["node-backup", "--output", "b", "--node-root", "r"],
+            vec!["node-restore", "--backup", "b"],
+            vec![
+                "node-restore",
+                "--backup",
+                "b",
+                "--node-root",
+                "n",
+                "--config",
+            ],
+            vec![
+                "node-restore",
+                "--backup",
+                "b",
+                "--node-root",
+                "n",
+                "extra",
+                "x",
+            ],
+        ] {
+            assert!(parse_words(&words).is_err(), "{words:?}");
+        }
+        for command in ["node-backup", "node-restore"] {
+            assert_eq!(
+                parse_words(&[command, "--help"]),
+                Ok(Command::Help(Topic::Backup))
+            );
+        }
     }
 
     // node-api-token needs the root, the client and exactly one of --create FILE and --revoke.

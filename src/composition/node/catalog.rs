@@ -32,7 +32,12 @@ pub struct Entry {
     pub lease: Lease,
     /// Provider contact text (`ID?address=..&port=..`) used for later operations.
     pub contact: String,
+    /// How the stored bytes were encrypted before storing, when they were (`ENVELOPE_FORMAT`).
+    pub encryption: Option<String>,
 }
+
+/// The format recorded for an object sealed to the node's own key with the generic CR2SE identity envelope.
+pub const ENVELOPE_FORMAT: &str = "cr2se.identity-envelope.v1";
 
 /// Failure of catalog persistence or parsing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,6 +94,25 @@ impl FileCatalog {
         Ok(catalog)
     }
 
+    /// Record that the stored bytes of a cataloged lease were encrypted with `format`.
+    /// # Errors
+    /// `Corrupt` for a lease not in the catalog; `Write` when the replacement fails, leaving memory unchanged.
+    pub fn mark_encryption(
+        &self,
+        provider: IdentityId,
+        id: [u8; 32],
+        format: &str,
+    ) -> Result<(), CatalogError> {
+        tracing::trace!("Recording how a cataloged object was encrypted");
+        let mut entries = self.entries.lock().map_err(|_| CatalogError::Write)?;
+        let mut next = entries.clone();
+        let entry = next.get_mut(&(provider, id)).ok_or(CatalogError::Corrupt)?;
+        entry.encryption = Some(format.to_string());
+        self.persist(&next)?;
+        *entries = next;
+        Ok(())
+    }
+
     /// Retain or replace one validated lease with the provider contact used to reach it.
     /// A conflicting entry for another requester is refused; repeating the same entry is idempotent.
     /// # Errors
@@ -100,11 +124,16 @@ impl FileCatalog {
         }
         let mut entries = self.entries.lock().map_err(|_| CatalogError::Write)?;
         let mut next = entries.clone();
+        // A renewed or re-validated lease keeps the encryption format it was stored with.
+        let encryption = next
+            .get(&(lease.provider, lease.id))
+            .and_then(|e| e.encryption.clone());
         next.insert(
             (lease.provider, lease.id),
             Entry {
                 lease: lease.clone(),
                 contact: contact.to_string(),
+                encryption,
             },
         );
         self.persist(&next)?;
@@ -203,6 +232,7 @@ fn entry_json(entry: &Entry) -> Value {
         "acceptedTerms": hex(l.accepted_terms.bytes()), "sizeBytes": l.size_bytes,
         "contentHash": hex(&l.content_hash), "acceptedAt": l.accepted_at,
         "expiresAt": l.expires_at, "storePrice": l.store_price, "state": state_name(l.state),
+        "encryption": entry.encryption,
     })
 }
 
@@ -266,8 +296,21 @@ fn parse(
             state,
         };
         let contact = item["contact"].as_str().ok_or(bad)?.to_string();
+        // Catalogs written before encryption was recorded have no member: those objects were stored as given.
+        let encryption = match &item["encryption"] {
+            Value::Null => None,
+            Value::String(format) => Some(format.clone()),
+            _ => return Err(bad),
+        };
         if entries
-            .insert((provider, id), Entry { lease, contact })
+            .insert(
+                (provider, id),
+                Entry {
+                    lease,
+                    contact,
+                    encryption,
+                },
+            )
             .is_some()
         {
             return Err(bad);
@@ -345,6 +388,50 @@ mod tests {
         );
         assert_eq!(reopened.list().len(), 1);
         assert_eq!(reopened.find([5; 32]).len(), 1);
+    }
+    // The encryption format survives reopen and a later re-validation of the same lease; an unknown lease cannot be marked;
+    // an entry written before the field existed reads as unencrypted.
+    #[test]
+    fn encryption_formats_are_kept() {
+        let path = dir().join("catalog.json");
+        let me = IdentityId([1; 32]);
+        let catalog = FileCatalog::create(&path, me).unwrap();
+        catalog.put(&lease(2, 5, me), "contact-a").unwrap();
+        catalog.put(&lease(2, 6, me), "contact-a").unwrap();
+        catalog
+            .mark_encryption(IdentityId([2; 32]), [5; 32], ENVELOPE_FORMAT)
+            .unwrap();
+        assert_eq!(
+            catalog.mark_encryption(IdentityId([3; 32]), [5; 32], ENVELOPE_FORMAT),
+            Err(CatalogError::Corrupt)
+        );
+        let mut renewed = lease(2, 5, me);
+        renewed.expires_at = 300;
+        catalog.put(&renewed, "contact-a").unwrap();
+        let reopened = FileCatalog::open(&path, me).unwrap();
+        let encryption = |id| {
+            reopened
+                .get(IdentityId([2; 32]), [id; 32])
+                .unwrap()
+                .encryption
+        };
+        assert_eq!(encryption(5).as_deref(), Some(ENVELOPE_FORMAT));
+        assert_eq!(encryption(6), None);
+        let mut document: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        for entry in document["leases"].as_array_mut().unwrap() {
+            entry.as_object_mut().unwrap().remove("encryption");
+        }
+        std::fs::write(&path, document.to_string()).unwrap();
+        assert!(
+            FileCatalog::open(&path, me)
+                .unwrap()
+                .list()
+                .iter()
+                .all(|e| e.encryption.is_none())
+        );
+        document["leases"][0]["encryption"] = 7.into();
+        std::fs::write(&path, document.to_string()).unwrap();
+        assert!(FileCatalog::open(&path, me).is_err());
     }
     // The same identifier at two providers stays separate, and foreign requesters cannot see or write entries.
     #[test]

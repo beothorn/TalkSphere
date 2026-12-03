@@ -7,7 +7,7 @@
 use super::{Handler, budget, now, service_error, unavailable};
 use crate::{
     composition::node::{
-        catalog::Entry,
+        catalog::{ENVELOPE_FORMAT, Entry},
         control::protocol::{Code, ControlError, Request, hex},
         offering::{OFFERING_ID, WANTED_ID},
     },
@@ -189,6 +189,23 @@ impl Handler {
         if data.is_empty() {
             return Err(ControlError::new(Code::Invalid, "data must not be empty"));
         }
+        // With `encrypt`, the provider stores only the envelope sealed to this node's own key; the hash covers the
+        // envelope, so the provider can check and serve it without ever seeing the plaintext.
+        let encrypt = request.params.get("encrypt").is_some();
+        let data = if encrypt {
+            let sealed = self.owners.authority.seal_to_self(&data).map_err(|_| {
+                ControlError::new(Code::Unavailable, "the object could not be encrypted")
+            })?;
+            if sealed.len() > crate::composition::node::config::MAXIMUM_OBJECT_BYTES as usize {
+                return Err(ControlError::new(
+                    Code::Limit,
+                    "the encrypted object exceeds the object limit",
+                ));
+            }
+            sealed
+        } else {
+            data
+        };
         let hash = crate::modules::cryptography::primitives::hash::sha256(&data, data.len())
             .map_err(|_| ControlError::new(Code::Limit, "the object could not be hashed"))?;
         let input = fields([
@@ -221,11 +238,17 @@ impl Handler {
             .catalog
             .put(&validated, &contact::format(contact).unwrap_or_default())
             .map_err(|_| unavailable("the lease catalog"))?;
+        if encrypt {
+            self.owners
+                .catalog
+                .mark_encryption(validated.provider, validated.id, ENVELOPE_FORMAT)
+                .map_err(|_| unavailable("the lease catalog"))?;
+        }
         Ok(json!({
             "leaseId": hex(&validated.id), "provider": text::format(validated.provider),
             "sizeBytes": validated.size_bytes, "contentHash": hex(&validated.content_hash),
             "acceptedAt": validated.accepted_at, "expiresAt": validated.expires_at,
-            "price": validated.store_price,
+            "price": validated.store_price, "encryption": encrypt.then_some(ENVELOPE_FORMAT),
         }))
     }
 
@@ -265,10 +288,27 @@ impl Handler {
             budget(),
         )
         .map_err(service_error)?;
+        // An object sealed to this node is returned decrypted once the whole envelope arrived and its hash verified;
+        // a partial range of it is returned as the stored (encrypted) bytes.
+        let whole =
+            retrieved.whole_object_hash_checked && offset == 0 && length == entry.lease.size_bytes;
+        let (data, decrypted) = match entry.encryption.as_deref() {
+            Some(ENVELOPE_FORMAT) if whole => {
+                let plaintext = self
+                    .owners
+                    .authority
+                    .open_from_self(retrieved.data)
+                    .map_err(|_| {
+                        ControlError::new(Code::Refused, "the retrieved object does not decrypt")
+                    })?;
+                (hex(&plaintext), true)
+            }
+            _ => (hex(retrieved.data), false),
+        };
         Ok(json!({
             "leaseId": hex(&entry.lease.id), "offset": offset, "length": length,
-            "data": hex(retrieved.data), "wholeObjectHashChecked": retrieved.whole_object_hash_checked,
-            "price": completion.price,
+            "data": data, "wholeObjectHashChecked": retrieved.whole_object_hash_checked,
+            "price": completion.price, "encryption": entry.encryption, "decrypted": decrypted,
         }))
     }
 

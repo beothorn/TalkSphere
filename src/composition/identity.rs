@@ -108,6 +108,27 @@ impl<S: KeyStore<Record = CredentialRecord>, E: Entropy> ProtectedIdentity<S, E>
             .provider
             .sign(&self.inner.handle, &self.inner.sign, message)
     }
+    /// Authenticate a generic version 1 envelope addressed to this identity and return its plaintext.
+    /// # Errors
+    /// `AccessDenied` when no decrypt authority was configured, and Identity's failures (a foreign or tampered object)
+    /// otherwise; no plaintext is returned on failure.
+    pub fn decrypt_generic(
+        &self,
+        object: &[u8],
+    ) -> Result<zeroize::Zeroizing<Vec<u8>>, IdentityError> {
+        tracing::trace!("Decrypting a generic envelope through the shared protected identity");
+        let capability = self
+            .inner
+            .decrypt
+            .as_ref()
+            .ok_or(IdentityError::AccessDenied)?;
+        self.inner.provider.decrypt(
+            &self.inner.handle,
+            capability,
+            crate::modules::identity::operations::EnvelopeFormat::GenericV1,
+            object,
+        )
+    }
     /// X25519 agreement with a remote public key under the identity's decrypt authority.
     /// # Errors
     /// `AccessDenied` when no decrypt authority was configured, and Identity's failures otherwise.

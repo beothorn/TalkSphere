@@ -42,10 +42,80 @@ where
     }
 }
 
-/// Everything a family needs from the node identity: signing with the node key, agreement with its persistent X25519 key and
-/// the public credential binding the two.
-pub trait NodeAuthority: Signer + PersistentAgreement + EncryptionCredential + Send + Sync {}
-impl<T: Signer + PersistentAgreement + EncryptionCredential + Send + Sync> NodeAuthority for T {}
+/// Encryption of the node's own data to its persistent key, with the generic CR2SE identity envelope.
+pub trait SelfEnvelope {
+    /// Encrypt `plaintext` to this node's own encryption credential.
+    /// # Errors
+    /// A message when the credential is unavailable, randomness is missing or the plaintext is too large.
+    fn seal_to_self(&self, plaintext: &[u8]) -> Result<Vec<u8>, String>;
+    /// Authenticate and decrypt an envelope sealed to this node; nothing is returned unless it authenticates.
+    /// # Errors
+    /// A message when the object is not for this node, was changed, or decryption is not authorized.
+    fn open_from_self(&self, object: &[u8]) -> Result<zeroize::Zeroizing<Vec<u8>>, String>;
+}
+
+/// Everything a family needs from the node identity: signing with the node key, agreement with its persistent X25519 key,
+/// the public credential binding the two, and envelopes sealed to itself.
+pub trait NodeAuthority:
+    Signer + PersistentAgreement + EncryptionCredential + SelfEnvelope + Send + Sync
+{
+}
+impl<T: Signer + PersistentAgreement + EncryptionCredential + SelfEnvelope + Send + Sync>
+    NodeAuthority for T
+{
+}
+
+/// Largest object sealed to the node's own key: the profile's largest stored object.
+pub const MAXIMUM_SELF_SEALED_BYTES: usize = 1 << 20;
+
+impl<S, E> SelfEnvelope for NodeIdentity<S, E>
+where
+    S: crate::modules::identity::ports::KeyStore<
+            Record = crate::modules::identity::record::CredentialRecord,
+        >,
+    E: crate::modules::cryptography::ports::Entropy,
+{
+    // Seal with the node's own public credential as the recipient; the private key is never read.
+    fn seal_to_self(&self, plaintext: &[u8]) -> Result<Vec<u8>, String> {
+        use crate::modules::cryptography::{
+            api::{EncryptRequest, RecipientCredential},
+            config::ResourceLimits,
+            envelope::encrypt,
+            random::SystemEntropy,
+        };
+        tracing::trace!("Sealing local data to the node's own encryption key");
+        let public = self
+            .0
+            .public()
+            .map_err(|_| "the node's credential is unavailable".to_string())?;
+        let recipient = RecipientCredential {
+            identity_id: public.identity.id().0,
+            signing_public_key: public.identity.signing_public_key(),
+            encryption_public_key: public.encryption_public_key,
+            binding_signature: public.binding_signature,
+        };
+        let limits =
+            ResourceLimits::new(MAXIMUM_SELF_SEALED_BYTES, MAXIMUM_SELF_SEALED_BYTES + 4096)
+                .map_err(|_| "the envelope limits are invalid".to_string())?;
+        encrypt::encrypt(
+            EncryptRequest {
+                plaintext,
+                recipient: &recipient,
+                limits,
+            },
+            &mut SystemEntropy,
+        )
+        .map_err(|_| "the object could not be sealed to the node's key".to_string())
+    }
+
+    // Open through Identity's decrypt authority, which authenticates the whole envelope first.
+    fn open_from_self(&self, object: &[u8]) -> Result<zeroize::Zeroizing<Vec<u8>>, String> {
+        tracing::trace!("Opening local data sealed to the node's own key");
+        self.0
+            .decrypt_generic(object)
+            .map_err(|_| "the object is not sealed to this node or was changed".to_string())
+    }
+}
 
 /// The authority of a node whose credentials are already loaded, sharing their protected identity and lock.
 pub fn from_credentials(credentials: &Credentials) -> Arc<dyn NodeAuthority> {
@@ -105,6 +175,16 @@ impl EncryptionCredential for Unsigned {
     }
 }
 #[cfg(test)]
+impl SelfEnvelope for Unsigned {
+    // No key, so nothing is sealed or opened.
+    fn seal_to_self(&self, _: &[u8]) -> Result<Vec<u8>, String> {
+        Err("no key".into())
+    }
+    fn open_from_self(&self, _: &[u8]) -> Result<zeroize::Zeroizing<Vec<u8>>, String> {
+        Err("no key".into())
+    }
+}
+#[cfg(test)]
 impl PersistentAgreement for Unsigned {
     // Every agreement is refused.
     fn agree(
@@ -144,6 +224,14 @@ mod tests {
         .unwrap();
         let remote = x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from([5u8; 32]));
         assert!(authority.agree(remote.as_bytes()).is_ok());
+        // Data sealed to the node opens only unchanged; the envelope is 148 bytes larger than the plaintext.
+        let sealed = authority.seal_to_self(b"private object").unwrap();
+        assert_eq!(sealed.len(), 14 + 148);
+        let opened = authority.open_from_self(&sealed).map(|p| p.to_vec());
+        assert_eq!(opened, Ok(b"private object".to_vec()));
+        let mut tampered = sealed.clone();
+        *tampered.last_mut().unwrap() ^= 1;
+        assert!(authority.open_from_self(&tampered).is_err());
         // The published credential verifies for this identity and names the key agreement uses.
         let board =
             serde_json::json!({"identityEncryption": authority.encryption_credential().unwrap()});

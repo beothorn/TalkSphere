@@ -6,6 +6,7 @@
 pub mod adapters;
 pub mod api;
 pub mod authority;
+pub mod backup;
 pub mod catalog;
 pub mod client;
 pub mod config;
