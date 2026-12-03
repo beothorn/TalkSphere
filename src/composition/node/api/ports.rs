@@ -6,9 +6,8 @@
 //! definition the client was shown. Every remote operation is one Peer Protocol exchange; once an exchange has been
 //! opened, silence or a cancellation that arrives too late is `outcome_unknown` for paid work and is never retried.
 //!
-//! Limits of this adapter, each answered explicitly: `service.check`
-//! is `inconclusive` without contacting the provider, because the node keeps no expectations for invocations made through
-//! this API; `service.offer` fulfils only wanted Storage offerings, and only when `maximum_resource_price` covers the
+//! Limits of this adapter, each answered explicitly: `service.check` concludes only Storage byte checks of objects stored
+//! through this API, whose bytes the node keeps; any other check is `inconclusive` without contacting the provider; `service.offer` fulfils only wanted Storage offerings, and only when `maximum_resource_price` covers the
 //! largest store the offering allows; a cancelled exchange is abandoned rather than sent a Transport CANCEL.
 use crate::{
     composition::node::{
@@ -31,12 +30,12 @@ use crate::{
             self as peer,
             engine::endpoint::{
                 cache::PeerCache,
-                requests::{Ceiling, FeeConsent, Invocation, Plan, Reply},
+                requests::{Ceiling, Challenge, FeeConsent, Invocation, Plan, Reply},
                 wanted::Invitation,
             },
             requester::Spending,
         },
-        services::{self, contract::OperationKey, value::Value},
+        services::{self, contract::OperationKey, handler::Check, value::Value},
         storage,
         transport::handles::ConnectionHandle,
     },
@@ -73,6 +72,7 @@ pub struct NodePorts {
     allow_private: bool,
     entries: Mutex<HashMap<u64, Entry>>,
     next: AtomicU64,
+    expectations: Option<super::expectations::Expectations>,
 }
 
 impl NodePorts {
@@ -84,6 +84,85 @@ impl NodePorts {
             allow_private,
             entries: Mutex::new(HashMap::new()),
             next: AtomicU64::new(1),
+            expectations: None,
+        }
+    }
+
+    /// Keep the bytes of Storage objects stored through the API in `expectations`, so their checks can conclude.
+    pub fn with_expectations(mut self, expectations: super::expectations::Expectations) -> Self {
+        self.expectations = Some(expectations);
+        self
+    }
+
+    // After a committed Storage store, validate and catalog its lease exactly as `node-ctl store` does, so the node can
+    // renew, check and recover it like any other lease. A failure is logged; the store itself is already committed.
+    fn catalog_store(
+        &self,
+        selection: &Selection,
+        operation: OperationKey,
+        input: &Value,
+        call: &Call,
+    ) {
+        let is_store = selection.service == "cr2se.storage"
+            && matches!(input, Value::Object(fields) if fields.iter().any(|(n, v)| n == "operation" && *v == Value::String("store".into())));
+        if !is_store {
+            return;
+        }
+        let Ok(observe) = self.owners.services.grant(
+            self.owners.local,
+            services::authority::Action::Observe,
+            GRANT_BYTES,
+        ) else {
+            return;
+        };
+        let context = context(&observe, call);
+        let remembered = storage::requester::catalog::remember(
+            &storage::requester::catalog::Services {
+                coordinator: &self.owners.runtime,
+                context: &context,
+            },
+            self.owners.catalog.as_ref(),
+            operation,
+            input,
+            crate::composition::node::owners::BUDGET,
+            storage::requester::store::Policy {
+                observed_unix_seconds: crate::test_hooks::unix_now().unwrap_or(0),
+                maximum_clock_difference_seconds: 60,
+            },
+        );
+        if remembered.is_err() {
+            tracing::warn!("A Storage lease stored through the Node API could not be cataloged");
+        }
+    }
+
+    // After a committed Storage store, keep its bytes for later checks of the returned lease.
+    fn remember_store(
+        &self,
+        peer: IdentityId,
+        selection: &Selection,
+        input: &Value,
+        output: &Value,
+    ) {
+        let (Some(expectations), true) = (&self.expectations, selection.service == "cr2se.storage")
+        else {
+            return;
+        };
+        let field = |value: &Value, name: &str| match value {
+            Value::Object(fields) => fields
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, v)| v.clone()),
+            _ => None,
+        };
+        let (Some(Value::String(operation)), Some(Value::Bytes(data)), Some(Value::Bytes(lease))) = (
+            field(input, "operation"),
+            field(input, "data"),
+            field(output, "leaseId"),
+        ) else {
+            return;
+        };
+        if let (true, Ok(lease)) = (operation == "store", <[u8; 32]>::try_from(lease.as_slice())) {
+            expectations.keep(peer, &lease, &data);
         }
     }
 
@@ -164,6 +243,9 @@ impl NodePorts {
                 Err(_) => return Err(lost()),
             }
         };
+        if let Err(error) = &completion.result {
+            tracing::debug!(?error, cause = ?completion.cause, remote = ?completion.failure.as_ref().map(|f| f.code), "A Node API exchange did not complete successfully");
+        }
         if let Some(failure) = &completion.failure {
             return Err(ApiError::from_peer(failure.code));
         }
@@ -411,6 +493,7 @@ impl Ports for NodePorts {
             Default::default()
         };
         let fee = payment.fee;
+        let input_copy = input.clone();
         let plan = Plan::Invoke(Box::new(Invocation {
             selection: chosen,
             cache,
@@ -418,13 +501,16 @@ impl Ports for NodePorts {
             spending: Spending { maximum, payment },
             consent: Arc::new(Ceiling(maximum)),
         }));
+        let kept_input = input_copy;
         let Reply::Work(operation) = self.exchange(key, plan, true, call)? else {
             return Err(ApiError::new(
                 Code::OutcomeUnknown,
                 "the peer returned no work result",
             ));
         };
+        self.catalog_store(selection, operation, &kept_input, call);
         let (output, final_price) = self.completed(operation, call)?;
+        self.remember_store(peer, selection, &kept_input, &output);
         let third_party = fee.map(|transfer_fee| {
             let state = payments.pay(&exchange, selection.issuer, operation, peer);
             ThirdParty {
@@ -440,21 +526,100 @@ impl Ports for NodePorts {
     }
 
     // Without expectations kept for this invocation nothing can be concluded, and no evidence is bought.
+    // A Storage byte check buys evidence only when the node kept the object's bytes; anything else concludes nothing
+    // and buys nothing, as the specification requires without expectations.
     fn check(
         &self,
         key: u64,
         selection: &Selection,
-        _: Value,
-        _: u64,
-        _: &Call,
+        arguments: Value,
+        maximum: u64,
+        call: &Call,
     ) -> Result<Checked, ApiError> {
-        self.select(key, selection)?;
-        Ok(Checked {
-            check_result: Value::Object(vec![(
-                "outcome".into(),
-                Value::String("inconclusive".into()),
-            )]),
+        tracing::trace!("Checking work done through the Node API");
+        let (peer, _) = self.entry(key)?;
+        let (chosen, cache) = self.select(key, selection)?;
+        let inconclusive = || Checked {
+            check_result: outcome("inconclusive"),
             final_price: 0,
+        };
+        let field = |name: &str| match &arguments {
+            Value::Object(fields) => fields
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, v)| v.clone()),
+            _ => None,
+        };
+        let (Some(Value::Bytes(lease)), Some(Value::Uint64(offset))) =
+            (field("leaseId"), field("offset"))
+        else {
+            return Ok(inconclusive());
+        };
+        let Ok(lease) = <[u8; 32]>::try_from(lease.as_slice()) else {
+            return Ok(inconclusive());
+        };
+        let expected = self
+            .expectations
+            .as_ref()
+            .filter(|_| selection.service == "cr2se.storage")
+            .and_then(|kept| kept.byte(peer, &lease, offset));
+        let Some(expected) = expected else {
+            return Ok(inconclusive());
+        };
+        let price = chosen
+            .offering()
+            .source
+            .get("checkPrice")
+            .and_then(crate::modules::board::offering::integer)
+            .unwrap_or(0);
+        let plan = Plan::Check(Box::new(Challenge {
+            selection: chosen,
+            cache,
+            challenge: arguments,
+            spending: Spending {
+                maximum,
+                payment: Default::default(),
+            },
+            consent: Arc::new(Ceiling(maximum)),
+        }));
+        let Reply::Check(operation) = self.exchange(key, plan, true, call)? else {
+            return Err(ApiError::new(
+                Code::OutcomeUnknown,
+                "the peer returned no check result",
+            ));
+        };
+        let expectations = Value::Object(vec![
+            ("leaseId".into(), Value::Bytes(lease.to_vec())),
+            ("offset".into(), Value::Uint64(offset)),
+            ("expectedByte".into(), Value::Bytes(vec![expected])),
+            ("active".into(), Value::Bool(true)),
+        ]);
+        let observe = self
+            .owners
+            .services
+            .grant(
+                self.owners.local,
+                services::authority::Action::Observe,
+                GRANT_BYTES,
+            )
+            .map_err(|_| {
+                ApiError::new(Code::InternalError, "the check result could not be read")
+            })?;
+        let verdict = self
+            .owners
+            .runtime
+            .check_outcome(&context(&observe, call), operation, Some(&expectations))
+            .map_err(|_| {
+                ApiError::new(Code::InternalError, "the check result could not be read")
+            })?;
+        let name = match verdict {
+            Check::Pass => "pass",
+            Check::Fail => "fail",
+            Check::Inconclusive => "inconclusive",
+        };
+        Ok(Checked {
+            check_result: outcome(name),
+            final_price: price,
         })
     }
 
@@ -637,6 +802,11 @@ fn transfer_json(transfer: &peer::ledger_control::query::Transfer) -> Json {
         "owner_id": format(order.owner), "new_owner_id": format(order.new_owner),
         "amount": order.amount.to_string(), "fee": result.fee.to_string(),
     })
+}
+
+// A check result value naming its outcome.
+fn outcome(name: &str) -> Value {
+    Value::Object(vec![("outcome".into(), Value::String(name.into()))])
 }
 
 // A peer protocol failure without a remote code.

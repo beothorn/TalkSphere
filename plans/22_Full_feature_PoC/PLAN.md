@@ -54,7 +54,7 @@ separate work, as the guide says.
 - [x] **9.** Pay for a service with third-party credits through a signed single-invocation transfer.
 - [x] **10.** Exercise AT-E06 between processes, including refusal, loss, forgery and payment-ID reuse.
 - [x] **11.** Support third-party payment in the Node API ports.
-- [ ] **12.** Keep invocation expectations so Node API checks can buy evidence and conclude.
+- [x] **12.** Keep invocation expectations so Node API checks can buy evidence and conclude.
 - [ ] **13.** Send Transport CANCEL when a client cancels an open exchange.
 - [ ] **14.** Run the crash matrix at the five injection points across processes.
 - [ ] **15.** Run the abuse cases across processes.
@@ -216,6 +216,8 @@ Replace the adapter's `unsupported` for third-party issuers with the step 9 path
 `transfer_fee` and `settlement_state`. Test API-13 against real nodes.
 
 ### 12. Keep invocation expectations so Node API checks can buy evidence and conclude
+
+**Done** in `src/composition/node/api/expectations.rs`. Node API Storage stores are now also validated and cataloged like `node-ctl` stores; without that, Storage refuses to check them. A Storage byte check of such a lease buys the evidence and concludes, and other checks stay `inconclusive`. Tested in `tests/node_api_process.rs`.
 
 Keep, per client, the expectations that a Node API invocation's contract defines for its check, such as a stored
 object's hash or a sampled byte. Keep them bounded and durable, and never in a session blob. With them, `service.check`

@@ -5,6 +5,7 @@
 //! the owner-only node root: `clients.json` (token hashes), `spent.json` (what each client spent) and `blobs/` (session
 //! blobs, deleted when sessions end and at every start).
 pub mod config;
+pub mod expectations;
 pub mod listener;
 pub mod ports;
 
@@ -19,7 +20,7 @@ pub fn clients_path(root: &std::path::Path) -> PathBuf {
 
 /// Start the Node API when the node's configuration has a `nodeApi` section.
 /// # Errors
-/// A message when the spending record is unreadable, the blob directory cannot be prepared or the address cannot be
+/// A message when the spending record is unreadable, the blob or expectation directory cannot be prepared or the address cannot be
 /// bound; the node then does not start.
 pub fn start(layout: &Layout, started: &Started) -> Result<Option<listener::Listener>, String> {
     let Some(config) = &started.owners.config.node_api else {
@@ -44,11 +45,13 @@ pub fn start(layout: &Layout, started: &Started) -> Result<Option<listener::List
             .saturating_mul(config.sessions as u64),
         ..Limits::default()
     };
+    let expectations = expectations::Expectations::open(&api.join("expectations"))?;
     let ports = ports::NodePorts::new(
         started.owners.clone(),
         started.link.clone(),
         config.allow_private_addresses,
-    );
+    )
+    .with_expectations(expectations);
     let server = Arc::new(Server::new(
         Arc::new(ports),
         limits,

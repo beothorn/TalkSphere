@@ -12,12 +12,14 @@
 - **Third-party credits:** an invocation paid in another issuer's credits learns the issuer's fee from a declined
   quote, binds a fresh transfer to the invocation and pays the issuer afterwards over a live connection to it; the
   result carries the fee and whether the issuer confirmed payment.
+- **Storage stores** are validated and cataloged like `node-ctl store` stores, and their bytes kept as check
+  expectations (`with_expectations`). A Storage byte check of such a lease buys the evidence and concludes `pass` or
+  `fail`; any other check is `inconclusive` and buys nothing.
 - **Ledger controls** map to the balance, transfer (a fee up to `maximum_fee` is accepted), transfer lookup and claim
   redemption exchanges.
 
 Once an exchange is open, silence or cancellation is `outcome_unknown` for paid work. Limits, each refused or answered
 explicitly:
 
-- `check` is `inconclusive` without buying evidence;
 - `offer` fulfils only wanted Storage offerings whose largest store fits `maximum_resource_price`;
 - cancellation abandons an open exchange instead of sending a Transport CANCEL.

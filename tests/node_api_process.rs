@@ -286,6 +286,28 @@ fn a_local_application_drives_its_node_through_the_api() {
         .parse()
         .unwrap();
     assert!(store_price >= 1);
+    // API-11: the node kept the stored bytes, so a paid byte check concludes; a lease it never stored is inconclusive
+    // and buys nothing.
+    let lease = stored["result"]["service_result"]["leaseId"].clone();
+    let check = |lease: Value| {
+        json!({"operation":"service.check","connection_id":connection,"offering_id":"storage-standard",
+            "service":"cr2se.storage","service_version":1,"credit_issuer":p.id,"maximum_price":"10",
+            "arguments":{"leaseId":lease,"offset":"4321"}})
+    };
+    let checked = api.call(check(lease));
+    assert_eq!(
+        checked["result"]["check_result"]["outcome"], "pass",
+        "{checked}"
+    );
+    assert_ne!(checked["result"]["final_price"], "0");
+    let unknown = api.call(check(json!({"$base64": b64(&[7; 32])})));
+    assert_eq!(
+        (
+            &unknown["result"]["check_result"]["outcome"],
+            &unknown["result"]["final_price"]
+        ),
+        (&json!("inconclusive"), &json!("0"))
+    );
     // The blob is no longer pinned once the store ended.
     assert_eq!(
         api.call(json!({"operation":"blob.close","blob_id":stored_blob}))["result"],

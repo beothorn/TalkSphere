@@ -59,8 +59,9 @@ match it.
 
 Each limit is answered explicitly, never silently:
 
-- **Checks:** `service.check` answers `inconclusive` without buying evidence, because the node keeps no expectations
-  for invocations made through the API. This is the specification's rule for missing evidence.
+- **Checks:** `service.check` concludes Storage byte checks of objects stored through the API, whose bytes the node
+  keeps. Any other check answers `inconclusive` without buying evidence, the specification's rule for missing
+  expectations.
 - **Offers:** `service.offer` fulfils only wanted Storage offerings whose largest possible store fits
   `maximum_resource_price`.
 - **Definitions:** `service.get` returns definitions only for services this node understands.
