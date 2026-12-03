@@ -68,7 +68,7 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 | AT-E01 minimum useful node | M | `node_process` (store "abc", restart, retrieve, renew, check, remove) | pass |
 | AT-E02 contribution and wanted-role reversal | M | `poc_process::at_e02_bob_earns_alice_credits_and_spends_them_back` | pass |
 | AT-E03 replacement-device recovery | F | `poc_process::at_e03_bob_recovers_on_a_fresh_node_with_alice_offline`; library ST-13, ID-10 | pass |
-| AT-E04 local crash versus remote uncertainty | M | minimum-node AT-E04; SV-09 in every family | pass for Storage across processes; other families in library; step 14 extends it |
+| AT-E04 local crash versus remote uncertainty | M | minimum-node AT-E04; SV-09 in every family | pass across processes for Storage, Messaging and Computation (`crash_process`) |
 | AT-E05 optional capabilities and shared formats | M/F | minimum-node AT-E05; `files_process` without a Discovery runtime | pass |
 | AT-E06 issuer-mediated settlement | F | `poc_process::at_e06_*` (settled, refused, lost answer); library settlement tests (forged receipt, reused ID) | pass |
 | AT-E07 full family workflow | F | per-family process tests | gap: one combined workflow, step 16 |
@@ -78,7 +78,7 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 
 | Case | Evidence | Status |
 |---|---|---|
-| Crash at five points; no underflow, no double apply, leases survive, no silent retry | SV-09 matrices per family (library); minimum-node lost result and provider crash (process) | gap across processes for every point: step 14 |
+| Crash at five points; no underflow, no double apply, leases survive, no silent retry | SV-09 matrices per family (library); minimum-node lost result and provider crash (process); `crash_process` (3 families x 5 points x 2 sides) | pass |
 | Messaging recovery/removal with original and conflicting IDs | MS-08, MS-12 (library) | process run: step 15 |
 | Renewal with stale expiration | ST-07, MS-10 (library) | process run: step 15 |
 | Two spends that together exceed the balance | LG-04 (library) | process run: step 15 |

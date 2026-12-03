@@ -10,3 +10,6 @@ builds ignore both (see [`src/test_hooks.md`](../../src/test_hooks.md)):
 
 A node with either set logs "Test hooks are active". In tests, set them through `Node::env` before `start`;
 `Node::wait_exit` waits for a node that aborted itself. `tests/test_hooks_process.rs` checks both hooks.
+
+`tests/crash_process.rs` runs the crash matrix: each family (Storage, Messaging, Computation), each side, each of the five
+service points. It prints one `crash matrix |` line per cell with `--nocapture`.

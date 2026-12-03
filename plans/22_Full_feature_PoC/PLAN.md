@@ -56,7 +56,7 @@ separate work, as the guide says.
 - [x] **11.** Support third-party payment in the Node API ports.
 - [x] **12.** Keep invocation expectations so Node API checks can buy evidence and conclude.
 - [x] **13.** Send Transport CANCEL when a client cancels an open exchange.
-- [ ] **14.** Run the crash matrix at the five injection points across processes.
+- [x] **14.** Run the crash matrix at the five injection points across processes.
 - [ ] **15.** Run the abuse cases across processes.
 - [ ] **16.** Exercise AT-E07 as one full-family workflow over processes.
 - [ ] **17.** Extend AT-E08 to two Node API clients with separate permissions and a session dropped after commit.
@@ -233,6 +233,8 @@ API sends Transport CANCEL instead of abandoning the exchange. A cancel that arr
 `cancelled`; otherwise the result stays `outcome_unknown` or is the real result. Test API-14 over real nodes.
 
 ### 14. Run the crash matrix at the five injection points across processes
+
+**Done** in `tests/crash_process.rs`: 30 cells (Storage, Messaging and Computation; provider and requester; five points). The requester never passes `during_result`, so those three cells check that the request simply succeeds. The matrix found one defect: a requester that crashed mid-operation came back with no record of it, although the provider had charged. The control journal now records each operation as pending before it starts and stores pending as unknown, so after a restart the operation is listed by `outcomes --unknown` and never retried. Every cell also checks that the charge is at most one price, a maintenance pass changes nothing, a recorded lease is retrievable, and a fresh request is charged exactly once on top.
 
 For a Storage store, a Messaging placement and a Computation, crash the provider, and separately the requester, at each
 step 2 point. After restart, check that:

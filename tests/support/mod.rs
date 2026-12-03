@@ -224,6 +224,22 @@ impl Node {
         }
     }
 
+    // Whether the process exited by itself within `within`; a node still running is left running.
+    pub fn exited(&mut self, within: Duration) -> bool {
+        let deadline = std::time::Instant::now() + within;
+        loop {
+            let child = self.child.as_mut().unwrap();
+            if child.try_wait().unwrap().is_some() {
+                self.child = None;
+                return true;
+            }
+            if std::time::Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
     // Kill without any drain, as a crash would.
     pub fn crash(&mut self) {
         let mut child = self.child.take().unwrap();
