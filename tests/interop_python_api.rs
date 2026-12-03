@@ -22,7 +22,19 @@ fn rust_client() -> std::path::PathBuf {
     path.pop();
     path.push("examples");
     path.push("node_api_client");
-    assert!(path.exists(), "build the examples first: {path:?}");
+    // `cargo test --test NAME` does not build examples, so build this one when a partial run left it out.
+    if !path.exists() {
+        let status = Command::new(env!("CARGO"))
+            .args(["build", "--locked", "--example", "node_api_client"])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .status()
+            .unwrap();
+        assert!(status.success(), "building the Rust example client failed");
+    }
+    assert!(
+        path.exists(),
+        "the Rust example client is missing: {path:?}"
+    );
     path
 }
 
