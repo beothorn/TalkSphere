@@ -1,0 +1,121 @@
+== Initialize Alice, Bob, Carol and Dave
+Alice cr2se:XZKPT56ZRGFUK34ERJSCQCSTMFNIJPJTIEF6Z4EUIOZG3VNNBSVQ
+Bob   cr2se:C7B47R6WAZYLKOFFQWSFZ3B6HCASL75DV5OJKIWRFVVOJCFFFIPA
+Carol cr2se:UEAZAN2K6PLR2UAXPWHUGIX47F2DTQXITA4JOXQEYJXA4DLKQZVQ
+Dave  cr2se:IEVHF2VYUCUU4IILXCLPDEFBAY3VUMCMQO2MI2QSDRU4JEN65FDQ
+
+== Start Alice and Carol; Bob connects out to both
+
+== 1. Bob earns Alice's credits by keeping her wanted object (AT-E02)
+$ ctl alice wanted-add --file contribution
+{
+  "queued": 1
+}
+$ ctl bob fulfil --contact cr2se:XZKPT56ZRGFUK34ERJSCQCSTMFNIJPJTIEF6Z4EUIOZG3VNNBSVQ
+{
+  "balance": {
+    "issued": 0,
+    "owned": 200,
+    "peer": "cr2se:XZKPT56ZRGFUK34ERJSCQCSTMFNIJPJTIEF6Z4EUIOZG3VNNBSVQ",
+    "trust": 1
+  },
+  "fulfilled": true,
+  "publisher": "cr2se:XZKPT56ZRGFUK34ERJSCQCSTMFNIJPJTIEF6Z4EUIOZG3VNNBSVQ"
+}
+$ ctl bob balance --peer cr2se:XZKPT56ZRGFUK34ERJSCQCSTMFNIJPJTIEF6Z4EUIOZG3VNNBSVQ
+{
+  "issued": 0,
+  "owned": 200,
+  "peer": "cr2se:XZKPT56ZRGFUK34ERJSCQCSTMFNIJPJTIEF6Z4EUIOZG3VNNBSVQ",
+  "trust": 1
+}
+
+== 2. Bob stores a sealed object at Alice and Carol, checks and renews it
+$ ctl bob fetch --contact cr2se:XZKPT56ZRGFUK34ERJSCQCSTMFNIJPJTIEF6Z4EUIOZG3VNNBSVQ?address=127.0.0.1&port=7461
+{
+  "encryption": {
+    "state": "verified",
+    "x25519PublicKey": "87c69afc4c342f810a ...
+{
+  "acceptedAt": 1796319621,
+  "contentHash": "3feeb1fd0c7603c0f1cfed5682b6f54fd2e6eea0245735e626a67b27279d51ec",
+  "encryption": "cr2se.identity-envelope.v1",
+  "expiresAt": 1796319681,
+  "leaseId": "6b434e400d99164a0a371c43b387eb05e4e491acca9eed4315bcc338e496c720",
+  "price": 5887,
+  "provider": "cr2se:XZKPT56ZRGFUK34ERJSCQCSTMFNIJPJTIEF6Z4EUIOZG3VNNBSVQ",
+  "sizeBytes": 193
+}
+$ ctl bob fetch --contact cr2se:UEAZAN2K6PLR2UAXPWHUGIX47F2DTQXITA4JOXQEYJXA4DLKQZVQ?address=127.0.0.1&port=7462
+{
+  "encryption": {
+    "state": "verified",
+    "x25519PublicKey": "71ad5471d03c24c44f ...
+{
+  "acceptedAt": 1796319623,
+  "contentHash": "b59452e2be6e7f45c158ab3bae590853c6f6bd80694b7e9d25389324e8d606e9",
+  "encryption": "cr2se.identity-envelope.v1",
+  "expiresAt": 1796319683,
+  "leaseId": "6bf0790285904706b1843ee94b154a3d3a6935a6200a5605fd29d91a2201c199",
+  "price": 5887,
+  "provider": "cr2se:UEAZAN2K6PLR2UAXPWHUGIX47F2DTQXITA4JOXQEYJXA4DLKQZVQ",
+  "sizeBytes": 193
+}
+$ ctl bob check --lease 6bf0790285904706b1843ee94b154a3d3a6935a6200a5605fd29d91a2201c199 --provider cr2se:UEAZAN2K6PLR2UAXPWHUGIX47F2DTQXITA4JOXQEYJXA4DLKQZVQ --max-spend 1000 --offset 0 --expected-byte 01
+{
+  "leaseId": "6bf0790285904706b1843ee94b154a3d3a6935a6200a5605fd29d91a2201c199",
+  "offset": 0,
+  "outcome": "pass"
+}
+$ ctl bob renew --lease 6bf0790285904706b1843ee94b154a3d3a6935a6200a5605fd29d91a2201c199 --provider cr2se:UEAZAN2K6PLR2UAXPWHUGIX47F2DTQXITA4JOXQEYJXA4DLKQZVQ --seconds 60 --max-spend 20000
+{
+  "expiresAt": 1796319743,
+  "leaseId": "6bf0790285904706b1843ee94b154a3d3a6935a6200a5605fd29d91a2201c199",
+  "previousExpiresAt": 1796319683,
+  "price": 5790
+}
+
+== 3. Back up Bob, lose his device, and take Alice offline (AT-E03)
+$ talksphere node-backup --node-root bob --output bob-backup
+backed up cr2se:C7B47R6WAZYLKOFFQWSFZ3B6HCASL75DV5OJKIWRFVVOJCFFFIPA into bob-backup; it holds the node's private keys: keep it as secret as the node itself
+Alice is offline; Bob's root is gone.
+
+== 4. Restore Bob on a fresh root and recover from Carol alone
+$ talksphere node-restore --backup bob-backup --node-root bob-new
+ INFO talksphere::composition::node::backup: Node restored from its backup
+cr2se:C7B47R6WAZYLKOFFQWSFZ3B6HCASL75DV5OJKIWRFVVOJCFFFIPA
+$ ctl bob-new retrieve --lease 6bf0790285904706b1843ee94b154a3d3a6935a6200a5605fd29d91a2201c199 --provider cr2se:UEAZAN2K6PLR2UAXPWHUGIX47F2DTQXITA4JOXQEYJXA4DLKQZVQ --max-spend 20000 --output recovered
+{
+  "data": "45 bytes written to the output file",
+  "decrypted": true,
+  "encryption": "cr2se.identity-envelope.v1",
+  "leaseId": "6bf0790285904706b1843ee94b154a3d3a6935a6200a5605fd29d91a2201c199",
+  "length": 193,
+  "offset": 0,
+  "price": 97,
+  "wholeObjectHashChecked": true
+}
+recovered: Bob's private notes: the PoC recovery object.
+the recovered bytes equal the original
+
+== Restore redundancy at Dave
+$ ctl bob-new fetch --contact cr2se:IEVHF2VYUCUU4IILXCLPDEFBAY3VUMCMQO2MI2QSDRU4JEN65FDQ?address=127.0.0.1&port=7463
+{
+  "encryption": {
+    "state": "verified",
+    "x25519PublicKey": "c72bb4c4255da9 ...
+$ ctl bob-new store --contact cr2se:IEVHF2VYUCUU4IILXCLPDEFBAY3VUMCMQO2MI2QSDRU4JEN65FDQ?address=127.0.0.1&port=7463 --file recovered --retention-seconds 60 --max-spend 20000 --encrypt
+{
+  "acceptedAt": 1796319634,
+  "contentHash": "c122b7aecaf97047ff813b12ea7f798bc2ba0f062064e243326ca184e596da71",
+  "encryption": "cr2se.identity-envelope.v1",
+  "expiresAt": 1796319694,
+  "leaseId": "3ddc578e1ab9e7a7d458d3b946c6e19e5c145bf8c7fa340e827cfb6d42d5e23b",
+  "price": 5887,
+  "provider": "cr2se:IEVHF2VYUCUU4IILXCLPDEFBAY3VUMCMQO2MI2QSDRU4JEN65FDQ",
+  "sizeBytes": 193
+}
+leases now at: "provider": "cr2se:IEVHF2VYUCUU4IILXCLPDEFBAY3VUMCMQO2MI2QSDRU4JEN65FDQ" "provider": "cr2se:UEAZAN2K6PLR2UAXPWHUGIX47F2DTQXITA4JOXQEYJXA4DLKQZVQ" "provider": "cr2se:XZKPT56ZRGFUK34ERJSCQCSTMFNIJPJTIEF6Z4EUIOZG3VNNBSVQ" 
+
+== The plaintext appears in no log
+no log holds it

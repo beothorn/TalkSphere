@@ -1,0 +1,42 @@
+     Running tests/crash_process.rs (target/debug/deps/crash_process-9d923aebbb388915)
+test messaging_provider_crashes ... ok
+test computation_provider_crashes ... ok
+test computation_requester_crashes ... ok
+test messaging_requester_crashes ... ok
+test storage_provider_crashes ... ok
+test storage_requester_crashes ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 66.25s
+     Running tests/interop_python.rs (target/debug/deps/interop_python-c7dbdde8fbbf2c5c)
+test the_independent_python_codec_reproduces_every_vector_and_fixture ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+     Running tests/interop_python_api.rs (target/debug/deps/interop_python_api-570597d9e91d4932)
+test the_python_and_rust_node_api_clients_agree ... FAILED
+thread 'the_python_and_rust_node_api_clients_agree' (142746) panicked at tests/interop_python_api.rs:25:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+error: test failed, to rerun pass `--test interop_python_api`
+real	1m11.160s
+user	0m39.213s
+sys	0m6.901s
+     Running tests/interop_python.rs (target/debug/deps/interop_python-c7dbdde8fbbf2c5c)
+test the_independent_python_codec_reproduces_every_vector_and_fixture ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+     Running tests/interop_python_api.rs (target/debug/deps/interop_python_api-570597d9e91d4932)
+test the_python_and_rust_node_api_clients_agree ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.82s
+     Running tests/poc_fixtures.rs (target/debug/deps/poc_fixtures-a2d0383d61187f5f)
+test the_committed_value_fixtures_match_the_library ... ok
+test captured_exchange_fixtures_are_well_formed ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/poc_process.rs (target/debug/deps/poc_process-4653bfe80d34e814)
+test at_e02_bob_earns_alice_credits_and_spends_them_back ... ok
+test at_e06_a_refused_transfer_stays_unsettled ... ok
+test at_e06_a_lost_issuer_answer_is_unknown_until_the_provider_confirms ... ok
+test capture_a_refused_exchange ... ok
+test at_e03_bob_recovers_on_a_fresh_node_with_alice_offline ... ok
+test at_e06_alice_pays_bob_with_carol_credits ... ok
+test capture_the_third_party_store_exchange ... ok
+test at_e07_every_family_in_one_workflow ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.17s
+real	0m35.775s
+user	0m57.529s
+sys	0m3.397s

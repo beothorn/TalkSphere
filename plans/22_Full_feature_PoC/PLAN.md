@@ -64,7 +64,7 @@ separate work, as the guide says.
 - [x] **19.** Capture golden byte fixtures of Peer Protocol records, values, quotes, failures, controls and Node API exchanges.
 - [x] **20.** Write an independent Python codec that reproduces every published vector and golden fixture.
 - [x] **21.** Drive a node through the Node API from an independent Python client.
-- [ ] **22.** Write a reproducible build, run and restore runbook and check it on a fresh checkout.
+- [x] **22.** Write a reproducible build, run and restore runbook and check it on a fresh checkout.
 - [ ] **23.** Write the PoC report and measure coverage with every required check.
 
 ## Details
@@ -334,6 +334,8 @@ as passed. Record the Python version used.
 errors, written from the Node API specification. Its results are compared with `examples/node_api_client.rs`.
 
 ### 22. Write a reproducible build, run and restore runbook and check it on a fresh checkout
+
+**Done**: [docs/poc/RUNBOOK.md](../../docs/poc/RUNBOOK.md) and the runnable [story.sh](../../docs/poc/story.sh). Followed on a fresh clone: it builds in 2 m 33 s, the story exits 0 and the PoC suites pass. The check found one defect (a test needed an example binary that a partial `cargo test --test` run does not build), fixed in its own commit; both transcripts are kept in [docs/poc/transcripts/](../../docs/poc/transcripts/README.md).
 
 `docs/poc/RUNBOOK.md` covers:
 

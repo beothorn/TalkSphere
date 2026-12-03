@@ -87,3 +87,8 @@ Production line coverage: follow [docs/coverage.md](../coverage.md).
 
 Nodes started by `story.sh` are stopped when it exits. Test suites remove their temporary directories. Nothing is written
 outside the work directory, the repository's `target/` and the system temporary directory.
+
+## 7. Checked on a fresh clone
+
+This runbook was followed from a new clone into a new directory: the build, `story.sh` and the PoC suites above. The
+transcripts and what the check found are in [transcripts/](transcripts/README.md).
