@@ -82,9 +82,12 @@ mod tests {
         assert_eq!(kept.byte(IdentityId([1; 32]), &[2; 32], 2), Some(b'c'));
         assert_eq!(kept.byte(IdentityId([1; 32]), &[2; 32], 3), None);
         assert_eq!(kept.byte(IdentityId([9; 32]), &[2; 32], 0), None);
-        for n in 0..MAXIMUM_KEPT as u8 {
+        for n in 0..MAXIMUM_KEPT {
+            // Leases differ in their first bytes; the pause gives each file a later modification time.
+            let mut lease = [0; 32];
+            lease[..8].copy_from_slice(&(n as u64).to_le_bytes());
             std::thread::sleep(std::time::Duration::from_millis(2));
-            kept.keep(IdentityId([3; 32]), &[n; 32], b"x");
+            kept.keep(IdentityId([3; 32]), &lease, b"x");
         }
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), MAXIMUM_KEPT);
         assert_eq!(kept.byte(IdentityId([1; 32]), &[2; 32], 0), None);
