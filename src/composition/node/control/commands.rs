@@ -37,7 +37,7 @@ use std::{
     collections::VecDeque,
     net::SocketAddr,
     sync::{Arc, Mutex},
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
 
 mod compute;
@@ -590,9 +590,7 @@ pub(super) fn unavailable(what: &str) -> ControlError {
 
 // Current UTC seconds, or zero before the epoch.
 pub(super) fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
+    crate::test_hooks::unix_now().unwrap_or(0)
 }
 
 // Map a Services failure to a control error.

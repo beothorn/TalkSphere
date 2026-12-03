@@ -79,6 +79,7 @@ pub fn run<G>(
     control: impl FnOnce(&Started) -> Result<G, String>,
 ) -> Result<(), String> {
     tracing::trace!("Starting the node runtime");
+    crate::test_hooks::announce();
     let config = read_config(layout)?;
     let credentials =
         credentials::load(&server, false).map_err(|e| format!("identity failed: {e:?}"))?;

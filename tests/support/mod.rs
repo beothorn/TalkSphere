@@ -44,6 +44,8 @@ pub struct Node {
     pub child: Option<Child>,
     pub lines: Arc<Mutex<Vec<String>>>,
     pub port: u16,
+    /// Extra environment for every later start, such as the test clock offset or a crash point.
+    pub env: Vec<(String, String)>,
 }
 impl Node {
     // Initialize a fresh node, optionally from a configuration document.
@@ -71,6 +73,7 @@ impl Node {
             child: None,
             lines: Arc::default(),
             port: 0,
+            env: Vec::new(),
         }
     }
 
@@ -131,6 +134,9 @@ impl Node {
         if let Some(filter) = filter {
             command.env("RUST_LOG", filter);
         }
+        for (name, value) in &self.env {
+            command.env(name, value);
+        }
         let mut child = command.stdout(Stdio::piped()).stderr(log).spawn().unwrap();
         let stdout = child.stdout.take().unwrap();
         let lines = Arc::new(Mutex::new(Vec::new()));
@@ -181,6 +187,24 @@ impl Node {
         assert!(status.success(), "node did not stop cleanly: {status:?}");
         std::thread::sleep(Duration::from_millis(50));
         assert!(self.lines.lock().unwrap().iter().any(|l| l == "stopped"));
+    }
+
+    // Wait until the process exits by itself, as at a test crash point, and return whether it was killed by a signal.
+    pub fn wait_exit(&mut self, within: Duration) -> bool {
+        let mut child = self.child.take().unwrap();
+        let deadline = std::time::Instant::now() + within;
+        loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                use std::os::unix::process::ExitStatusExt;
+                return status.signal().is_some();
+            }
+            if std::time::Instant::now() >= deadline {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("the node did not exit by itself");
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
 
     // Kill without any drain, as a crash would.

@@ -662,9 +662,7 @@ fn work_receiver(
 /// Current Unix time in whole seconds, or zero when the system clock is before the epoch.
 pub fn unix_seconds() -> u64 {
     tracing::trace!("Reading the Unix time for policy decisions");
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
+    crate::test_hooks::unix_now().unwrap_or(0)
 }
 
 impl Owners {

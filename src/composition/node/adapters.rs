@@ -8,7 +8,6 @@ use crate::modules::{
     services::Error,
     storage::contract::{Clock, Crypto, Time},
 };
-use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Source of raw platform readings, injectable for tests.
 pub trait Platform: Send + Sync {
@@ -36,10 +35,7 @@ impl Platform for Linux {
     // Read wall-clock UTC.
     fn unix_seconds(&self) -> Option<u64> {
         tracing::trace!("Reading UTC");
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .ok()
-            .map(|d| d.as_secs())
+        crate::test_hooks::unix_now()
     }
 }
 

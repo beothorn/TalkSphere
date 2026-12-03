@@ -44,7 +44,7 @@ separate work, as the guide says.
 ## Checklist
 
 - [x] **1.** Inventory every feature-matrix row and AT-E case against existing evidence and list the gaps.
-- [ ] **2.** Add a test-only clock offset and named crash points to node processes, off in release builds.
+- [x] **2.** Add a test-only clock offset and named crash points to node processes, off in release builds.
 - [ ] **3.** Build a three-identity process harness for Alice, Bob and Carol.
 - [ ] **4.** Exercise AT-E02 between processes: earn credits through wanted Storage, gain trust and spend them back.
 - [ ] **5.** Store an object encrypted to the node's own key at two independent providers with node-ctl.
@@ -86,6 +86,8 @@ AcceptanceTests.md for contradictions while doing so, and report confirmed defec
 gaps feed step 18; anything this plan does not foresee is added there before implementation starts.
 
 ### 2. Add a test-only clock offset and named crash points to node processes, off in release builds
+
+**Done** in `src/test_hooks.rs`, documented in [docs/poc/TESTING.md](../../docs/poc/TESTING.md). Every composition wall-clock read goes through `test_hooks::unix_now`. The five crash points sit in the Services coordinator (admit, supply_input, decide(Commit), commit) and in Peer Protocol's result sender, so one variable crashes either the provider or the requester. Release builds are kept normal by `cfg!(debug_assertions)`; that is a compile-time branch, not a runtime test. Nodes that talk to each other must share one offset.
 
 Expiry, renewal and stale-expiration cases need time to pass, and crash cases need the process to die at an exact
 point.

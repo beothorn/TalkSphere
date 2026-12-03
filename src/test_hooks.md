@@ -1,0 +1,14 @@
+# Test hooks
+
+Debug builds only; a release build never reads either variable and behaves normally.
+
+- `unix_now()`: seconds since the Unix epoch, plus `TALKSPHERE_TEST_CLOCK_OFFSET_SECONDS` when set. Every wall-clock read
+  of a node goes through it, so a node can be moved forward in time. Peers compare absolute times (quotes, Boards,
+  expiries), so nodes that talk to each other must be moved together.
+- `crash_point(point)`: aborts the process when `TALKSPHERE_TEST_CRASH_AT` names `point`. The points (`POINTS`) are
+  `before_acceptance` (Services admission), `during_input` (complete input supplied), `before_commit` (commit decision
+  about to be recorded), `after_commit` (commit delivered) and `during_result` (part of a result handed to Transport).
+  Setting the variable on one process chooses whether the provider or the requester crashes.
+- `announce()`: logs a warning at startup when either hook is active.
+
+Unknown points and unparsable offsets are ignored. `CLOCK_OFFSET` and `CRASH_AT` are the variable names.

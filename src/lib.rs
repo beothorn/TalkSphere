@@ -3,3 +3,4 @@
 pub mod cli;
 pub mod composition;
 pub mod modules;
+pub mod test_hooks;

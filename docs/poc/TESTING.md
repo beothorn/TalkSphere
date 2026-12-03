@@ -1,0 +1,12 @@
+# Testing the full-feature PoC
+
+Process tests start real `serve --node-root` processes (`tests/support`). Two debug-only hooks control them; release
+builds ignore both (see [`src/test_hooks.md`](../../src/test_hooks.md)):
+
+- `TALKSPHERE_TEST_CLOCK_OFFSET_SECONDS=N` moves a node's clock `N` seconds forward, for expiry and renewal cases. Move
+  every node that talks to it by the same amount: quotes, Boards and expiries are absolute times.
+- `TALKSPHERE_TEST_CRASH_AT=POINT` aborts the node at `before_acceptance`, `during_input`, `before_commit`,
+  `after_commit` or `during_result`, for crash cases. Set it on the provider or the requester process.
+
+A node with either set logs "Test hooks are active". In tests, set them through `Node::env` before `start`;
+`Node::wait_exit` waits for a node that aborted itself. `tests/test_hooks_process.rs` checks both hooks.

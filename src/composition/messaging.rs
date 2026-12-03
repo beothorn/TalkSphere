@@ -18,7 +18,6 @@ use crate::modules::{
         ports::{Clock, Entropy, Signer},
     },
 };
-use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The node identity as a Messaging signer (receipts, messages and recovery requests) and payload agreement holder.
 pub struct NodeIdentity<S, E>(pub ProtectedIdentity<S, E>);
@@ -73,10 +72,7 @@ impl Clock for SystemClock {
     /// `Unavailable` when the system clock is before the Unix epoch.
     fn now(&self) -> Result<u64, Error> {
         tracing::trace!("Reading the system clock for Messaging");
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|elapsed| elapsed.as_secs())
-            .map_err(|_| Error::Unavailable)
+        crate::test_hooks::unix_now().ok_or(Error::Unavailable)
     }
 }
 

@@ -61,7 +61,10 @@ impl ResultSender {
     /// Backpressure leaves progress unchanged; local transmission failure cannot turn committed work into an uncharged failure.
     pub fn enqueue_next(&mut self, queue: &mut Outbound, chunk: usize) -> Result<bool, Error> {
         tracing::trace!("Queueing the next committed result record");
-        self.sequence.enqueue_next(queue, chunk)
+        let queued = self.sequence.enqueue_next(queue, chunk);
+        // Abort once part of the result has been handed to Transport, so the requester sees an interrupted result.
+        crate::test_hooks::crash_point("during_result");
+        queued
     }
     /// Confirm every record is locally queued; send Transport END only after that queue drains.
     pub fn queued(&self) -> bool {

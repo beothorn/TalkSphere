@@ -16,10 +16,7 @@ use crate::{
     },
 };
 use serde_json::{Value, json};
-use std::{
-    path::Path,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::path::Path;
 
 /// Most placements remembered.
 pub const MAXIMUM_PLACEMENTS: usize = 1024;
@@ -199,9 +196,7 @@ impl Placements for Discovery {
         index_id: IndexId,
         record_id: RecordId,
     ) -> Result<(), services::Error> {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
+        let now = crate::test_hooks::unix_now().unwrap_or(0);
         let held = self.placements.list().iter().any(|e| {
             e.provider == provider
                 && e.index_id == index_id

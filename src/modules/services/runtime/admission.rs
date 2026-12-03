@@ -12,6 +12,7 @@ impl<P: Persistence> Coordinator<P> {
         payment: Payment,
     ) -> Result<OperationKey, Error> {
         tracing::trace!("Durably binding accepted invocation before Ledger reservation");
+        crate::test_hooks::crash_point("before_acceptance");
         let auth = &accepted.assessed.authorized;
         if auth.peer.local != self.config.local {
             return Err(Error::Denied);
@@ -161,6 +162,7 @@ impl<P: Persistence> Coordinator<P> {
         input: Value,
     ) -> Result<(), Error> {
         tracing::trace!("Retaining complete validated input before service execution");
+        crate::test_hooks::crash_point("during_input");
         let mut state = self.state.lock().map_err(|_| Error::Unavailable)?;
         self.check(context, Action::Coordinate, &state)?;
         let mut op = state.records.get(&key).cloned().ok_or(Error::Denied)?;

@@ -56,6 +56,9 @@ impl<P: Persistence> Coordinator<P> {
         decision: Decision,
     ) -> Result<(), Error> {
         tracing::trace!("Persisting immutable Services coordinator decision");
+        if decision == Decision::Commit {
+            crate::test_hooks::crash_point("before_commit");
+        }
         let mut state = self.state.lock().map_err(|_| Error::Unavailable)?;
         self.check(context, Action::Coordinate, &state)?;
         let mut op = state.records.get(&key).cloned().ok_or(Error::Denied)?;
@@ -188,7 +191,9 @@ impl<P: Persistence> Coordinator<P> {
             return Err(Error::Unknown);
         }
         op.phase = Phase::Committed;
-        self.save(context, &mut state, op)
+        self.save(context, &mut state, op)?;
+        crate::test_hooks::crash_point("after_commit");
+        Ok(())
     }
     /// Deliver only an explicit recorded abort, releasing uncommitted resources without a charge.
     /// # Errors
