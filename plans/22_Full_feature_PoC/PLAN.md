@@ -63,7 +63,7 @@ separate work, as the guide says.
 - [x] **18.** Close the remaining feature-matrix gaps from the inventory, one module per commit.
 - [x] **19.** Capture golden byte fixtures of Peer Protocol records, values, quotes, failures, controls and Node API exchanges.
 - [x] **20.** Write an independent Python codec that reproduces every published vector and golden fixture.
-- [ ] **21.** Drive a node through the Node API from an independent Python client.
+- [x] **21.** Drive a node through the Node API from an independent Python client.
 - [ ] **22.** Write a reproducible build, run and restore runbook and check it on a fresh checkout.
 - [ ] **23.** Write the PoC report and measure coverage with every required check.
 
@@ -327,6 +327,8 @@ A Rust integration test runs it when `python3` and the package are present, and 
 as passed. Record the Python version used.
 
 ### 21. Drive a node through the Node API from an independent Python client
+
+**Done**: `interop/python/node_api_client.py` and `tests/interop_python_api.rs`. Both clients drive one node with the same script (connection, definition, a Computation result, a result returned as a blob and read into a file, an over-limit request, an unknown operation and an invalid request) and every line is identical apart from node-chosen handles and measured milliseconds. A wrong token gives exit status 1 in both. Cancellation is not in the script, because the clients send one request at a time; `node_api_process` covers it.
 
 `interop/python/node_api_client.py` repeats the API walkthrough against a real node: session, blobs, invoke, cancel and
 errors, written from the Node API specification. Its results are compared with `examples/node_api_client.rs`.
