@@ -40,6 +40,7 @@ impl Handler {
     /// Run one Computation command and journal how it ended.
     pub(super) fn compute_operation(&self, request: &Request) -> Result<Value, ControlError> {
         tracing::trace!("Running a Computation command");
+        self.begin(request);
         let start = Instant::now();
         let result = match request.op.as_str() {
             "compute-check" => self.compute_check(request),

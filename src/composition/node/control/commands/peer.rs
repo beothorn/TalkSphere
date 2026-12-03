@@ -53,6 +53,7 @@ impl Handler {
     pub(super) fn peer_operation(&self, request: &Request) -> Result<Value, ControlError> {
         tracing::trace!("Running a peer Storage operation");
         let start = Instant::now();
+        self.begin(request);
         let mut lease = None;
         let result = match request.op.as_str() {
             "fetch" => self.fetch(request, start),

@@ -24,6 +24,9 @@ pub enum Status {
     Failed,
     /// The remote effect may have committed; the operation was not retried.
     Unknown,
+    /// Still running. The file stores it as `Unknown`, so an operation interrupted by a crash or
+    /// restart is reported as unknown afterwards, never as missing.
+    Pending,
 }
 impl Status {
     // Stable stored and displayed spelling.
@@ -32,6 +35,7 @@ impl Status {
             Self::Ok => "ok",
             Self::Failed => "failed",
             Self::Unknown => "unknown",
+            Self::Pending => "pending",
         }
     }
 }
@@ -73,12 +77,30 @@ impl Journal {
         })
     }
 
-    /// Append one outcome and persist; a persistence failure is logged and does not fail the operation.
+    /// Record that operation `id` named `op` is starting, before it can have any remote effect.
+    ///
+    /// Until `record` replaces it, it lists as `pending` while the node runs; if the node stops
+    /// first, it is read back as `Unknown` after restart. A persistence failure is logged only.
+    pub fn begin(&self, id: u64, op: &str, at: u64) {
+        tracing::trace!("Recording that a control operation is starting");
+        self.record(Record {
+            id,
+            op: op.to_string(),
+            lease: None,
+            status: Status::Pending,
+            at,
+        });
+    }
+
+    /// Append one outcome and persist, replacing the pending record of the same operation; a
+    /// persistence failure is logged and does not fail the operation.
     pub fn record(&self, record: Record) {
         tracing::trace!("Recording a control operation outcome");
         let Ok(mut records) = self.records.lock() else {
             return;
         };
+        records
+            .retain(|r| !(r.status == Status::Pending && r.id == record.id && r.op == record.op));
         records.push_back(record);
         while records.len() > CAPACITY {
             records.pop_front();
@@ -110,8 +132,15 @@ impl Journal {
     // Replace the file atomically through a private temporary.
     fn persist(&self, records: &VecDeque<Record>) -> Result<(), std::io::Error> {
         tracing::trace!("Persisting the operations journal");
-        let document =
-            json!({"version": 1, "records": records.iter().map(to_json).collect::<Vec<_>>()});
+        // A pending operation is stored as unknown: if it is read back, the node stopped before it ended.
+        let stored = records.iter().map(|record| {
+            let mut stored = record.clone();
+            if stored.status == Status::Pending {
+                stored.status = Status::Unknown;
+            }
+            to_json(&stored)
+        });
+        let document = json!({"version": 1, "records": stored.collect::<Vec<_>>()});
         let temporary = self.path.with_extension("tmp");
         let mut file = std::fs::OpenOptions::new()
             .write(true)
@@ -190,6 +219,26 @@ mod tests {
         assert_eq!(reopened.all().len(), 3);
         assert_eq!(reopened.unknown(), vec![record(2, Status::Unknown)]);
         assert_eq!(to_json(&record(9, Status::Ok))["status"], "ok");
+    }
+    // A started operation lists as pending while the node runs and is replaced by its outcome; one the node never
+    // finished reads back as unknown after a restart, while other operations' records are untouched.
+    #[test]
+    fn pending_operations_become_unknown_after_a_restart() {
+        let path = path();
+        let journal = Journal::open(&path).unwrap();
+        journal.begin(1, "store", 5);
+        journal.begin(2, "compute", 6);
+        assert_eq!(journal.all()[0].status, Status::Pending);
+        assert_eq!(to_json(&journal.all()[0])["status"], "pending");
+        assert!(journal.unknown().is_empty());
+        journal.record(record(1, Status::Ok));
+        let statuses: Vec<_> = journal.all().iter().map(|r| (r.id, r.status)).collect();
+        assert_eq!(statuses, vec![(2, Status::Pending), (1, Status::Ok)]);
+        let reopened = Journal::open(&path).unwrap();
+        let unknown = reopened.unknown();
+        assert_eq!(unknown.len(), 1);
+        assert_eq!((unknown[0].id, unknown[0].op.as_str()), (2, "compute"));
+        assert_eq!(reopened.all().len(), 2);
     }
     // The journal keeps only the most recent records.
     #[test]

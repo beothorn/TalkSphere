@@ -45,6 +45,7 @@ impl Handler {
     pub(super) fn files_operation(&self, request: &Request) -> Result<Value, ControlError> {
         tracing::trace!("Running a File Sharing command");
         let start = Instant::now();
+        self.begin(request);
         let result = match request.op.as_str() {
             "files-share" => self.files_share(request),
             "files-withdraw" => self.files_withdraw(request, start),

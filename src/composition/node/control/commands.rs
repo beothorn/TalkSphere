@@ -471,6 +471,12 @@ impl Handler {
         Ok(Value::Array(records.iter().map(journal::to_json).collect()))
     }
 
+    // Record that a peer operation is starting, so a crash before it ends leaves an unknown outcome.
+    pub(super) fn begin(&self, request: &Request) {
+        tracing::trace!("Noting that an operation is starting");
+        self.journal.begin(request.id, &request.op, now());
+    }
+
     // Record how a peer operation ended, derived from its result.
     pub(super) fn note(
         &self,

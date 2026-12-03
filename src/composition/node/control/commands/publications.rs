@@ -65,6 +65,7 @@ impl Handler {
     pub(super) fn publication_operation(&self, request: &Request) -> Result<Value, ControlError> {
         tracing::trace!("Running a page or feed command");
         let start = Instant::now();
+        self.begin(request);
         let result = match request.op.as_str() {
             "page-publish" => self.page_publish(request, start),
             "page-get" => self.page_get(request, start),

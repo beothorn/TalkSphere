@@ -51,6 +51,7 @@ impl Handler {
     pub(super) fn discovery_operation(&self, request: &Request) -> Result<Value, ControlError> {
         tracing::trace!("Running a Discovery command");
         let start = Instant::now();
+        self.begin(request);
         let result = match request.op.as_str() {
             "discovery-publish" => self.discovery_publish(request, start),
             "discovery-trust-publish" => self.discovery_trust_publish(request, start),

@@ -46,6 +46,7 @@ impl Handler {
     pub(super) fn message_operation(&self, request: &Request) -> Result<Value, ControlError> {
         tracing::trace!("Running a message command");
         let start = Instant::now();
+        self.begin(request);
         let result = match request.op.as_str() {
             "credential" => self.credential(),
             "message-send" => self.message_send(request, start),
