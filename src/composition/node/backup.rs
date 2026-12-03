@@ -5,7 +5,8 @@
 //! - `identity/`: the protected identity keys, written through Identity's own backup capability;
 //! - `replica.key`: the data key that seals hosted items kept at replicas, when the node has one;
 //! - `catalog.json`: the lease catalog (provider IDs, contacts, lease IDs, hashes, expiries, encryption formats);
-//! - `balances.json`: the credits this node owns at each provider in that catalog;
+//! - `balances.json`: the credits this node owns from every issuer it knows, and its trust in each peer (the Ledger's
+//!   known peers plus every cataloged provider);
 //! - `node.json`: the node's configuration.
 //!
 //! The backup holds private keys and is not encrypted: anyone who can read it can act as the node. It contains no stored
@@ -114,16 +115,33 @@ fn owned_balances(layout: &Layout, local: IdentityId) -> Result<Value, String> {
         .grant(local, ledger::authority::Action::Read, 16_777_216)
         .map_err(|_| "the Ledger could not be read".to_string())?;
     let context = ledger_context(&grant);
+    // Every peer the Ledger knows, plus every cataloged provider: credits earned from an issuer that holds no lease must
+    // survive a lost device too, and so must the trust the operator set.
+    let mut peers = owners
+        .account
+        .known_peers(&context)
+        .map_err(|_| "the Ledger could not be read".to_string())?;
+    peers.extend(
+        owners
+            .catalog
+            .list()
+            .iter()
+            .map(|entry| entry.lease.provider),
+    );
+    peers.sort_by_key(|peer| peer.0);
+    peers.dedup();
     let mut balances = Map::new();
-    for entry in owners.catalog.list() {
-        let provider = entry.lease.provider;
-        let owned = owners
-            .account
-            .view(&context, provider)
-            .map_or(0, |v| v.owned);
-        balances.insert(text::format(provider), owned.to_string().into());
+    let mut trust = Map::new();
+    for peer in peers {
+        let Ok(view) = owners.account.view(&context, peer) else {
+            continue;
+        };
+        balances.insert(text::format(peer), view.owned.to_string().into());
+        if view.trust.millionths() != 0 {
+            trust.insert(text::format(peer), view.trust.millionths().into());
+        }
     }
-    Ok(json!({"version": 1, "owner": text::format(local), "owned": balances}))
+    Ok(json!({"version": 1, "owner": text::format(local), "owned": balances, "trust": trust}))
 }
 
 /// Restore the backup at `backup` into the new node root `root`, with `config` replacing the backed-up `node.json`
@@ -219,6 +237,20 @@ fn restore_into(
             .account
             .set_owned(&ledger_context(&admin), issuer, owned)
             .map_err(|_| "an owned balance could not be restored".to_string())?;
+    }
+    // Trust is optional so backups written before it was kept still restore.
+    for (peer, millionths) in balances["trust"].as_object().into_iter().flatten() {
+        let peer =
+            text::parse(peer).map_err(|_| "the backup's balances are damaged".to_string())?;
+        let trust = millionths
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .and_then(|n| ledger::accounting::Trust::new(n).ok())
+            .ok_or("the backup's balances are damaged")?;
+        owners
+            .account
+            .set_trust(&ledger_context(&admin), peer, trust)
+            .map_err(|_| "a trust setting could not be restored".to_string())?;
     }
     for entry in catalog.iter().flat_map(FileCatalog::list) {
         owners

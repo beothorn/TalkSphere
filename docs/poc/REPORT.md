@@ -78,12 +78,16 @@ Python 3.14.4 and `cryptography` 46.0.5 were used. Without them these tests prin
 
 ## Findings
 
-The work found and fixed three defects, each in its own commit:
+The work found and fixed four defects, each in its own commit:
 
 1. A requester that crashed mid-operation came back with no record of the paid operation. The control journal now records
    each operation as pending first and reads an interrupted one back as unknown.
 2. Cancelling a Node API request abandoned the exchange instead of sending Transport CANCEL; it now sends it.
 3. The runbook check found a test that needed an example binary a partial `cargo test --test` run does not build.
+
+4. Found later by the [demo](../../demo/README.md): a restored node kept its owned credits only at providers where it held a
+   lease, so credits earned or bought elsewhere (for example at a Discovery or Messaging server) were lost with the
+   device, and so was the operator's trust. The backup now keeps every issuer the Ledger knows and every trust setting.
 
 No CR2SE protocol defect was confirmed, so nothing was filed upstream.
 

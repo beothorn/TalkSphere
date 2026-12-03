@@ -180,6 +180,14 @@ fn at_e03_bob_recovers_on_a_fresh_node_with_alice_offline() {
             "20000",
         ])
         .unwrap();
+    // Credits and trust at an issuer that holds no lease (earned some other way) must survive too.
+    let erin = support::Node::init(&cast.dir.0, "erin", None);
+    cast.bob
+        .ctl(&["own", "--peer", &erin.id, "--amount", "77"])
+        .unwrap();
+    cast.bob
+        .ctl(&["trust", "--peer", &erin.id, "--millionths", "5"])
+        .unwrap();
     // Back up the stopped node, then lose Bob's device and Alice.
     cast.bob.stop();
     let backup = cast.dir.0.join("bob-backup");
@@ -210,6 +218,12 @@ fn at_e03_bob_recovers_on_a_fresh_node_with_alice_offline() {
     let mut bob = support::Node::existing(&fresh);
     bob.env = cast.bob.env.clone();
     bob.start_full_args(None, Some("trace"), &["--contact", &cast.carol_contact()]);
+    let kept = balance(&bob, &erin);
+    assert_eq!(
+        (number(&kept, "owned"), number(&kept, "trust")),
+        (77, 5),
+        "{kept}"
+    );
     let retrieved_file = cast.dir.0.join("recovered");
     let retrieved = bob
         .ctl(&[

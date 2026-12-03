@@ -132,6 +132,30 @@ impl<P: Persistence> Ledger<P> {
             .accounts
             .view(context, &self.authority, self.local, peer)
     }
+    /// Every peer this node holds an owned balance from or has set exact trust in, in identity order.
+    ///
+    /// It lets a backup keep credits and trust for providers that hold no lease, such as an issuer paid by a wanted
+    /// contribution. The list is bounded by the Ledger's account limits and discloses nothing beyond what `view` shows.
+    /// # Errors
+    /// Read authority is required; Unknown gates reads after an uncertain commit.
+    pub fn known_peers(&self, context: &Context<'_>) -> Result<Vec<IdentityId>, Error> {
+        tracing::trace!("Listing peers with an owned balance or explicit trust");
+        context.check(&self.authority, self.local, Action::Read, 0)?;
+        let inner = self.inner.lock().map_err(|_| Error::Unknown)?;
+        if inner.uncertain {
+            return Err(Error::Unknown);
+        }
+        let accounts = &inner.state.accounts;
+        let mut peers: Vec<IdentityId> = accounts
+            .owned
+            .keys()
+            .chain(accounts.trust.keys())
+            .copied()
+            .collect();
+        peers.sort_by_key(|peer| peer.0);
+        peers.dedup();
+        Ok(peers)
+    }
     /// Set local exact trust under administration; authentication never calls this implicitly.
     /// # Errors
     /// Denied, Invalid self target, capacity or persistence errors preserve prior state.

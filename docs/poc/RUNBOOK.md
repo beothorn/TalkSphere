@@ -54,8 +54,8 @@ talksphere node-restore --backup bob-backup --node-root bob-new   # a fresh root
 ```
 
 The backup directory is owner-only and holds the node's private keys: keep it as secret as the node itself. It contains the
-protected identity (through the Identity module's backup capability), the replica key, the lease catalog and the owned
-credit balances. It never contains stored objects: recovery fetches them from providers.
+protected identity (through the Identity module's backup capability), the replica key, the lease catalog, the owned
+credit balances at every issuer it knows and its trust settings. It never contains stored objects: recovery fetches them from providers.
 
 ## 5. Run every test
 

@@ -1,5 +1,6 @@
 //! Public read-only summaries distinguish participant progress from payment resolution.
 use super::super::{
+    accounting::Trust,
     authority::{Authority, Grant},
     contract::{Context, Limits, OperationKey},
     persistence::Memory,
@@ -18,6 +19,43 @@ fn context(g: &Grant) -> Context<'_> {
         deadline: Instant::now() + Duration::from_secs(30),
         cancelled: false,
     }
+}
+// A peer appears once in the known list when it has an owned balance, a trust setting or both, and never otherwise.
+#[test]
+fn known_peers_lists_owned_and_trusted_issuers_once() {
+    let [a, b, c, d] = super::super::test_support::identities();
+    let authority = Arc::new(Authority::new());
+    let limits = Limits::default();
+    let admin = authority
+        .grant(a, Action::Administer, limits.state_bytes)
+        .unwrap();
+    let read = authority
+        .grant(a, Action::Read, limits.state_bytes)
+        .unwrap();
+    let ledger = Ledger::initialize(
+        a,
+        authority.clone(),
+        Memory::default(),
+        limits,
+        &context(&admin),
+        100,
+        100,
+    )
+    .unwrap();
+    assert!(ledger.known_peers(&context(&read)).unwrap().is_empty());
+    ledger.set_owned(&context(&admin), b, 5).unwrap();
+    ledger
+        .set_trust(&context(&admin), b, Trust::new(7).unwrap())
+        .unwrap();
+    ledger
+        .set_trust(&context(&admin), c, Trust::new(1).unwrap())
+        .unwrap();
+    let mut expected = vec![b, c];
+    expected.sort_by_key(|peer| peer.0);
+    assert_eq!(ledger.known_peers(&context(&read)).unwrap(), expected);
+    assert!(!expected.contains(&d));
+    // Reading needs Read authority, which an Administer grant does not carry.
+    assert!(ledger.known_peers(&context(&admin)).is_err());
 }
 // Every exposed summary state is observable without exposing terms or secret data.
 #[test]

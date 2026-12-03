@@ -5,7 +5,8 @@
 - `identity/`: the identity keys, through Identity's protected backup;
 - `replica.key`: the hosted-replica data key, when present;
 - `catalog.json`: the lease catalog;
-- `balances.json`: the credits owned at each cataloged provider;
+- `balances.json`: the credits owned from every issuer the node knows (the Ledger's known peers plus each cataloged
+  provider) and its exact trust in each peer; a backup written before trust was kept still restores, with no trust;
 - `node.json`: the configuration.
 
 The backup holds private keys and is not encrypted. No stored object and no Storage, Services or Ledger state is
