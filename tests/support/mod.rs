@@ -12,6 +12,7 @@ use std::{
     time::Duration,
 };
 
+pub mod api;
 pub mod cast;
 
 pub const BIN: &str = env!("CARGO_BIN_EXE_talksphere");

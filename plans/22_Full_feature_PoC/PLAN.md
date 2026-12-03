@@ -57,7 +57,7 @@ separate work, as the guide says.
 - [x] **12.** Keep invocation expectations so Node API checks can buy evidence and conclude.
 - [x] **13.** Send Transport CANCEL when a client cancels an open exchange.
 - [x] **14.** Run the crash matrix at the five injection points across processes.
-- [ ] **15.** Run the abuse cases across processes.
+- [x] **15.** Run the abuse cases across processes.
 - [ ] **16.** Exercise AT-E07 as one full-family workflow over processes.
 - [ ] **17.** Extend AT-E08 to two Node API clients with separate permissions and a session dropped after commit.
 - [ ] **18.** Close the remaining feature-matrix gaps from the inventory, one module per commit.
@@ -247,6 +247,13 @@ step 2 point. After restart, check that:
 This extends AT-E04 from Storage to one family per price model.
 
 ### 15. Run the abuse cases across processes
+
+**Done** in `tests/abuse_process.rs` (four tests). Two findings shape it:
+
+- Storage measures retention in elapsed time, and an unverified reboot interval cannot expire data, so the step 2 clock moved ahead across a restart leaves a lease active. The test asserts that, then waits the real 60 s for expiry.
+- The node has no command for the Messaging no-quote retry that returns a recorded removal. A fresh invocation repeating the original removal ID is never applied or charged twice; the requester reports it `outcome_unknown`. The recorded-result path stays covered by MS-08 and MS-12 at library and endpoint level.
+
+Malformed and extreme input is driven through the Node API, the process boundary a local application reaches; peer-level malformed records stay covered by the Peer Protocol library vectors.
 
 Run the guide's abuse list against real nodes:
 

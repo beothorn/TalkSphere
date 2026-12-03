@@ -39,7 +39,7 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 | Node API | Cancellation | F | API-14 | library, process | pass; the provider observes Transport CANCEL |
 | Node API | Spending/issuer bounds | F | API-09; API-13; `node_api_process::an_application_pays_with_third_party_credits` | library, process | pass |
 | Storage | Store; partial/full retrieve; renewal guard; removal; paid byte check | M | ST-02, ST-05, ST-07, ST-08, ST-10; minimum-node AT-E01 | library, process | pass |
-| Storage | Expiry | M | ST-06, ST-09 | library | pass; across processes needs the step 2 clock (step 15) |
+| Storage | Expiry | M | ST-06, ST-09; `abuse_process::stale_and_expired_*` | library, process | pass; a wall-clock jump across a restart does not expire a lease (retention is elapsed time), so the process case waits the real 60 s |
 | Storage | Hash mismatch; authorization | M | ST-03, ST-04, ST-05 | library, process | pass |
 | Storage | Independent replicas | F | ST-13; `poc_process::at_e03_*` | library, process | pass |
 | Computation | Result; language error; time limit; exact ceiling price; maximum reservation | F | CO-02 to CO-07A; `computation_process` | library, process | pass |
@@ -79,11 +79,11 @@ test asserts it), **gap** (step of the [plan](../../plans/22_Full_feature_PoC/PL
 | Case | Evidence | Status |
 |---|---|---|
 | Crash at five points; no underflow, no double apply, leases survive, no silent retry | SV-09 matrices per family (library); minimum-node lost result and provider crash (process); `crash_process` (3 families x 5 points x 2 sides) | pass |
-| Messaging recovery/removal with original and conflicting IDs | MS-08, MS-12 (library) | process run: step 15 |
-| Renewal with stale expiration | ST-07, MS-10 (library) | process run: step 15 |
-| Two spends that together exceed the balance | LG-04 (library) | process run: step 15 |
-| uint64 maxima, price overflow, invalid Base64, duplicate JSON, malformed schemas, large lengths | PP-02, PP-03, PP-04, PP-07, SV-02, SV-03, API-03, API-08 (library) | process run: step 15 |
-| Unauthorized lease/message IDs without existence disclosure | ST-04, MS-04 (library, process for Storage) | process run for Messaging: step 15 |
+| Messaging recovery/removal with original and conflicting IDs | MS-08, MS-12 (library, endpoint); `abuse_process::messaging_ids_*` | pass; a repeated original removal ID is never applied or charged twice, but the node has no command for the no-quote retry that returns the recorded result, so it reports `outcome_unknown` |
+| Renewal with stale expiration | ST-07, MS-10 (library); `abuse_process::stale_and_expired_*`, `abuse_process::messaging_ids_*` | pass |
+| Two spends that together exceed the balance | LG-04 (library); `abuse_process::two_spends_*` | pass |
+| uint64 maxima, price overflow, invalid Base64, duplicate JSON, malformed schemas, large lengths | PP-02, PP-03, PP-04, PP-07, SV-02, SV-03, API-03, API-08 (library); `abuse_process::the_node_api_refuses_*` through the Node API | pass |
+| Unauthorized lease/message IDs without existence disclosure | ST-04, MS-04 (library, process for Storage); `abuse_process::messaging_ids_*` | pass |
 
 ## Interoperability
 

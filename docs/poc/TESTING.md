@@ -13,3 +13,6 @@ A node with either set logs "Test hooks are active". In tests, set them through 
 
 `tests/crash_process.rs` runs the crash matrix: each family (Storage, Messaging, Computation), each side, each of the five
 service points. It prints one `crash matrix |` line per cell with `--nocapture`.
+
+`tests/abuse_process.rs` runs the guide's abuse cases over real nodes. Its expiry case waits the real 60-second retention:
+Storage measures retention in elapsed time, so the clock offset alone cannot expire a lease across a restart.
