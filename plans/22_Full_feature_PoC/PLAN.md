@@ -1,6 +1,6 @@
 # Full-feature PoC plan
 
-Roadmap milestone 23. Planned, not started.
+Roadmap milestone 23. In progress.
 
 **Goal.** Show the whole CR2SE draft working between independent TalkSphere nodes, as the upstream
 [PoC guide](https://github.com/beothorn/CR2SE/blob/e8efdd6f8b33963faa2d891031de503becd7b5d5/PoC.md) describes, with every result traceable to a test that ran:
@@ -43,7 +43,7 @@ separate work, as the guide says.
 
 ## Checklist
 
-- [ ] **1.** Inventory every feature-matrix row and AT-E case against existing evidence and list the gaps.
+- [x] **1.** Inventory every feature-matrix row and AT-E case against existing evidence and list the gaps.
 - [ ] **2.** Add a test-only clock offset and named crash points to node processes, off in release builds.
 - [ ] **3.** Build a three-identity process harness for Alice, Bob and Carol.
 - [ ] **4.** Exercise AT-E02 between processes: earn credits through wanted Storage, gain trust and spend them back.
@@ -70,6 +70,8 @@ separate work, as the guide says.
 ## Details
 
 ### 1. Inventory every feature-matrix row and AT-E case against existing evidence and list the gaps
+
+**Done**: [docs/poc/MATRIX.md](../../docs/poc/MATRIX.md). Every gap it found is already a step of this plan; no CR2SE contradiction was found.
 
 Create `docs/poc/MATRIX.md`. It has one row per demonstration in the guide's full feature matrix and one per AT-E
 case. Each row names:
