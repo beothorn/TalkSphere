@@ -29,7 +29,7 @@ issuer restart, with clear standard-family and timeout limits. A runnable custom
 two-node example uses real module owners with explicitly volatile service resources.
 Paid Storage is complete, and the minimum useful node composes it with every required module: `node-init`, `serve --node-root` and `node-ctl` run a paid Storage node on Linux. Node roots also provide Messaging, Hosted Publications, pages, feeds, a Discovery indexer, public file sharing and computation when `node.json` names them, and `node-ctl` drives the client journey (messages, pages, feeds) from clients that only connect outward. The optional standard [Node API](src/modules/node_api/README.md) lets local applications drive a node over loopback. Plain `serve --identity-store` still installs no application protocol.
 The [Public Feeds module](src/modules/public_feeds/README.md) adds signed public messages with attachments, fixed-price paid pages, hosted feed posts and local merging; it is exercised by `cargo run --locked --example feeds -- run` and not yet installed by `serve`.
-This is the minimum profile only, not the full-feature PoC. See the
+The full-feature PoC is complete at CR2SE [e8efdd6](https://github.com/beothorn/CR2SE/tree/e8efdd6f8b33963faa2d891031de503becd7b5d5): three identities with encrypted replicas, backup and restore, third-party settlement, crash injection at five points across processes, an independent Python codec and Node API client, and golden fixtures. Start with the [PoC report](docs/poc/REPORT.md), the [runbook](docs/poc/RUNBOOK.md) (`docs/poc/story.sh` runs the story) and the [matrix](docs/poc/MATRIX.md). See the
 [roadmap](plans/PLAN.md), [Peer Protocol plan](plans/8_Peer_Protocol_module/PLAN.md) and [module guide](src/modules/peer_protocol/README.md), [Services plan](plans/7_Services_module/PLAN.md),
 [Ledger plan](plans/6_Ledger_module/PLAN.md),
 [Board plan](plans/5_Board_module/PLAN.md),
@@ -67,6 +67,15 @@ budgets, protected initialization, supported capabilities and recovery limits, a
 [real-node evidence](docs/peer-protocol/NODES.md) for process/restart exercises.
 The example uses independent real owners; it does not enable a paid standard family
 or change the default Transport-only `serve` profile.
+
+PoC checks (see [docs/poc/RUNBOOK.md](docs/poc/RUNBOOK.md)); the interoperability tests need `python3` with the
+`cryptography` package and print `SKIPPED` without it (set `REQUIRE_PYTHON_INTEROP=1` to fail instead):
+
+```sh
+cargo test --locked --test poc_process --test crash_process --test abuse_process
+cargo test --locked --test poc_fixtures --test interop_python --test interop_python_api
+docs/poc/story.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+```
 
 Focused checks:
 

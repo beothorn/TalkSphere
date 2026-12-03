@@ -216,7 +216,7 @@ TalkSphere. Implement each independently and register only complete capabilities
 
   The specification review found no defects. Peer Protocol claim redemption now works without an expected claim ID.
   See the [acceptance evidence](../src/modules/node_api/ACCEPTANCE.md).
-- [ ] **23. [Full-feature PoC and portability](22_Full_feature_PoC/PLAN.md).** Complete the upstream feature
+- [x] **23. [Full-feature PoC and portability](22_Full_feature_PoC/PLAN.md).** Complete the upstream feature
   matrix with three identities, independent encrypted replicas, retained keys
   and recovery catalog, recovery on replacement hardware with a provider
   offline, crash injection and uncertain-delivery tests. Cross-check canonical
@@ -224,3 +224,5 @@ TalkSphere. Implement each independently and register only complete capabilities
   run and restore instructions, version coverage, results and known limits.
   Planned in 23 steps against [e8efdd6](https://github.com/beothorn/CR2SE/tree/e8efdd6f8b33963faa2d891031de503becd7b5d5),
   starting from an inventory of every matrix row and AT-E case against existing evidence.
+  All 23 steps are complete; see the [report](../docs/poc/REPORT.md), [matrix](../docs/poc/MATRIX.md) and
+  [runbook](../docs/poc/RUNBOOK.md).

@@ -24,8 +24,17 @@ fn rust_client() -> std::path::PathBuf {
     path.push("node_api_client");
     // `cargo test --test NAME` does not build examples, so build this one when a partial run left it out.
     if !path.exists() {
+        // Build into the target directory this test runs from (it differs under coverage), two levels above `debug`.
+        let target = path.ancestors().nth(3).unwrap().to_path_buf();
         let status = Command::new(env!("CARGO"))
-            .args(["build", "--locked", "--example", "node_api_client"])
+            .args([
+                "build",
+                "--locked",
+                "--example",
+                "node_api_client",
+                "--target-dir",
+            ])
+            .arg(target)
             .current_dir(env!("CARGO_MANIFEST_DIR"))
             .status()
             .unwrap();

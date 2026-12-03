@@ -65,7 +65,7 @@ separate work, as the guide says.
 - [x] **20.** Write an independent Python codec that reproduces every published vector and golden fixture.
 - [x] **21.** Drive a node through the Node API from an independent Python client.
 - [x] **22.** Write a reproducible build, run and restore runbook and check it on a fresh checkout.
-- [ ] **23.** Write the PoC report and measure coverage with every required check.
+- [x] **23.** Write the PoC report and measure coverage with every required check.
 
 ## Details
 
@@ -349,6 +349,8 @@ errors, written from the Node API specification. Its results are compared with `
 It is checked by following it from a clean clone into a new directory, and the transcript is kept with the report.
 
 ### 23. Write the PoC report and measure coverage with every required check
+
+**Done**: [docs/poc/REPORT.md](../../docs/poc/REPORT.md); the root README and the roadmap are updated. Final checks: fmt and clippy clean, `cargo test --locked` 1715 passed with 0 failed, build and help succeed, production line coverage 92.73% (56925/61391).
 
 `docs/poc/REPORT.md` records:
 
