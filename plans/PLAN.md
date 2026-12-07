@@ -232,13 +232,13 @@ TalkSphere. Implement each independently and register only complete capabilities
 TalkSphere's own way of making the decisions CR2SE leaves to each identity. It changes no CR2SE wire value.
 
 - [ ] **24. [Trust and availability engine](23_Trust_and_availability/PLAN.md).** Replace fixed trust steps and
-  fixed replica counts with measured statistics. The engine learns from first-hand evidence:
-  - each peer's online pattern by hour of the week;
-  - its permanent departure, loss rate, payment and response behavior;
-  - its speed;
-  - which identities fail together.
+  fixed replica counts with a small, measured, statistical engine. It learns from first-hand evidence:
+  - each peer's weekday/weekend online pattern and how quickly it returns;
+  - departures, losses, payments and speed;
+  - which identities are one machine.
 
-  From these it predicts an item's availability, durability and retrieval time at a stated confidence. It then
-  chooses holders, Reed–Solomon code parameters, check rates and repairs at least expected cost to meet a requested
-  target, for example "99 % available over 30 days". `node-ctl availability-plan` says beforehand what a target costs
-  or that it cannot be reached. Planned in 45 steps; not started.
+  From these it predicts availability and durability at a stated confidence, and it places replicas sealed per holder
+  at least cost to meet a requested target, for example "99 % over 30 days". `node-ctl availability-plan` says
+  beforehand what a target costs. Every algorithm was first tested in simplified simulations in
+  [research/](../research/README.md). That research replaced coding with replicas, made per-holder sealing mandatory
+  and showed the current holder choice costs 4–6× more. Planned in 37 steps; step 1 (research) is done.
