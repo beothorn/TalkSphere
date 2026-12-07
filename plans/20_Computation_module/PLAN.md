@@ -298,7 +298,7 @@ Measure worker startup and record it.
 
 ### 17. Document Computation, record acceptance evidence and measure coverage
 
-**Done.** Module README (engine decision, safety layers and their limits), companion documents, ACCEPTANCE (CO-01 to CO-11 including CO-07A), HANDOFF, [walkthrough](../../docs/computation/WALKTHROUGH.md), root README section and roadmap. All required checks pass and 1650 tests pass (2 ignored). Production line coverage is 54124/57958 = 93.38%, and the Computation code (module, composition, commands and kept computations) is 1340/1478 = 90.66%. The release binary grew from 10.3 MiB to 23.9 MiB with Boa; a release worker runs a trivial source in about 4 ms.
+**Done.** Module README (engine decision, safety layers and their limits), companion documents, ACCEPTANCE (CO-01 to CO-11 including CO-07A), HANDOFF, [walkthrough](../../docs_technical/computation/WALKTHROUGH.md), root README section and roadmap. All required checks pass and 1650 tests pass (2 ignored). Production line coverage is 54124/57958 = 93.38%, and the Computation code (module, composition, commands and kept computations) is 1340/1478 = 90.66%. The release binary grew from 10.3 MiB to 23.9 MiB with Boa; a release worker runs a trivial source in about 4 ms.
 
 
 Write the module README (purpose, dependencies, the engine decision, the safety layers and what they do not protect

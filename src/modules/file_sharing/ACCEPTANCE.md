@@ -50,7 +50,7 @@ before acceptance and uncharged; manifests stay allowed), and the trust-based bo
 
 ## Coverage
 
-Measured after milestone 20 with the [production coverage procedure](../../../docs/coverage.md) (`cargo llvm-cov`, every
+Measured after milestone 20 with the [production coverage procedure](../../../docs_technical/coverage.md) (`cargo llvm-cov`, every
 suite instrumented, all 1590 instrumented tests passing): 93.39% of production lines in the repository (52577/56297) and
 94.07% of File Sharing with the new Services and Ledger compaction and chunked storage (3903/4149 lines in files under a
 `file_sharing` path, named `files.rs`, or the compaction and chunking files).

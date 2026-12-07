@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the client journey walkthrough end to end and prints each command with its output.
 # Usage, from the repository root after cargo build --locked:
-#   docs/client-journey/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+#   docs_technical/client-journey/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 # It starts one server and two clients on 127.0.0.1:7151 and stops them on exit.
 set -euo pipefail
 W="$1"; TS="$2"; cd "$W"

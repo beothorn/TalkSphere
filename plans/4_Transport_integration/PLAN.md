@@ -103,7 +103,7 @@ never silently replace expected wire bytes to match implementation output.
 
 Completed: compared upstream main on 2026-11-05, retained d40b6278 because no
 protocol files changed, re-read the upstream contracts and recorded the
-[acceptance gap inventory](../../docs/transport-integration/ACCEPTANCE.md).
+[acceptance gap inventory](../../docs_technical/transport-integration/ACCEPTANCE.md).
 
 ### 2. Runtime configuration and lifecycle
 

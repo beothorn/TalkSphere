@@ -11,4 +11,4 @@ Markdown (`markdown`) or JSON (`to_json`). `Size` sets seeds, simulated days and
 - `all`: every sweep, in that order.
 
 Tables, their order and their numbers are reproducible. The results and what they suggest are in
-[docs/policy/SIMULATIONS.md](../../../../docs/policy/SIMULATIONS.md); run `cargo run --locked --release --example policy_sim -- help sweep`.
+[docs_technical/policy/SIMULATIONS.md](../../../../docs_technical/policy/SIMULATIONS.md); run `cargo run --locked --release --example policy_sim -- help sweep`.

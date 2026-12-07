@@ -31,7 +31,7 @@ publishing exact local trust; and trace-level logs without key bytes.
 
 ## Coverage
 
-Measured with the [production coverage procedure](../../../docs/coverage.md) (`cargo llvm-cov`, every suite
+Measured with the [production coverage procedure](../../../docs_technical/coverage.md) (`cargo llvm-cov`, every suite
 instrumented, all tests passing): 93.30% of production lines in the repository (48144/51600) and 92.41% of the
 Discovery module, its node composition and commands (3395/3674 lines in files under a `discovery` path).
 

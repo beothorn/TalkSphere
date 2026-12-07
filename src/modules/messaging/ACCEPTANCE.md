@@ -57,6 +57,6 @@ vectors were generated independently with PyNaCl (`fixtures/generate.py`), not b
 
 `cargo fmt --all -- --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo build --locked` and `cargo run --locked -- --help`
 pass, and the instrumented full test run (every unit, integration and process suite) exits 0. Production line coverage, measured with the
-[coverage procedure](../../../docs/coverage.md) with the exclusion regex extended to `/test_support\.rs`, `_tests\.rs` and `/crash\.rs`
+[coverage procedure](../../../docs_technical/coverage.md) with the exclusion regex extended to `/test_support\.rs`, `_tests\.rs` and `/crash\.rs`
 (Messaging keeps its test files beside the source), is **34358/36989 lines (92.89%) for the repository and 4038/4283 (94.28%) for
 `src/modules/messaging`**.

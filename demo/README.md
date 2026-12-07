@@ -87,5 +87,5 @@ docker compose start carol
 - The Node API client is [`interop/python/node_api_client.py`](../interop/python/node_api_client.py), written from the
   specification.
 
-See the [PoC report](../docs/poc/REPORT.md) for what the PoC proves and its [known limits](../docs/poc/REPORT.md#known-limits).
+See the [PoC report](../docs_technical/poc/REPORT.md) for what the PoC proves and its [known limits](../docs_technical/poc/REPORT.md#known-limits).
 Run in a sandbox: it builds and runs a Rust node in your Docker.

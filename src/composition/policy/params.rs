@@ -767,7 +767,7 @@ mod tests {
     #[test]
     fn the_recommended_phone_fleet_profile_is_valid() {
         let p = Params::parse(include_bytes!(
-            "../../../docs/policy/phone-fleet.policy.json"
+            "../../../docs_technical/policy/phone-fleet.policy.json"
         ))
         .unwrap();
         assert_eq!(p.redundancy.target, 10);

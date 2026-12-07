@@ -1,7 +1,7 @@
 # Full client journey plan
 
-Roadmap milestone 17. Complete: all 28 steps are implemented; see the [acceptance evidence](../../docs/client-journey/ACCEPTANCE.md), the
-[walkthrough](../../docs/client-journey/WALKTHROUGH.md) and the [Android handoff](../../docs/client-journey/HANDOFF.md).
+Roadmap milestone 17. Complete: all 28 steps are implemented; see the [acceptance evidence](../../docs_technical/client-journey/ACCEPTANCE.md), the
+[walkthrough](../../docs_technical/client-journey/WALKTHROUGH.md) and the [Android handoff](../../docs_technical/client-journey/HANDOFF.md).
 
 ## Checklist
 
@@ -75,7 +75,7 @@ computation.
 Follow [AGENTS.md](../../AGENTS.md) in each step: unit tests with failure and
 boundary cases, process tests where behavior crosses processes, help with every
 new command, companion contracts and production coverage above 80%
-([procedure](../../docs/coverage.md)). Keep composition under `src/composition/`,
+([procedure](../../docs_technical/coverage.md)). Keep composition under `src/composition/`,
 CLI behavior under `src/cli/` and protocol fixes in their owning modules. Commit
 each verified step separately. Search upstream issues before filing a confirmed
 protocol defect and keep the record under [CR2SE bugs](../../CR2SE%20bugs/README.md).
@@ -89,7 +89,7 @@ all earlier steps.
 
 Map each journey goal to existing evidence from the minimum node, peer policy,
 Messaging, pages and feeds, and list what only the composed journey proves in
-`docs/client-journey/ACCEPTANCE.md`. Pin the accepted revision 3219a71, then correct handoff notes that are out of date (the `contentSize`
+`docs_technical/client-journey/ACCEPTANCE.md`. Pin the accepted revision 3219a71, then correct handoff notes that are out of date (the `contentSize`
 pricing change the Hosted Publications handoff calls unpushed is now upstream as
 5432a68). Documentation only.
 
@@ -274,12 +274,12 @@ placement IDs.
 ### 26. Simulate the journey at scale with the policy harness
 
 Add message, page and feed flows with churn and abusive peers, sweep replica target
-and check cadence, and record results in `docs/policy/SIMULATIONS.md`, labelled as
+and check cadence, and record results in `docs_technical/policy/SIMULATIONS.md`, labelled as
 model figures.
 
 ### 27. Publish an operator walkthrough of the journey
 
-Write `docs/client-journey/WALKTHROUGH.md` with commands that were run and their
+Write `docs_technical/client-journey/WALKTHROUGH.md` with commands that were run and their
 output; it is the reference for the Kotlin client.
 
 ### 28. Complete the journey acceptance evidence and handoff

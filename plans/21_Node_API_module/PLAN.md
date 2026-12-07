@@ -341,7 +341,7 @@ This repeats AT-E08 with real modules.
 
 ### 22. Document the Node API, record acceptance evidence and measure coverage
 
-**Done.** All required checks pass and 1682 tests pass (2 ignored). Production line coverage is 56158/60320 = 93.10%, and the Node API code (module and composition) is 1884/2173 = 86.70%; separate `*_tests.rs` files are excluded like other test files. The [walkthrough](../../docs/node-api/WALKTHROUGH.md) was captured from a real run.
+**Done.** All required checks pass and 1682 tests pass (2 ignored). Production line coverage is 56158/60320 = 93.10%, and the Node API code (module and composition) is 1884/2173 = 86.70%; separate `*_tests.rs` files are excluded like other test files. The [walkthrough](../../docs_technical/node-api/WALKTHROUGH.md) was captured from a real run.
 
 Write:
 

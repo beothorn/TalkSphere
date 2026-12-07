@@ -1,12 +1,12 @@
 # Peer policy handoff
 
-Peer policy is complete for the finite Linux Storage profile. Evidence: [acceptance](../../../docs/policy/ACCEPTANCE.md); plan:
-[plans/12_Peer_policy/PLAN.md](../../../plans/12_Peer_policy/PLAN.md); parameters: [reference](../../../docs/policy/PARAMETERS.md).
+Peer policy is complete for the finite Linux Storage profile. Evidence: [acceptance](../../../docs_technical/policy/ACCEPTANCE.md); plan:
+[plans/12_Peer_policy/PLAN.md](../../../plans/12_Peer_policy/PLAN.md); parameters: [reference](../../../docs_technical/policy/PARAMETERS.md).
 
 ## What exists
 
 - Six decision contracts ([contracts](contracts.md)) driven by one validated `policy.json` ([parameters](params.md)); defaults reproduce
-  the minimum node, and a [phone-fleet profile](../../../docs/policy/phone-fleet.policy.json) is recommended by the simulations.
+  the minimum node, and a [phone-fleet profile](../../../docs_technical/policy/phone-fleet.policy.json) is recommended by the simulations.
 - Per-peer observations (bounded, durable, advisory), rolling-minute rates, a registry of live connections by peer, and a client profile
   that keeps contacts connected with pings and bounded reconnects.
 - Admission, per-identity quotas, finite bootstrap grants, trust steps and wanted Storage applied by the node ([runtime](../node/runtime.md),

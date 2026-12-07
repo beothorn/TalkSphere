@@ -85,5 +85,5 @@ connects outward.
 
 Run from the repository root on 2026-11-26: `cargo fmt --all -- --check`, `cargo clippy --locked --all-targets -- -D warnings`,
 `cargo test --locked` (2852 tests in 66 suites, all passing), `cargo build --locked`, `cargo run --locked -- --help`,
-`talksphere help journey` and `docs/client-journey/walkthrough.sh`. Production line coverage: **90.56%** (42800/47262) with every
+`talksphere help journey` and `docs_technical/client-journey/walkthrough.sh`. Production line coverage: **90.56%** (42800/47262) with every
 suite instrumented; see [coverage.md](../coverage.md) for the per-folder figures and why the command handlers read low.

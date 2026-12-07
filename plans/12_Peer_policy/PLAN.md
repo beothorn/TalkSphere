@@ -96,7 +96,7 @@ crates or tooling in CR2SE.
 Follow [AGENTS.md](../../AGENTS.md) for each step: unit tests with failure and
 boundary cases, process-level tests, entry tracing, companion contract
 Markdown, current README and help, and production coverage above 80% measured
-with [the coverage procedure](../../docs/coverage.md). Commit each verified step
+with [the coverage procedure](../../docs_technical/coverage.md). Commit each verified step
 separately with a descriptive title and body. Check a step only after its tests
 and docs pass.
 
@@ -113,9 +113,9 @@ bootstrap grants, issuance budgets, wanted-offering terms, admission, quotas,
 rate limits, provider selection, replica count, independence, check and renewal
 cadence, repair, release-credit amounts, ping and reconnect timing. For each,
 record where TalkSphere decides it today (constant, `node.json`, `node-ctl` or
-absent). Write `docs/policy/INVENTORY.md`. No code changes.
+absent). Write `docs_technical/policy/INVENTORY.md`. No code changes.
 
-Completed: [Inventory](../../docs/policy/INVENTORY.md) with seventeen decisions mapped to six contracts.
+Completed: [Inventory](../../docs_technical/policy/INVENTORY.md) with seventeen decisions mapped to six contracts.
 
 ### 2. Define policy contracts that decide only from recorded observations
 
@@ -174,7 +174,7 @@ with a language-independent change and acceptance cases, search existing
 issues, file one and record it under [CR2SE bugs](../../CR2SE%20bugs/README.md).
 Adapt TalkSphere only after the change is accepted.
 
-Completed: [Review](../../docs/policy/QUOTA_REVIEW.md). Found two confirmed gaps (no retry guidance on `resource_limit`, no specified rate-limit refusal) and a third deferred until simulations; drafted the CR2SE change (optional `retryAfterSeconds`, case PP-09A) and committed it in CR2SE (73edf2d) and reported it as [CR2SE#13](https://github.com/beothorn/CR2SE/issues/13); it is a design proposal, not a confirmed defect, so TalkSphere is unchanged until it is accepted.
+Completed: [Review](../../docs_technical/policy/QUOTA_REVIEW.md). Found two confirmed gaps (no retry guidance on `resource_limit`, no specified rate-limit refusal) and a third deferred until simulations; drafted the CR2SE change (optional `retryAfterSeconds`, case PP-09A) and committed it in CR2SE (73edf2d) and reported it as [CR2SE#13](https://github.com/beothorn/CR2SE/issues/13); it is a design proposal, not a confirmed defect, so TalkSphere is unchanged until it is accepted.
 
 ### 8. Track live peer connections by identity
 
@@ -284,18 +284,18 @@ Completed: churn, storage loss, slow peers and dishonest peers in the [world](..
 
 Add a documented command that sweeps policy parameters (replica target, check
 interval, trust steps, quotas) over seeded runs and writes a report to
-`docs/policy/SIMULATIONS.md`. Record the first results and the defaults chosen
+`docs_technical/policy/SIMULATIONS.md`. Record the first results and the defaults chosen
 from them.
 
-Completed: the `policy_sim` example (`run`, `abuse`, `sweep`) and [SIMULATIONS.md](../../docs/policy/SIMULATIONS.md) with the first results: a target of about ten gives about 99 % retrievability on the default flaky fleet, daily checks are as good as hourly ones, and a request limit of 120 a minute stops flooding without refusing honest peers in the model. The built-in defaults stay conservative; the chosen values are the [phone-fleet profile](../../docs/policy/phone-fleet.policy.json). The sweep also showed that dishonest clients are paid in proportion to their share because no placement rule excludes them yet; that follow-up is recorded in the results.
+Completed: the `policy_sim` example (`run`, `abuse`, `sweep`) and [SIMULATIONS.md](../../docs_technical/policy/SIMULATIONS.md) with the first results: a target of about ten gives about 99 % retrievability on the default flaky fleet, daily checks are as good as hourly ones, and a request limit of 120 a minute stops flooding without refusing honest peers in the model. The built-in defaults stay conservative; the chosen values are the [phone-fleet profile](../../docs_technical/policy/phone-fleet.policy.json). The sweep also showed that dishonest clients are paid in proportion to their share because no placement rule excludes them yet; that follow-up is recorded in the results.
 
 ### 21. Document policy parameters, defaults and help
 
-Document every parameter in `docs/policy/PARAMETERS.md` and the policy
+Document every parameter in `docs_technical/policy/PARAMETERS.md` and the policy
 contracts' companion files, and add detailed help topics for the new commands
 and options with CLI tests.
 
-Completed: [PARAMETERS.md](../../docs/policy/PARAMETERS.md) lists every parameter, the contract and module guides were updated as each step landed, `talksphere help policy` was added, the node-ctl, node-show and serve option help covers every new action, a CLI test checks discoverability, and the root README has a peer policy section.
+Completed: [PARAMETERS.md](../../docs_technical/policy/PARAMETERS.md) lists every parameter, the contract and module guides were updated as each step landed, `talksphere help policy` was added, the node-ctl, node-show and serve option help covers every new action, a CLI test checks discoverability, and the root README has a peer policy section.
 
 ### 22. Exercise unconfigured peers, reverse requests and policy decisions between node processes
 
@@ -307,8 +307,8 @@ Completed: `a_server_keeps_a_replica_set_at_outbound_clients_and_repairs_it` in 
 
 ### 23. Complete the policy acceptance evidence and handoff
 
-Write `docs/policy/ACCEPTANCE.md` and a handoff for Messaging, hosted pages and
+Write `docs_technical/policy/ACCEPTANCE.md` and a handoff for Messaging, hosted pages and
 feeds, update the roadmap and README, run the full check list and record
 coverage.
 
-Completed: [Acceptance evidence](../../docs/policy/ACCEPTANCE.md) and the [handoff](../../src/composition/policy/HANDOFF.md); the final check list passed and production line coverage was measured with the [coverage procedure](../../docs/coverage.md).
+Completed: [Acceptance evidence](../../docs_technical/policy/ACCEPTANCE.md) and the [handoff](../../src/composition/policy/HANDOFF.md); the final check list passed and production line coverage was measured with the [coverage procedure](../../docs_technical/coverage.md).

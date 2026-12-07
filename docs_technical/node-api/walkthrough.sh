@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the Node API walkthrough end to end and prints the client's input and every line it receives.
 # Usage, from the repository root after cargo build --locked --examples:
-#   docs/node-api/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere" "$PWD/target/debug/examples/node_api_client"
+#   docs_technical/node-api/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere" "$PWD/target/debug/examples/node_api_client"
 # It starts a provider on 127.0.0.1:7371 and a client node whose Node API listens on 127.0.0.1:7372, and stops them on exit.
 set -euo pipefail
 W="$1"; TS="$2"; CLIENT="$3"; cd "$W"

@@ -6,7 +6,7 @@ credits; the provider trusts `k` but not `u`.
 Run it from the repository root after `cargo build --locked`:
 
 ```sh
-docs/computation/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+docs_technical/computation/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 ```
 
 Identities and operation IDs differ on every run, and measured times vary. The output below is from a real run with the

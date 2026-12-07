@@ -54,7 +54,7 @@ cargo run --locked -- help serve
 
 There is no Cryptography CLI command yet. `cargo run --locked -- serve` still
 exits with status 1 and opens no listener because Identity and normal server
-composition are absent. See [coverage instructions](../../../docs/coverage.md).
+composition are absent. See [coverage instructions](../../../docs_technical/coverage.md).
 
 ## Upstream baseline
 

@@ -2,8 +2,8 @@
 
 The minimum useful node is complete for a finite Linux profile: two separately operated
 `serve --node-root` processes buy and sell paid Storage over authenticated loopback TCP, driven locally
-through an owner-only control socket. See the [acceptance evidence](../../../docs/minimum-node/ACCEPTANCE.md),
-the [operator guide](../../../docs/minimum-node/RUNBOOK.md) and the
+through an owner-only control socket. See the [acceptance evidence](../../../docs_technical/minimum-node/ACCEPTANCE.md),
+the [operator guide](../../../docs_technical/minimum-node/RUNBOOK.md) and the
 [plan](../../../plans/10_Minimum_node/PLAN.md). This is the minimum profile only: it is not the full-feature
 PoC, not a CR2SE Node API and not interoperability with another implementation.
 
@@ -39,7 +39,7 @@ accepted exchanges drain up to `--shutdown-ms`, and release the lock; a second s
   (wanted Storage) and trust grants, which need requester-owned consent that control does not yet carry.
 - **Owners**: `owners::open` is the single place that opens and recovers the durable owners.
 
-Production line coverage measured 94.12% with the [coverage procedure](../../../docs/coverage.md).
+Production line coverage measured 94.12% with the [coverage procedure](../../../docs_technical/coverage.md).
 
 ## Client journey additions
 
@@ -47,7 +47,7 @@ The [client journey](../../../plans/14_Client_journey/PLAN.md) (milestone 17, co
 [families](families/config.md) in `node.json`, a shared [node authority](authority.md), the
 [client catalogs](client/mod.rs) as every family client's size port, hosted-content [protection and restore](replicas/protect.md),
 and the message, page and feed commands of `node-ctl` ([commands](control/commands.md)). Evidence, limits and the Android handoff
-are in [docs/client-journey](../../../docs/client-journey/ACCEPTANCE.md).
+are in [docs_technical/client-journey](../../../docs_technical/client-journey/ACCEPTANCE.md).
 
 [Peer policy](../policy/HANDOFF.md), [Messaging](../../../plans/11_Messaging_module/PLAN.md), the
 [hosted pages and feeds specification](../../../plans/13_Hosted_publications/PLAN.md) (accepted upstream) and the client journey

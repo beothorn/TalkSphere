@@ -24,7 +24,7 @@ secret lifecycle checks and the Transport adapter; see its [acceptance evidence]
 Transport substeps 1–24 are complete with injected Identity/Cryptography and
 real TCP adapter tests. The [acceptance matrix](../src/modules/transport/ACCEPTANCE.md)
 records local evidence and later native supplements. The completed
-[server integration evidence](../docs/transport-integration/ACCEPTANCE.md) covers
+[server integration evidence](../docs_technical/transport-integration/ACCEPTANCE.md) covers
 Linux runtime and real peers; later modules remain required for a minimum useful node.
 
 Identity now has a [detailed plan](3_Identity_module/PLAN.md) in module folder 3,
@@ -98,7 +98,7 @@ Confirmed new protocol defects are also filed upstream under the contributor ins
   Run with every optional module absent; advertise only working capabilities.
   All 25 detailed steps are complete for the finite Linux minimum profile: two separately operated
   `serve --node-root` processes demonstrate AT-E01 and its failure cases. See the
-  [node handoff](../src/composition/node/HANDOFF.md) and [acceptance evidence](../docs/minimum-node/ACCEPTANCE.md).
+  [node handoff](../src/composition/node/HANDOFF.md) and [acceptance evidence](../docs_technical/minimum-node/ACCEPTANCE.md).
 - [x] **12. [Peer policy and admission](12_Peer_policy/PLAN.md).** Isolate every decision CR2SE leaves
   to local policy (admission, quotas, trust, bootstrap and earned credits,
   replica targets, check and repair cadence, connections) behind contracts with
@@ -106,7 +106,7 @@ Confirmed new protocol defects are also filed upstream under the contributor ins
   the connections they opened, keep server-hosted data at client replicas, and
   add a deterministic simulation harness for tuning. All 23 detailed steps are complete for
   the finite Linux Storage profile. See the [policy handoff](../src/composition/policy/HANDOFF.md) and
-  [acceptance evidence](../docs/policy/ACCEPTANCE.md).
+  [acceptance evidence](../docs_technical/policy/ACCEPTANCE.md).
 
 ## TalkSphere-required modules and client journey
 
@@ -150,7 +150,7 @@ pages and feeds through TalkSphere servers over CR2SE only.
   exclusion and a visible credit float, durable client catalogs, `node-ctl` message, page and feed commands, process tests over
   two servers and three outbound-only clients (earning, restarts, loss and repair, unknown outcomes, refusals, privacy at trace
   level), journey flows in the simulation, an operator walkthrough and an Android handoff; see the
-  [acceptance evidence](../docs/client-journey/ACCEPTANCE.md).
+  [acceptance evidence](../docs_technical/client-journey/ACCEPTANCE.md).
 
 ## Optional CR2SE modules and full-feature PoC
 
@@ -224,5 +224,5 @@ TalkSphere. Implement each independently and register only complete capabilities
   run and restore instructions, version coverage, results and known limits.
   Planned in 23 steps against [e8efdd6](https://github.com/beothorn/CR2SE/tree/e8efdd6f8b33963faa2d891031de503becd7b5d5),
   starting from an inventory of every matrix row and AT-E case against existing evidence.
-  All 23 steps are complete; see the [report](../docs/poc/REPORT.md), [matrix](../docs/poc/MATRIX.md) and
-  [runbook](../docs/poc/RUNBOOK.md).
+  All 23 steps are complete; see the [report](../docs_technical/poc/REPORT.md), [matrix](../docs_technical/poc/MATRIX.md) and
+  [runbook](../docs_technical/poc/RUNBOOK.md).

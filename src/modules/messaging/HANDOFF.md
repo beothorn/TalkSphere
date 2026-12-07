@@ -55,7 +55,7 @@ participant recovered, and the Board refuses the offering while no handler is re
 - Incomplete uploads are held in memory under a bounded reservation and are not durable; the staging reservation taken while assessing a
   store is released at once because the body has not arrived (execution re-validates in full).
 - A read-only operation (`discover`, `status`) whose staged result is lost is produced again after a restart rather than replayed.
-- The exercise ([guide](../../../docs/messaging/EXERCISE.md)) runs four authenticated nodes in one process, each with its own
+- The exercise ([guide](../../../docs_technical/messaging/EXERCISE.md)) runs four authenticated nodes in one process, each with its own
   protected identity, listener and native stores, over real loopback TCP. It does not restart a provider or run one in a separate
   process (Storage's example does); crash and reopen are covered by `service::crash` instead. Its offering widens the pinned
   fixture's 100-byte payload bound, which is smaller than an encrypted payload.

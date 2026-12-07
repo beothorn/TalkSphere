@@ -117,7 +117,7 @@ assumed here.
 Follow [AGENTS.md](../../AGENTS.md) for each step: unit tests with failure and
 boundary cases, integration tests at real boundaries, entry tracing, companion
 contract Markdown, current README and help, and production coverage above 80%
-measured with [the coverage procedure](../../docs/coverage.md). Keep protocol
+measured with [the coverage procedure](../../docs_technical/coverage.md). Keep protocol
 code under `src/modules/messaging/`, split by responsibility. Commit each
 verified step separately with a descriptive title and body. Check a step only
 after its tests and docs pass.
@@ -440,7 +440,7 @@ uses the test harness, not `node-ctl`, which the client journey adds.
 ### 36. Add a discoverable Messaging exercise and detailed help
 
 Add a runnable example under `examples/messaging/` and document it in the module
-README and a `docs/messaging/EXERCISE.md` guide. Update any help topic that
+README and a `docs_technical/messaging/EXERCISE.md` guide. Update any help topic that
 names supported capabilities. Test that the example runs.
 
 ### 37. Complete the Messaging acceptance matrix
@@ -464,11 +464,11 @@ as a child process); crash and reopen behavior is covered by `service::crash`. T
 project owner; its limit is that provider process restarts are not exercised end to end here. The exercise also exposed that a provider must price
 recoveries from its own store, now `StorePlacements`.
 
-Completed (36): `examples/messaging.rs`, [docs/messaging/EXERCISE.md](../../docs/messaging/EXERCISE.md), `talksphere help messaging`, root
+Completed (36): `examples/messaging.rs`, [docs_technical/messaging/EXERCISE.md](../../docs_technical/messaging/EXERCISE.md), `talksphere help messaging`, root
 and module README sections and CLI/example tests (`cargo test --locked --test cli messaging`, `cargo test --locked --example messaging`).
 
 Completed (37): `src/modules/messaging/ACCEPTANCE.md` maps MS-01 to MS-17 to executed evidence with remaining limits; the full check
-list passes and production coverage is recorded there and in `docs/coverage.md`.
+list passes and production coverage is recorded there and in `docs_technical/coverage.md`.
 
 Completed (38): `src/modules/messaging/HANDOFF.md`, the roadmap and the READMEs describe what node composition must fill in and the
 known limits.

@@ -83,8 +83,8 @@ Each limit is answered explicitly, never silently:
 cargo test --locked --lib node_api
 cargo test --locked --test node_api_process
 cargo build --locked --examples
-docs/node-api/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere" "$PWD/target/debug/examples/node_api_client"
+docs_technical/node-api/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere" "$PWD/target/debug/examples/node_api_client"
 ```
 
-See `talksphere help node-api`, the [walkthrough](../../../docs/node-api/WALKTHROUGH.md) and the
+See `talksphere help node-api`, the [walkthrough](../../../docs_technical/node-api/WALKTHROUGH.md) and the
 [acceptance evidence](ACCEPTANCE.md).

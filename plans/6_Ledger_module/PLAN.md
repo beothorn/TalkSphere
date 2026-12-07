@@ -88,7 +88,7 @@ The minimum useful node remains incomplete after this module.
 Every implementation step includes focused unit tests and relevant integration
 scenarios, current contract documentation and structured logging under AGENTS.md.
 Run required checks before marking a step complete, measure production coverage
-using [the repository procedure](../../docs/coverage.md), and keep it above 80%.
+using [the repository procedure](../../docs_technical/coverage.md), and keep it above 80%.
 Commit each completed step separately with its step description and meaningful
 rationale/verification; record evidence in the matching section below. Planning
 alone does not complete these steps or authorize implementation.

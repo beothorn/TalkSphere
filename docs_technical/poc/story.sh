@@ -5,7 +5,7 @@
 #   3. Bob backs up his identity and catalog, loses his device, and Alice goes offline (AT-E03).
 #   4. A fresh Bob restores from the backup, retrieves and decrypts the object from Carol, and restores redundancy at Dave.
 # Usage, from the repository root after `cargo build --locked`:
-#   docs/poc/story.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+#   docs_technical/poc/story.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 # Every command is printed before it runs. Nodes run on 127.0.0.1 ports 7461 (Alice), 7462 (Carol) and 7463 (Dave).
 set -euo pipefail
 W="$1"; TS="$2"; cd "$W"

@@ -1,6 +1,6 @@
 # Transport acceptance coverage
 
-The [server integration matrix](../../../docs/transport-integration/ACCEPTANCE.md)
+The [server integration matrix](../../../docs_technical/transport-integration/ACCEPTANCE.md)
 is the current assertion-level evidence for TR-01–TR-15 and applicable AT-C01–C04.
 It combines exact codec/state tests, native primitives and protected Identity,
 controlled byte segmentation/counters, actual TCP drivers and separate executable

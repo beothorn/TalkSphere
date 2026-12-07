@@ -71,9 +71,9 @@ separate work, as the guide says.
 
 ### 1. Inventory every feature-matrix row and AT-E case against existing evidence and list the gaps
 
-**Done**: [docs/poc/MATRIX.md](../../docs/poc/MATRIX.md). Every gap it found is already a step of this plan; no CR2SE contradiction was found.
+**Done**: [docs_technical/poc/MATRIX.md](../../docs_technical/poc/MATRIX.md). Every gap it found is already a step of this plan; no CR2SE contradiction was found.
 
-Create `docs/poc/MATRIX.md`. It has one row per demonstration in the guide's full feature matrix and one per AT-E
+Create `docs_technical/poc/MATRIX.md`. It has one row per demonstration in the guide's full feature matrix and one per AT-E
 case. Each row names:
 
 - the test that runs it, with its command;
@@ -87,7 +87,7 @@ gaps feed step 18; anything this plan does not foresee is added there before imp
 
 ### 2. Add a test-only clock offset and named crash points to node processes, off in release builds
 
-**Done** in `src/test_hooks.rs`, documented in [docs/poc/TESTING.md](../../docs/poc/TESTING.md). Every composition wall-clock read goes through `test_hooks::unix_now`. The five crash points sit in the Services coordinator (admit, supply_input, decide(Commit), commit) and in Peer Protocol's result sender, so one variable crashes either the provider or the requester. Release builds are kept normal by `cfg!(debug_assertions)`; that is a compile-time branch, not a runtime test. Nodes that talk to each other must share one offset.
+**Done** in `src/test_hooks.rs`, documented in [docs_technical/poc/TESTING.md](../../docs_technical/poc/TESTING.md). Every composition wall-clock read goes through `test_hooks::unix_now`. The five crash points sit in the Services coordinator (admit, supply_input, decide(Commit), commit) and in Peer Protocol's result sender, so one variable crashes either the provider or the requester. Release builds are kept normal by `cfg!(debug_assertions)`; that is a compile-time branch, not a runtime test. Nodes that talk to each other must share one offset.
 
 Expiry, renewal and stale-expiration cases need time to pass, and crash cases need the process to die at an exact
 point.
@@ -295,7 +295,7 @@ commit. Assert:
 **Done**: after steps 2 to 17 the matrix lists no module gap; the only open rows are the second codec and the golden fixtures (steps 19 to 21). Nothing needed a new feature.
 
 Each gap from step 1 gets a test, and, when behavior is missing, the smallest change that makes it pass. One commit per
-module, each updating `docs/poc/MATRIX.md`. A gap that needs a new feature is reported to the user before it is built.
+module, each updating `docs_technical/poc/MATRIX.md`. A gap that needs a new feature is reported to the user before it is built.
 
 ### 19. Capture golden byte fixtures of Peer Protocol records, values, quotes, failures, controls and Node API exchanges
 
@@ -335,9 +335,9 @@ errors, written from the Node API specification. Its results are compared with `
 
 ### 22. Write a reproducible build, run and restore runbook and check it on a fresh checkout
 
-**Done**: [docs/poc/RUNBOOK.md](../../docs/poc/RUNBOOK.md) and the runnable [story.sh](../../docs/poc/story.sh). Followed on a fresh clone: it builds in 2 m 33 s, the story exits 0 and the PoC suites pass. The check found one defect (a test needed an example binary that a partial `cargo test --test` run does not build), fixed in its own commit; both transcripts are kept in [docs/poc/transcripts/](../../docs/poc/transcripts/README.md).
+**Done**: [docs_technical/poc/RUNBOOK.md](../../docs_technical/poc/RUNBOOK.md) and the runnable [story.sh](../../docs_technical/poc/story.sh). Followed on a fresh clone: it builds in 2 m 33 s, the story exits 0 and the PoC suites pass. The check found one defect (a test needed an example binary that a partial `cargo test --test` run does not build), fixed in its own commit; both transcripts are kept in [docs_technical/poc/transcripts/](../../docs_technical/poc/transcripts/README.md).
 
-`docs/poc/RUNBOOK.md` covers:
+`docs_technical/poc/RUNBOOK.md` covers:
 
 - toolchain and versions;
 - building;
@@ -350,9 +350,9 @@ It is checked by following it from a clean clone into a new directory, and the t
 
 ### 23. Write the PoC report and measure coverage with every required check
 
-**Done**: [docs/poc/REPORT.md](../../docs/poc/REPORT.md); the root README and the roadmap are updated. Final checks: fmt and clippy clean, `cargo test --locked` 1715 passed with 0 failed, build and help succeed, production line coverage 92.73% (56925/61391).
+**Done**: [docs_technical/poc/REPORT.md](../../docs_technical/poc/REPORT.md); the root README and the roadmap are updated. Final checks: fmt and clippy clean, `cargo test --locked` 1715 passed with 0 failed, build and help succeed, production line coverage 92.73% (56925/61391).
 
-`docs/poc/REPORT.md` records:
+`docs_technical/poc/REPORT.md` records:
 
 - the implemented service versions and runtime pairs;
 - the CR2SE revision;

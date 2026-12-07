@@ -30,7 +30,7 @@ All names below are unit tests under `cargo test --locked --lib modules::public_
 
 - `endpoint::tests::feeds`: the real feed family over two independent stacks and real endpoints at the fixed price; a quote above the reader's own price is refused before anything is reserved; inline (at most 4096 bytes)
   and detached (9000 bytes) attachments arrive exactly and verify; an interrupted delivery is never charged, leaves the reader's operation undecided and a retry is a new read seeing changed content.
-- `cargo run --locked --example feeds -- run` (and `docs/feeds/EXERCISE.md`): five authenticated loopback nodes with protected identities: two hosts, a direct publisher (feed family only), an outbound-only hosted
+- `cargo run --locked --example feeds -- run` (and `docs_technical/feeds/EXERCISE.md`): five authenticated loopback nodes with protected identities: two hosts, a direct publisher (feed family only), an outbound-only hosted
   publisher and a reader, with exact balances on every payment and one merged view of both delivery modes.
 
 ## Limits

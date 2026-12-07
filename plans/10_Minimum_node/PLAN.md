@@ -75,7 +75,7 @@ at the same time and is not planned.
 Follow [AGENTS.md](../../AGENTS.md) for each step: unit tests with failure and
 boundary cases, integration tests at real process boundaries, entry tracing,
 companion contract Markdown, current README and help, and production coverage
-above 80% measured with [the coverage procedure](../../docs/coverage.md). Keep
+above 80% measured with [the coverage procedure](../../docs_technical/coverage.md). Keep
 composition under `src/composition/`, CLI behavior under `src/cli/` and protocol
 fixes in their owning modules. Commit each verified step separately with a
 descriptive title and body. Check a step only after its tests and docs pass.
@@ -92,9 +92,9 @@ asserted by this plan.
 Map each minimum-profile demonstration in PoC.md and the AT-E01, AT-E04 and
 AT-E05 assertions to existing module evidence, listing what only a composed node
 can prove. Recheck upstream main. Record the gap inventory in a new
-`docs/minimum-node/ACCEPTANCE.md`. No code changes.
+`docs_technical/minimum-node/ACCEPTANCE.md`. No code changes.
 
-Completed: Gap inventory recorded in [the acceptance document](../../docs/minimum-node/ACCEPTANCE.md); upstream rechecked at bc53df4.
+Completed: Gap inventory recorded in [the acceptance document](../../docs_technical/minimum-node/ACCEPTANCE.md); upstream rechecked at bc53df4.
 
 ### 2. Define the node state layout and validated node configuration
 
@@ -262,7 +262,7 @@ Add each new command and option to the overview and to `talksphere help <topic>`
 update the root README with two-terminal node instructions, and add CLI tests for
 help, invalid arguments (status 2) and runtime failures (status 1).
 
-Completed: Overview and detailed help for `node-init`, `node-show`, `node-ctl`, every option and `serve --node-root`; the [operator guide](../../docs/minimum-node/RUNBOOK.md) and root README are updated.
+Completed: Overview and detailed help for `node-init`, `node-show`, `node-ctl`, every option and `serve --node-root`; the [operator guide](../../docs_technical/minimum-node/RUNBOOK.md) and root README are updated.
 
 ### 20. Run AT-E01 between two separately operated node processes
 
@@ -306,11 +306,11 @@ Completed: `logs_and_replies_exclude_secrets_and_foreign_metadata` at trace leve
 ### 24. Complete the minimum-profile acceptance matrix
 
 Map every PoC minimum-profile demonstration and the applicable AT-E01, AT-E04 and
-AT-E05 assertions to executed tests in `docs/minimum-node/ACCEPTANCE.md`. Record
+AT-E05 assertions to executed tests in `docs_technical/minimum-node/ACCEPTANCE.md`. Record
 absent optional modules as not implemented, not passed. Run all AGENTS.md checks,
 rustdoc with warnings denied and coverage above 80%, and audit links.
 
-Completed: [Acceptance evidence](../../docs/minimum-node/ACCEPTANCE.md), with the check results recorded in the [handoff](../../src/composition/node/HANDOFF.md).
+Completed: [Acceptance evidence](../../docs_technical/minimum-node/ACCEPTANCE.md), with the check results recorded in the [handoff](../../src/composition/node/HANDOFF.md).
 
 ### 25. Publish the minimum node handoff for the full client journey
 

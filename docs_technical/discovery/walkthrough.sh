@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the Discovery walkthrough end to end and prints each command with its output.
 # Usage, from the repository root after cargo build --locked:
-#   docs/discovery/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+#   docs_technical/discovery/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 # It starts three indexing servers on 127.0.0.1:7251-7253 and one outbound-only client, and stops them on exit.
 set -euo pipefail
 W="$1"; TS="$2"; cd "$W"

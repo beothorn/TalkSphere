@@ -94,7 +94,7 @@ function explanations and safe structured entry logging under AGENTS.md.
 
 Every implementation step includes focused unit tests, relevant integration tests,
 updated contracts/docs/help and required checks before it is checked off. Measure
-production coverage using [the repository procedure](../../docs/coverage.md), keep
+production coverage using [the repository procedure](../../docs_technical/coverage.md), keep
 it above 80%, and report the measured result. Commit each completed step separately
 with a descriptive title and a body explaining rationale and verification, then
 push according to the standing workflow. Keep evidence under the matching detail

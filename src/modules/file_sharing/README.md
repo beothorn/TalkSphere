@@ -71,4 +71,4 @@ cargo test --locked --release --test files_bench -- --ignored --nocapture
 TMPDIR=/path/on/disk TALKSPHERE_FILES_LARGE_BYTES=8589934592 cargo test --locked --release --test files_large -- --ignored --nocapture
 ```
 
-See [the walkthrough](../../../docs/files/WALKTHROUGH.md) for an operator exercise.
+See [the walkthrough](../../../docs_technical/files/WALKTHROUGH.md) for an operator exercise.

@@ -6,7 +6,7 @@ address and share records at the indexer, and the client configured only with th
 Run it from the repository root after `cargo build --locked`:
 
 ```sh
-docs/files/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+docs_technical/files/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 ```
 
 Identities, IDs and times differ on every run. The output below is from a real run with the temporary directory removed

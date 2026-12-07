@@ -148,7 +148,7 @@ have companion documents and tests cover header/payload composition and logging.
 pseudocode's omitted BOM check; implementation follows the normative text rule.
 Formatting, Clippy with warnings denied, all 92 tests (77 unit, 8 integration
 and 7 documentation), build, API documentation and overview/detailed help passed.
-[Production line coverage](../../docs/coverage.md) is 93.64% (412/440), excluding
+[Production line coverage](../../docs_technical/coverage.md) is 93.64% (412/440), excluding
 test-only code; new control codecs cover 166/166 lines. Connection behavior and
 full TR-11/12/13 acceptance remain pending.
 

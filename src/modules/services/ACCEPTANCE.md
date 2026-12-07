@@ -61,7 +61,7 @@ unit/integration/rustdoc tests, locked build, overview and Services detailed hel
 example run/unit test/help aliases/invalid-argument status and warnings-denied
 API documentation passed. Local Markdown links and all 34 ordered checklist/detail
 pairs were checked. Production executable-line coverage is 11967/12673 = 94.43%,
-using [the repository procedure](../../../docs/coverage.md). Abrupt child-process
+using [the repository procedure](../../../docs_technical/coverage.md). Abrupt child-process
 tests may leave incomplete LLVM profiles; valid captures are merged without
 suppressing test failures or excluding uncovered production code. Build and
 coverage artifacts remain ignored. The acceptance limits above remain in force.

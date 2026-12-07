@@ -200,7 +200,10 @@ protocol resolution from any outstanding TalkSphere implementation changes.
   regression.
 - Use upstream acceptance cases and fixed vectors as implementation progresses;
   do not claim conformance based only on local round trips.
-- Keep the root README's build, test and run instructions current. Each module
+- Keep the root README short and for users: what TalkSphere is, quickstart, install and Docker install, with links.
+  Feature usage belongs in `docs_user/` (one page per feature, listed in its README; `bash` blocks there must run in
+  order after `getting-started.md`). Internals, advanced usage and evidence belong in `docs_technical/`.
+- Keep the build, test and run instructions in `docs_technical/README.md` current. Each module
   README must explain its purpose, status, upstream links and how to build,
   run/exercise and test it from the repository root.
 - Keep `talksphere --help` a concise overview. Every command and option must
@@ -214,7 +217,7 @@ protocol resolution from any outstanding TalkSphere implementation changes.
 
 For implementation changes, keep production line coverage above 80%, measure it
 with a Rust coverage tool such as `cargo llvm-cov --locked` using the
-[production coverage procedure](docs/coverage.md) to exclude test-only code, and report the measured
+[production coverage procedure](docs_technical/coverage.md) to exclude test-only code, and report the measured
 percentage or explicitly state why coverage could not be measured.
 
 Before finishing a change, run these commands from the repository root:

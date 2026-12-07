@@ -104,5 +104,5 @@ contract validator is required in addition to type and identifier recognition.
 Final verification on 2026-11-06: formatting, warnings-denied Clippy, locked
 unit/integration/doctests, build, API docs, all 26 detailed help spellings and the
 documented offline validation example pass. Production line coverage: 6752/7017 = 96.22%
-Coverage follows [the production procedure](../../../docs/coverage.md), excluding
+Coverage follows [the production procedure](../../../docs_technical/coverage.md), excluding
 test-only code and merging valid captures without suppressing test failures.

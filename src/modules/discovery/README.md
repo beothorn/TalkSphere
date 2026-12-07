@@ -46,4 +46,4 @@ cargo test --locked --test discovery_process
 cargo run --locked -- help discovery
 ```
 
-See [the walkthrough](../../../docs/discovery/WALKTHROUGH.md) for an operator exercise with three servers and a client.
+See [the walkthrough](../../../docs_technical/discovery/WALKTHROUGH.md) for an operator exercise with three servers and a client.

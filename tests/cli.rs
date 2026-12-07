@@ -62,7 +62,9 @@ fn policy_help_is_discoverable_and_node_ctl_help_names_every_new_action() {
     for name in ["policy.json", "policy-sim", "policy_sim"] {
         assert_eq!(successful_stdout(&["help", name]), policy, "{name}");
     }
-    assert!(policy.contains("docs/policy/PARAMETERS.md") && policy.contains("policy_sim"));
+    assert!(
+        policy.contains("docs_technical/policy/PARAMETERS.md") && policy.contains("policy_sim")
+    );
     assert!(successful_stdout(&["--help"]).contains("help policy"));
     let node_ctl = successful_stdout(&["help", "node-ctl"]);
     for action in [
@@ -187,7 +189,7 @@ fn messaging_help_describes_the_replicated_exercise() {
     assert!(details.contains("cargo run --locked --example messaging -- help run"));
     assert!(details.contains("two providers"));
     assert!(details.contains("RUST_LOG"));
-    assert!(details.contains("docs/messaging/EXERCISE.md"));
+    assert!(details.contains("docs_technical/messaging/EXERCISE.md"));
 }
 
 // The pages topic advertises the explicit Linux exercise and exposes detailed help without acquiring state, under both of its names.
@@ -200,7 +202,7 @@ fn pages_help_describes_the_hosted_exercise() {
     assert!(details.contains("two hosts"));
     assert!(details.contains("never accepts connections") || details.contains("only dials out"));
     assert!(details.contains("RUST_LOG"));
-    assert!(details.contains("docs/pages/EXERCISE.md"));
+    assert!(details.contains("docs_technical/pages/EXERCISE.md"));
     assert_eq!(successful_stdout(&["help", "hosted-publications"]), details);
 }
 
@@ -217,7 +219,7 @@ fn feeds_help_describes_both_delivery_modes() {
     assert!(details.contains("restricted"));
     assert!(details.contains("untrusted"));
     assert!(details.contains("RUST_LOG"));
-    assert!(details.contains("docs/feeds/EXERCISE.md"));
+    assert!(details.contains("docs_technical/feeds/EXERCISE.md"));
     assert_eq!(successful_stdout(&["help", "public-feeds"]), details);
 }
 
@@ -238,7 +240,7 @@ fn journey_help_lists_family_sections_and_commands() {
         "--max-spend",
         "unknown_outcome",
         "3219a71",
-        "docs/client-journey/WALKTHROUGH.md",
+        "docs_technical/client-journey/WALKTHROUGH.md",
     ] {
         assert!(details.contains(needle), "{needle}");
     }

@@ -7,7 +7,7 @@ credits in total and at most 5 per request.
 Run it from the repository root after `cargo build --locked --examples`:
 
 ```sh
-docs/node-api/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere" "$PWD/target/debug/examples/node_api_client"
+docs_technical/node-api/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere" "$PWD/target/debug/examples/node_api_client"
 ```
 
 Handles, IDs and times differ on every run; the provider's ID is shown as `PROVIDER`. The output below is from a real

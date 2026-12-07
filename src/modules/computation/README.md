@@ -91,8 +91,8 @@ cargo build --locked
 cargo test --locked --lib computation
 cargo test --locked --lib endpoint::tests::computation
 cargo test --locked --test computation_process
-docs/computation/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+docs_technical/computation/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 ```
 
-See `talksphere help computation`, the [walkthrough](../../../docs/computation/WALKTHROUGH.md) and the
+See `talksphere help computation`, the [walkthrough](../../../docs_technical/computation/WALKTHROUGH.md) and the
 [acceptance evidence](ACCEPTANCE.md).

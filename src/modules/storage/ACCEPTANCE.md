@@ -28,7 +28,7 @@ independent protected Board, Services, Ledger, Storage and Identity owners.
 Run `cargo test --locked --lib modules::storage` for bounded family and native
 owner tests. Run `cargo test --locked --example storage` for the authenticated
 network, independent provider process, encrypted recovery and wanted flows.
-See the [exercise guide](../../../docs/storage/EXERCISE.md) and
+See the [exercise guide](../../../docs_technical/storage/EXERCISE.md) and
 [Storage plan](../../../plans/9_Storage_module/PLAN.md).
 
 ## Added evidence

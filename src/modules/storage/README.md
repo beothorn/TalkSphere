@@ -193,4 +193,4 @@ finite issuance and third-party payment state through requester/issuer reopen.
 Authenticated provider processes
 and full Storage participant recovery remain separate pending requirements.
 
-Run `cargo run --locked -- help storage` or follow the [native exercise guide](../../../docs/storage/EXERCISE.md).
+Run `cargo run --locked -- help storage` or follow the [native exercise guide](../../../docs_technical/storage/EXERCISE.md).

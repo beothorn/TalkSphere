@@ -9,7 +9,7 @@ participant with recovery, every operation (store, discover, recover with receip
 once-only release credits, paid byte checks), per-identity limits, reclaim, the Services provider adapter and requester client with
 Ledger release issuance ([service](service/mod.md)), crash recovery across independent Services, Ledger and Messaging files, the Peer
 Protocol requester intents ([wire](wire.md)), the recipient's authenticate/deduplicate/decrypt step, Identity-backed payload
-decryption ([identity](identity.md)) and an authenticated four-node exercise with replicas ([guide](../../../docs/messaging/EXERCISE.md)).
+decryption ([identity](identity.md)) and an authenticated four-node exercise with replicas ([guide](../../../docs_technical/messaging/EXERCISE.md)).
 Nothing is advertised on a Board by default: a node installs the handler and publishes the offering only through its composition
 (client journey, plan 14 step 5).
 See [ACCEPTANCE.md](ACCEPTANCE.md) for the interim evidence per case and [REQUIREMENTS.md](REQUIREMENTS.md) for the reconciliation.

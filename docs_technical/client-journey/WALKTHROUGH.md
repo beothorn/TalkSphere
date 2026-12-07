@@ -9,7 +9,7 @@ The whole walkthrough runs unattended, and was run to produce the output below:
 
 ```bash
 cargo build --locked
-docs/client-journey/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+docs_technical/client-journey/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 ```
 
 It starts the server on `127.0.0.1:7151` and the clients without a reachable listener, and stops all three on exit. The tests

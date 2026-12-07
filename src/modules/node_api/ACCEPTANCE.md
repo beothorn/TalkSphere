@@ -24,5 +24,5 @@ Upstream: CR2SE [e8efdd6](https://github.com/beothorn/CR2SE/tree/e8efdd6f8b33963
 
 ## Coverage
 
-Production line coverage, measured with the [coverage procedure](../../../docs/coverage.md): 56158/60320 = 93.10% for the
+Production line coverage, measured with the [coverage procedure](../../../docs_technical/coverage.md): 56158/60320 = 93.10% for the
 crate, and 1884/2173 = 86.70% for the Node API module and its composition.

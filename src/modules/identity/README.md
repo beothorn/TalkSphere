@@ -31,7 +31,7 @@ cargo run --locked -- help serve
 Explicit identity-init and identity-show commands require --identity-store DIRECTORY.
 Configured serve loads existing keys and opens the selected listener on Linux;
 serve without the required store option exits 2. See the root README for commands.
-Production coverage follows [the shared procedure](../../../docs/coverage.md).
+Production coverage follows [the shared procedure](../../../docs_technical/coverage.md).
 
 [Test helpers](test_support/README.md) pin the reviewed upstream fixtures and
 provide ordered dependency scripts and restart/failure substitutes.

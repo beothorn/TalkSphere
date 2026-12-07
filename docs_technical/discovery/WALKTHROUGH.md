@@ -8,7 +8,7 @@ check of its placement at A.
 Run it from the repository root after `cargo build --locked`:
 
 ```sh
-docs/discovery/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+docs_technical/discovery/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 ```
 
 The script funds each requester with 100 credits at each provider (`grant`, `trust`, and `own` on the requester side).

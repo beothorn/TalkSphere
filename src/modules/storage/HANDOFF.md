@@ -15,7 +15,7 @@ Upstream issues [#10](https://github.com/beothorn/CR2SE/issues/10),
 - Linux with comparable uptime inside one boot; protected native Board, Services, Ledger, Identity and Storage owners; authenticated Transport.
 - One lease is one copy at one provider. Replication, encryption and catalogs are requester work.
 - Limits are finite: capacity bytes, lease slots, pending operations and retained results are configured by the composing owner. Exhaustion refuses before work.
-- Production line coverage measured 93.56% with the [coverage procedure](../../../docs/coverage.md).
+- Production line coverage measured 93.56% with the [coverage procedure](../../../docs_technical/coverage.md).
 
 ## Startup recovery
 

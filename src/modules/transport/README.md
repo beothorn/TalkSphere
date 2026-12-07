@@ -7,7 +7,7 @@ resource limits, fair scheduling, TCP adapters and the public control driver.
 
 Real Identity and Cryptography now run through the configured Linux server,
 including actual TCP and separate-process authentication. Production builds expose
-no deterministic substitutes. See the [integration evidence](../../../docs/transport-integration/ACCEPTANCE.md)
+no deterministic substitutes. See the [integration evidence](../../../docs_technical/transport-integration/ACCEPTANCE.md)
 for assertion-level scope; independent interoperability and application services remain
 later milestones.
 

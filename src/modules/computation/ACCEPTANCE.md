@@ -35,7 +35,7 @@ below the maximum, source above the provider's bound) are uncharged.
 
 ## Coverage
 
-Production line coverage, measured with the [coverage procedure](../../../docs/coverage.md): 54124/57958 = 93.38% for the
+Production line coverage, measured with the [coverage procedure](../../../docs_technical/coverage.md): 54124/57958 = 93.38% for the
 crate, and 1340/1478 = 90.66% for the Computation module with its composition, control commands and kept computations.
 
 ## Known limits

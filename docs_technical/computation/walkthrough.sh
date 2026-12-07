@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the Computation walkthrough end to end and prints each command with its output.
 # Usage, from the repository root after cargo build --locked:
-#   docs/computation/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+#   docs_technical/computation/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 # It starts a provider on 127.0.0.1:7361 and two outbound-only clients, and stops them on exit.
 set -euo pipefail
 W="$1"; TS="$2"; cd "$W"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the Public File Sharing walkthrough end to end and prints each command with its output.
 # Usage, from the repository root after cargo build --locked:
-#   docs/files/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+#   docs_technical/files/walkthrough.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 # It starts an indexer and two hosts on 127.0.0.1:7351-7353 and one outbound-only client, and stops them on exit.
 set -euo pipefail
 W="$1"; TS="$2"; cd "$W"

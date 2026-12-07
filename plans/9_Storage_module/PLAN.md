@@ -65,7 +65,7 @@ Use the [Peer Protocol handoff](../../src/modules/peer_protocol/HANDOFF.md),
 [Services handler contract](../../src/modules/services/handler.md),
 [registry contract](../../src/modules/services/registry.md),
 [body ownership contract](../../src/modules/services/body.md), and
-[network runtime guide](../../docs/peer-protocol/RUNTIME.md).
+[network runtime guide](../../docs_technical/peer-protocol/RUNTIME.md).
 Storage owns paid immutable leases, bytes, operation effects and retained results;
 Services coordinates decisions, Ledger owns accounting, Board owns publication,
 and Peer Protocol owns authenticated exchanges. Storage is not their persistence
@@ -105,7 +105,7 @@ Each implementation step includes unit tests for success, invalid boundaries and
 dependency failures, current public Markdown companions, function explanations,
 safe structured tracing and applicable integration tests. Run the required
 [contributor checks](../../AGENTS.md), update affected documentation/help, and
-measure production coverage using the [coverage procedure](../../docs/coverage.md)
+measure production coverage using the [coverage procedure](../../docs_technical/coverage.md)
 to keep it above 80% before marking implementation complete. Commit focused,
 verified changes with descriptive titles and bodies under the established
 workflow. The final acceptance steps consolidate evidence; they do not postpone
@@ -365,11 +365,11 @@ Complete. The independent [standard catalogue](../../src/modules/storage/standar
 
 ### 29. Bind Storage requester operations to Peer Protocol
 
-The authenticated exercise connects the installed requester to actual protected provider and requester owners. It completes all four ordinary operations and a separately paid check across a provider restart. Original quote, body and failure boundaries are also exercised by the requester wire tests. See the [native exercise and tests](../../docs/storage/EXERCISE.md).
+The authenticated exercise connects the installed requester to actual protected provider and requester owners. It completes all four ordinary operations and a separately paid check across a provider restart. Original quote, body and failure boundaries are also exercised by the requester wire tests. See the [native exercise and tests](../../docs_technical/storage/EXERCISE.md).
 
 ### 30. Support wanted Storage with requester-owned consent
 
-The authenticated wanted fixture uses requester-owned input and consent, a provider-opened stream and finite requester issuance. It verifies zero initial credits, a 17-credit contribution, and a later three-credit spend at the issuer. The focused requester wire tests cover refused and stale invitations. See the [native exercise and tests](../../docs/storage/EXERCISE.md).
+The authenticated wanted fixture uses requester-owned input and consent, a provider-opened stream and finite requester issuance. It verifies zero initial credits, a 17-credit contribution, and a later three-credit spend at the issuer. The focused requester wire tests cover refused and stale invitations. See the [native exercise and tests](../../docs_technical/storage/EXERCISE.md).
 
 ### 31. Verify Storage accounting across supported payment modes
 
@@ -385,15 +385,15 @@ Complete. Barrier tests cover same-expiry renewals and pins against removal, and
 
 ### 34. Exercise persistent Storage between authenticated node processes
 
-Complete. A separate provider process restarts against its original native owners and exercises detached bodies, all five paid operations, exact balances and refusal after removal. Process fault cases cover an interrupted upload, a lost result, a lost paid-check reply, a confirmed missing byte (uncharged failure under [CR2SE issue #12](https://github.com/beothorn/CR2SE/issues/12)) and a foreign authenticated requester that cannot learn of a lease. See the [native exercise and tests](../../docs/storage/EXERCISE.md).
+Complete. A separate provider process restarts against its original native owners and exercises detached bodies, all five paid operations, exact balances and refusal after removal. Process fault cases cover an interrupted upload, a lost result, a lost paid-check reply, a confirmed missing byte (uncharged failure under [CR2SE issue #12](https://github.com/beothorn/CR2SE/issues/12)) and a foreign authenticated requester that cannot learn of a lease. See the [native exercise and tests](../../docs_technical/storage/EXERCISE.md).
 
 ### 35. Exercise encrypted recovery from independent providers
 
-The encrypted replica test stores at two independent providers, retains protected Identity backup and catalog separately, removes the working requester identity, restores it and authenticates to the surviving provider. It verifies the ciphertext hash and decrypts through the restored identity. It then rebuilds the lost copy at a new independent identity (AT-E03): the independent-provider count rises only after that provider's complete successful store result. See the [native exercise and tests](../../docs/storage/EXERCISE.md).
+The encrypted replica test stores at two independent providers, retains protected Identity backup and catalog separately, removes the working requester identity, restores it and authenticates to the surviving provider. It verifies the ciphertext hash and decrypts through the restored identity. It then rebuilds the lost copy at a new independent identity (AT-E03): the independent-provider count rises only after that provider's complete successful store result. See the [native exercise and tests](../../docs_technical/storage/EXERCISE.md).
 
 ### 36. Add a discoverable Storage exercise and detailed help
 
-The Storage example, root help topic and run guide cover the finite native loopback profile, provider reopen, all operations, logging, cleanup and exit statuses. See the [native exercise and tests](../../docs/storage/EXERCISE.md).
+The Storage example, root help topic and run guide cover the finite native loopback profile, provider reopen, all operations, logging, cleanup and exit statuses. See the [native exercise and tests](../../docs_technical/storage/EXERCISE.md).
 
 ### 37. Complete the Storage acceptance matrix
 

@@ -327,7 +327,7 @@ count against capacity. Document how operators change these settings. Test confi
 
 Use sparse files so no real data has to be generated. Build a share of several GiB on two hosts, start downloading from
 both, kill the downloader partway, resume with only the other host, and extract and compare hashes. Run it ignored by
-default and documented in `docs/files/`. Record one manual run with a share over 40 GB in the acceptance evidence,
+default and documented in `docs_technical/files/`. Record one manual run with a share over 40 GB in the acceptance evidence,
 including the time taken and the throughput.
 
 **Done:** `tests/files_large.rs`, ignored by default, run with `TMPDIR` on a disk:

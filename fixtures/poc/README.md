@@ -2,7 +2,7 @@
 
 Exact bytes TalkSphere produced, each with its logical meaning, so another codec can reproduce more than formatting.
 Records are Peer Protocol application records as framed inside Transport DATA: kind byte (1 control, 2 body), a four-byte
-big-endian length, then the body. Upstream revision for behavior: see `docs/poc/MATRIX.md`.
+big-endian length, then the body. Upstream revision for behavior: see `docs_technical/poc/MATRIX.md`.
 
 | File | Source | Reproducible byte for byte? |
 |---|---|---|
@@ -13,5 +13,5 @@ big-endian length, then the body. Upstream revision for behavior: see `docs/poc/
 
 Not captured: claim redemption controls, which need an issued claim certificate; they are covered by library tests only.
 
-Rewrite with `UPDATE_POC_FIXTURES=1` (see `docs/poc/TESTING.md`); without it the tests only check these files. They contain
+Rewrite with `UPDATE_POC_FIXTURES=1` (see `docs_technical/poc/TESTING.md`); without it the tests only check these files. They contain
 no keys or tokens: public identities, signed orders and quotes only.

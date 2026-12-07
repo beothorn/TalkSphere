@@ -2,7 +2,7 @@
 
 Status: all 24 integration steps are implemented; final verification is recorded
 in the [plan](../../../plans/4_Transport_integration/PLAN.md) and
-[acceptance matrix](../../../docs/transport-integration/ACCEPTANCE.md).
+[acceptance matrix](../../../docs_technical/transport-integration/ACCEPTANCE.md).
 The direct Linux runtime owns protected Identity authority, real Cryptography,
 TCP/readiness, monotonic timers and the Transport driver. CLI/trusted library
 callers supply configuration; Transport retains wire/session/stream state.

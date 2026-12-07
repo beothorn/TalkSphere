@@ -13,7 +13,7 @@ installed by trusted composition. Incoming factories and one-shot outgoing plans
 share [logical value/body and per-peer admission](endpoint/resources.md); no peer
 message supplies authority, handler code or application input/spending policy.
 
-The [runtime guide](../../../../docs/peer-protocol/RUNTIME.md) and finite example
+The [runtime guide](../../../../docs_technical/peer-protocol/RUNTIME.md) and finite example
 show explicit registration and real-node composition. Default serve installs no
 Peer Protocol factory. [Acceptance evidence](../ACCEPTANCE.md) distinguishes
 complete generic responsibilities from standard-family resources, persistent

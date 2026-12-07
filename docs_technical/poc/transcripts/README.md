@@ -3,7 +3,7 @@
 Evidence that [RUNBOOK.md](../RUNBOOK.md) works from nothing. A new clone of the repository (commit `36d0df2`, then
 `git pull` of the one fix below) was built with `cargo build --locked` (2 m 33 s) into its own `target/`, and then:
 
-- [`story.txt`](story.txt): `docs/poc/story.sh` end to end. It exits 0, Bob's recovered bytes equal the original, three
+- [`story.txt`](story.txt): `docs_technical/poc/story.sh` end to end. It exits 0, Bob's recovered bytes equal the original, three
   providers hold leases at the end, and no log holds the plaintext. (`ctl` in the transcript is the script's shorthand for
   `talksphere node-ctl`.)
 - [`fresh-clone-tests.txt`](fresh-clone-tests.txt): the PoC suites with `REQUIRE_PYTHON_INTEROP=1` (Python 3.14.4,

@@ -29,7 +29,7 @@ cargo run --locked --example peer -- run
 
 Function names below are executable Cargo test filters. The main suite exercises
 real independent Board/Services/Ledger owners under explicit test-owned scopes;
-[real-node evidence](../../../docs/peer-protocol/NODES.md) separately identifies
+[real-node evidence](../../../docs_technical/peer-protocol/NODES.md) separately identifies
 actual TCP, two-/three-node and process/restart scenarios. No local scope assertion
 is presented as cryptographic authentication.
 
@@ -72,8 +72,8 @@ also retain their raw source in actual issuer/requester tests. Literal field/num
 oracles supplement generic round trips; actual Transport/crypto vectors remain
 in their own modules. Same-implementation TCP does not replace independent vectors.
 
-The [runtime guide](../../../docs/peer-protocol/RUNTIME.md) records exact example
-budgets and initialization order. The [node evidence](../../../docs/peer-protocol/NODES.md)
+The [runtime guide](../../../docs_technical/peer-protocol/RUNTIME.md) records exact example
+budgets and initialization order. The [node evidence](../../../docs_technical/peer-protocol/NODES.md)
 distinguishes volatile custom service owners from persistent issuer records and
 real process boundaries. Production composition must restore every real family
 participant and its independent durable state before resuming accepted decisions.

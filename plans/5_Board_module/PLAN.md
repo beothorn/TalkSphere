@@ -84,7 +84,7 @@ applicable integration/failure tests, source explanations, entry tracing and
 same-stem public contract documents; update build/run instructions and help when
 observable behavior changes. Run required formatting, Clippy, locked tests/build
 and help checks, exercise changed commands and measure production coverage above
-80% using [the coverage procedure](../../docs/coverage.md). Commit each completed
+80% using [the coverage procedure](../../docs_technical/coverage.md). Commit each completed
 step separately with a descriptive title and body recording purpose and checks;
 update its checklist and evidence only after those checks pass. Follow standing
 GitHub reporting instructions for newly confirmed protocol defects.

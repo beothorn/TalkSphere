@@ -225,17 +225,17 @@ Completed: `examples/pages.rs`, `src/cli/help.rs` topic and `tests/cli.rs`.
 
 ### 23. Exercise
 
-An example and `docs/pages/EXERCISE.md`: a publisher that only dials out stores
+An example and `docs_technical/pages/EXERCISE.md`: a publisher that only dials out stores
 a signed page at two hosts, one host stops, a reader still fetches and verifies
 it; a restricted page is readable only by its audience. As with Messaging, nodes
 may share one OS process; say so in the example source.
 
-Completed: `examples/pages/{owners,exercise}.rs` and `docs/pages/EXERCISE.md`; the run passes over real authenticated loopback TCP.
+Completed: `examples/pages/{owners,exercise}.rs` and `docs_technical/pages/EXERCISE.md`; the run passes over real authenticated loopback TCP.
 
 ### 24. Acceptance and wrap-up
 
 Matrix HP-01..15 and PG-01..12 with evidence, fmt/clippy/test/build/help,
-production coverage above 80% per `docs/coverage.md`, README and roadmap
+production coverage above 80% per `docs_technical/coverage.md`, README and roadmap
 updates, and a handoff note for milestone 16.
 
-Completed: `hosted_publications/{ACCEPTANCE,HANDOFF}.md`, `pages/ACCEPTANCE.md`, the roadmap and README updates and the measured coverage in `docs/coverage.md`.
+Completed: `hosted_publications/{ACCEPTANCE,HANDOFF}.md`, `pages/ACCEPTANCE.md`, the roadmap and README updates and the measured coverage in `docs_technical/coverage.md`.

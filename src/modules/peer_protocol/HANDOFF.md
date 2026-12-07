@@ -62,9 +62,9 @@ already committed Storage work or fabricate a refund/trust adjustment.
 
 ## Evidence to extend
 
-The [runtime example](../../../docs/peer-protocol/RUNTIME.md) demonstrates actual
+The [runtime example](../../../docs_technical/peer-protocol/RUNTIME.md) demonstrates actual
 authentication and custom inline work using volatile service/accounting resources;
-it is not a persistent paid Storage node. [Node tests](../../../docs/peer-protocol/NODES.md)
+it is not a persistent paid Storage node. [Node tests](../../../docs_technical/peer-protocol/NODES.md)
 add detached values, wanted roles, paid/included evidence, complete three-party
 settlement and actual issuer process restart. Extend those patterns with real
 persistent Storage byte/lease resources and independently validated family

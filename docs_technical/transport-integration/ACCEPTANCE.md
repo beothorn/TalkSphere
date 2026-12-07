@@ -155,7 +155,7 @@ application replay or physical erasure is inferred from these observations.
 Integration steps 1–24 are complete for the supported Linux/direct binding.
 Formatting, warnings-denied Clippy, locked unit/integration/doctests, build, API
 documentation and all command/option/logging help topics pass. Production-only line
-coverage is **96.38% (5359/5560)** using docs/coverage.md exclusions. All source
+coverage is **96.38% (5359/5560)** using docs_technical/coverage.md exclusions. All source
 changes are retained as focused per-step commits with intent and verification.
 
 The final upstream recheck still finds only website/workflow introductory changes

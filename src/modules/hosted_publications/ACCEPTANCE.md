@@ -30,7 +30,7 @@ changed none of them. The Peer Protocol `contentSize` pricing input for hosted g
 
 - `peer_protocol::engine::endpoint::tests::hosted_publications` runs the real family over three independent module stacks and real endpoints: every operation at its exact price, a retry over a new stream, a paid check and a
   quote above the requester's own price refused.
-- `cargo test --locked --example pages` and `cargo run --locked --example pages -- run` (see the [exercise guide](../../../docs/pages/EXERCISE.md)).
+- `cargo test --locked --example pages` and `cargo run --locked --example pages -- run` (see the [exercise guide](../../../docs_technical/pages/EXERCISE.md)).
 - A full lifecycle through the real Services coordinator, Board and Ledger (`service::coordinator_tests`): store 17, list 1, get 2, renew 8, remove 2 releasing 12 credits.
 
 ## Limits

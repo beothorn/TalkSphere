@@ -30,7 +30,7 @@ exist only in debug builds. `cargo build --locked --release` builds the same nod
 [`story.sh`](story.sh) runs the guide's cast as real processes. It prints every command and its reply.
 
 ```sh
-docs/poc/story.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
+docs_technical/poc/story.sh "$(mktemp -d)" "$PWD/target/debug/talksphere"
 ```
 
 - **Cast.** Alice and Carol listen on `127.0.0.1:7461` and `:7462`; Bob only connects outward; Dave, started late on
@@ -81,7 +81,7 @@ PoC suites are:
 Set `REQUIRE_PYTHON_INTEROP=1` to make a missing Python prerequisite a failure instead of a skip. Rewrite the golden
 fixtures only on purpose with `UPDATE_POC_FIXTURES=1` (see [TESTING.md](TESTING.md)).
 
-Production line coverage: follow [docs/coverage.md](../coverage.md).
+Production line coverage: follow [docs_technical/coverage.md](../coverage.md).
 
 ## 6. Cleaning up
 

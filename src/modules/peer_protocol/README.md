@@ -47,10 +47,10 @@ cargo test --locked --test peer_protocol_streams
 The example runs two actual authenticated nodes with an explicitly installed
 volatile custom text service, spending seven of100 credits on each independent
 book. It is not a standard family or a persistent minimum useful node. Its help
-and the [runtime guide](../../../docs/peer-protocol/RUNTIME.md) explain exact
+and the [runtime guide](../../../docs_technical/peer-protocol/RUNTIME.md) explain exact
 configuration, local authority, protected initialization and recovery boundaries.
 
-[Real-node exercises](../../../docs/peer-protocol/NODES.md) additionally cover
+[Real-node exercises](../../../docs_technical/peer-protocol/NODES.md) additionally cover
 detached multibyte values, wanted roles, paid/included evidence, full independent
 third-party settlement, three actual processes and protected issuer-record restart:
 
