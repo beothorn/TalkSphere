@@ -226,3 +226,19 @@ TalkSphere. Implement each independently and register only complete capabilities
   starting from an inventory of every matrix row and AT-E case against existing evidence.
   All 23 steps are complete; see the [report](../docs_technical/poc/REPORT.md), [matrix](../docs_technical/poc/MATRIX.md) and
   [runbook](../docs_technical/poc/RUNBOOK.md).
+
+## TalkSphere reliability engine
+
+TalkSphere's own way of making the decisions CR2SE leaves to each identity. It changes no CR2SE wire value.
+
+- [ ] **24. [Trust and availability engine](23_Trust_and_availability/PLAN.md).** Replace fixed trust steps and
+  fixed replica counts with measured statistics. The engine learns from first-hand evidence:
+  - each peer's online pattern by hour of the week;
+  - its permanent departure, loss rate, payment and response behavior;
+  - its speed;
+  - which identities fail together.
+
+  From these it predicts an item's availability, durability and retrieval time at a stated confidence. It then
+  chooses holders, Reed–Solomon code parameters, check rates and repairs at least expected cost to meet a requested
+  target, for example "99 % available over 30 days". `node-ctl availability-plan` says beforehand what a target costs
+  or that it cannot be reached. Planned in 45 steps; not started.
