@@ -1,0 +1,20 @@
+# One TalkSphere server:  docker compose up -d   then   docker compose logs
+# See docs_user/server.md.
+services:
+  talksphere:
+    image: ghcr.io/beothorn/talksphere:latest
+    build: .
+    container_name: talksphere
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      - "7000:7000"
+    volumes:
+      - talksphere:/data
+    environment:
+      # "yes" also sells JavaScript execution to peers you trust. Read docs_user/computation.md first.
+      TALKSPHERE_COMPUTATION: "no"
+
+volumes:
+  talksphere:
+    name: talksphere

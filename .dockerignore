@@ -1,0 +1,8 @@
+# Keep the build context small and free of local state.
+target/
+.git/
+data/
+*.log
+*.profraw
+.env
+.env.*
